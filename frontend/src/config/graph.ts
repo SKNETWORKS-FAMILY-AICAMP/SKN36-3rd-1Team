@@ -82,6 +82,8 @@ export const QUESTION_MATCH_WEIGHT = { name: 3, area: 2, detail: 1 } as const;
 
 /** 정책 검색 결과 최대 개수 */
 export const POLICY_SEARCH_LIMIT = 40;
+/** 정책을 고르기 전 빈 지도 화면에서 검색어 없이 미리 보여 주는 정책 수 */
+export const POLICY_SEARCH_PREVIEW_LIMIT = 5;
 
 /** 지도 노드 이름을 몇 글자에서 자를지 (전체 이름은 상세 정보와 마우스를 올렸을 때 보여 준다) */
 export const NODE_LABEL_MAX = 11;

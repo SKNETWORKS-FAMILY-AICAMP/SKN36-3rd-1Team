@@ -2,7 +2,7 @@ import {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode,
 } from 'react';
 import {
-  CENTER_LABEL_MAX, CHAT_MATCH_LIMIT, DRAG_CLICK_TOLERANCE, POLICY_LIST_META_FIELDS, POLICY_META_FIELDS, ungroupedLabel, KIND_LABEL, KIND_ORDER, LIFE_STAGES, LOGIC_LABEL, MAP_ENTER_STAGGER_S, NODE_LABEL_MAX, POLICY_SEARCH_LIMIT,
+  CENTER_LABEL_MAX, CHAT_MATCH_LIMIT, DRAG_CLICK_TOLERANCE, POLICY_LIST_META_FIELDS, POLICY_META_FIELDS, ungroupedLabel, KIND_LABEL, KIND_ORDER, LIFE_STAGES, LOGIC_LABEL, MAP_ENTER_STAGGER_S, NODE_LABEL_MAX, POLICY_SEARCH_LIMIT, POLICY_SEARCH_PREVIEW_LIMIT,
   RELATION_LABEL, REVIEW_STATUS, SHARED_TILE_LIMIT, SHARED_GROUP_BY, SHARED_GROUP_DEFAULT, SHARED_POLICY_LIMIT, SIMILAR_MIN_SHARED, SIMILAR_POLICY_LIMIT, SIMILAR_RELATIONS, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP,
   type NodeKind,
 } from '../config/graph';
@@ -137,7 +137,7 @@ function PolicySearch({ data, query, onQuery, currentId, open }: {
   data: GraphDataset; query: string; onQuery: (v: string) => void; currentId: string | null; open?: boolean;
 }) {
   const show = open || query.trim() !== '';
-  const limit = open && !query.trim() ? 5 : POLICY_SEARCH_LIMIT;
+  const limit = open && !query.trim() ? POLICY_SEARCH_PREVIEW_LIMIT : POLICY_SEARCH_LIMIT;
   const results = useMemo(() => (show ? searchPolicies(data.index, query, limit) : []), [data, query, show, limit]);
   return (
     <div className={'map-find' + (open ? ' static' : '')} role="search">

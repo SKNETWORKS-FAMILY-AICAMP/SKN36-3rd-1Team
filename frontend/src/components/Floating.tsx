@@ -26,13 +26,16 @@ export function BottomBar({ visible, condText, placeholder, inputRef, onAsk, onC
   );
 }
 
+/** 맨 위·맨 아래에서 이만큼(px) 떨어졌을 때만 맨 위로·맨 아래로 버튼을 보여 준다 */
+const JUMP_BUTTON_MIN_DISTANCE_PX = 300;
+
 /** 맨 위로 / 맨 아래로. 필요할 때만 보인다. */
 export function JumpButtons({ reduceMotion, watch }: { reduceMotion: boolean; watch: unknown }) {
   const [state, setState] = useState({ top: false, bottom: false });
   useEffect(() => {
     const check = () => {
       const max = document.documentElement.scrollHeight - innerHeight;
-      const top = scrollY >= 300, bottom = max - scrollY >= 300;
+      const top = scrollY >= JUMP_BUTTON_MIN_DISTANCE_PX, bottom = max - scrollY >= JUMP_BUTTON_MIN_DISTANCE_PX;
       // 스크롤마다 새 객체를 넣으면 값이 같아도 다시 그리므로, 바뀔 때만 상태를 바꾼다
       setState((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
     };

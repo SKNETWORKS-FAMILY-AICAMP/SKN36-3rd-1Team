@@ -37,6 +37,8 @@ const TOAST_VISIBLE_MS = 2000;
 // 버튼이 있는 알림은 누를 시간을 주려고 더 오래 보여 준다
 const TOAST_ACTION_VISIBLE_MS = 5000;
 const FOCUS_AFTER_SCROLL_TOP_MS = 400;
+// 큰 검색창 아래 끝이 화면 맨 위에서 이만큼(px, 위쪽 메뉴 높이 정도) 위로 올라가면 아래 입력창을 보여 준다
+const MINI_BAR_SHOW_OFFSET_PX = 70;
 
 export default function App() {
   const route = useRoute();
@@ -86,7 +88,7 @@ export default function App() {
 
   // 큰 검색창이 화면 위로 사라지면 아래 입력창을 보여 준다 (관계 지도 화면에는 검색창이 없어 숨긴다)
   useEffect(() => {
-    const check = () => { const box = askBoxRef.current; setMiniOn(box ? box.getBoundingClientRect().bottom < 70 : false); };
+    const check = () => { const box = askBoxRef.current; setMiniOn(box ? box.getBoundingClientRect().bottom < MINI_BAR_SHOW_OFFSET_PX : false); };
     check();
     addEventListener('scroll', check, { passive: true });
     addEventListener('resize', check);

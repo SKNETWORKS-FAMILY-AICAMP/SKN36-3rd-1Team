@@ -105,9 +105,11 @@ const findExample = (q: string) => {
 };
 const failedOnce = new Set<string>();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** 예시 응답이 로딩 화면을 잠깐 보여 주도록 기다리는 시간(ms). 실제 서버 응답 시간과는 무관하다 */
+const MOCK_RESPONSE_DELAY_MS = 1100;
 
 export async function mockAsk(req: AskRequest): Promise<AskResponse> {
-  await wait(1100);
+  await wait(MOCK_RESPONSE_DELAY_MS);
 
   // 시연: 질문에 '오류'가 들어 있으면 처음 한 번은 실패한다 → '다시 시도'로 성공
   if (req.question.includes('오류') && !failedOnce.has(req.question)) {
