@@ -1,6 +1,8 @@
 """여러 계층에 같은 값이 있어야 하는 상수·문구가 서로 어긋나지 않는지 확인한다. DB·LLM 호출 없음.
 
-1) 화면(frontend)이 Checker·Pipeline 문구로 그룹 행·미판정·보류 안내를 알아본다 (ask_contract §8.3, 계약 변경 전 임시 방식).
+1) 화면(frontend)이 Checker·Pipeline 문구로 그룹 행·미판정·보류 안내를 알아본다 (ask_contract §8.3).
+   v1.18부터 다섯 사유는 conditions[].reason_code로 먼저 알아보고, 코드가 없을 때만 문구로 비교한다(fallback).
+   코드 값(checker.REASON_CODES ↔ frontend config/checkerReasons.ts CHECKER_REASON_CODE)도 여기서 대조한다.
    Checker 문구를 바꾸면 이 테스트가 실패한다. 그때는 아래 frontend 파일의 문구와
    frontend/src/components/__fixtures__/policyChecksFromChecker.json(실제 Checker 출력에서 가져온 픽스처)을
    같은 변경에서 다시 맞춘다. 픽스처는 v1.4.0 검색 결과의 정책 객체로 check_eligibility(profile, policy)를
@@ -38,6 +40,18 @@ def ts_string(source: str, pattern: str) -> str:
     return match.group(1)
 
 
+def ts_object(source: str, name: str) -> dict[str, str]:
+    """`export const NAME ... = { key: 'value', ... }`의 문자열 값만 읽는다(주석 줄은 건너뜀)."""
+    match = re.search(rf"export const {name}\b[^=]*= \{{(.*?)\n\}}", source, re.S)
+    if match is None:
+        raise AssertionError(f"프론트 상수를 찾지 못했습니다: {name}")
+    return dict(re.findall(r"^\s*(\w+): '([^']+)',?\s*$", match.group(1), re.M))
+
+
+def checker_reason(key: str) -> str:
+    return ts_object(ts_source("src/config/checkerReasons.ts"), "CHECKER_REASON")[key]
+
+
 def group_policy(logic: str) -> dict:
     """가상 조건 트리 (sample_only): 나이 조건 1개를 가진 루트 그룹."""
     tree = {"group_id": "G_SAMPLE", "logic": logic, "groups": [],
@@ -56,12 +70,9 @@ class TestFrontendCheckerWording(unittest.TestCase):
                 self.assertEqual(result["conditions"][-1]["reason"], frontend)
 
     def test_unjudged_prefixes_match_checker(self):
-        source = ts_source("src/lib/conditionGroups.ts")
-        items = [item.strip() for item in ts_string(source, r"UNJUDGED_REASON_PREFIXES = \[([^\]]+)\]").split(",")]
-        # 목록 항목은 문자열이거나 같은 파일의 문자열 상수 이름이다(예: UNKNOWN_GROUP_REASON).
-        prefixes = [item.strip("'") if item.startswith("'")
-                    else ts_string(source, rf"const {re.escape(item)} = '([^']+)'")
-                    for item in items if item]
+        # 미판정 사유: UNKNOWN 그룹(config/checkerReasons.ts unknownGroup)과 조건 구조 없음(conditionGroups.ts).
+        prefixes = [checker_reason("unknownGroup"),
+                    ts_string(ts_source("src/lib/conditionGroups.ts"), r"MISSING_TREE_REASON_PREFIX = '([^']+)'")]
         unknown = checker.check_eligibility({"age": 25, "region": None, "income": None}, group_policy("UNKNOWN"))
         missing = checker.check_eligibility({"age": 25, "region": None, "income": None},
                                             {"policy_id": "POL_SAMPLE", "graph_status": "MISSING_IN_GRAPH"})
@@ -72,9 +83,49 @@ class TestFrontendCheckerWording(unittest.TestCase):
 
     def test_missing_age_reason_matches_checker(self):
         # 화면이 비교하는 Checker 사유 문장은 config/checkerReasons.ts 한 곳에 모여 있다(TurnView는 그 상수를 쓴다).
-        frontend = ts_string(ts_source("src/config/checkerReasons.ts"), r"missingAge: '([^']+)'")
+        frontend = checker_reason("missingAge")
         result = checker.check_eligibility({"age": None, "region": None, "income": None}, group_policy("AND"))
         self.assertEqual(result["conditions"][0]["reason"], frontend)
+
+    def test_reason_codes_match_checker(self):
+        # v1.18: 코드 값은 checker.py REASON_CODE_* 한 곳에서 관리하고, 프론트 상수는 같은 값이어야 한다.
+        source = ts_source("src/config/checkerReasons.ts")
+        codes = ts_object(source, "CHECKER_REASON_CODE")
+        reasons = ts_object(source, "CHECKER_REASON")
+        self.assertEqual(set(codes.values()), set(checker.REASON_CODES))
+        self.assertEqual(set(codes), set(reasons))  # 코드와 문장은 같은 종류끼리 1:1
+        constants = {"missingAge": "MISSING_AGE", "unknownGroup": "UNKNOWN_GROUP", "invalidGroup": "INVALID_GROUP",
+                     "qualityRequirement": "QUALITY_REQUIREMENT", "qualityHold": "QUALITY_HOLD"}
+        for key, suffix in constants.items():
+            with self.subTest(key=key):
+                self.assertEqual(codes[key], getattr(checker, f"REASON_CODE_{suffix}"))
+
+    def test_reason_code_rows_carry_matching_wording(self):
+        # 각 코드가 붙은 Checker 행의 사유에는 프론트가 fallback으로 비교하는 문장이 들어 있다(1:1 대응).
+        source = ts_source("src/config/checkerReasons.ts")
+        by_code = {code: ts_object(source, "CHECKER_REASON")[key]
+                   for key, code in ts_object(source, "CHECKER_REASON_CODE").items()}
+        hold = {"hold_auto_eligibility": True}
+        age_policy = group_policy("AND")
+        cases = [
+            ({"age": None, "region": None, "income": None}, age_policy),
+            ({"age": 25, "region": None, "income": None}, group_policy("UNKNOWN")),
+            ({"age": 25, "region": None, "income": None},
+             {**age_policy, "graph": {"policy": {}, "eligibility": {"condition_tree": [
+                 {"group_id": "G_BAD", "logic": "AND", "conditions": None, "groups": []}]}}}),
+            ({"age": 25, "region": None, "income": None}, {**age_policy, "data_quality": {**hold, "affected_attributes": ["income"]}}),
+            ({"age": 25, "region": None, "income": None}, {**age_policy, "data_quality": {**hold, "affected_attributes": ["age"]}}),
+        ]
+        seen = set()
+        for profile, item in cases:
+            for row in checker.check_eligibility(profile, item)["conditions"]:
+                code = row.get("reason_code")
+                if code is None:
+                    continue
+                seen.add(code)
+                with self.subTest(code=code):
+                    self.assertIn(by_code[code], row["reason"])
+        self.assertEqual(seen, set(checker.REASON_CODES))
 
     def test_hold_notice_matches_pipeline(self):
         # v1.13: 화면은 보류 안내를 문장 대신 notice.code로 알아본다.

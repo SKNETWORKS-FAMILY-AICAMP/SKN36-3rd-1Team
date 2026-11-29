@@ -100,7 +100,10 @@ def exercise(policy, age, *, check_fn=check_eligibility):
     selected = body['policy_checks'][0]
     assert selected['policy_id'] == policy['policy_id']
     args = capture.call_args.args
-    assert args[2][0]['conditions'] == selected['conditions']
+    # v1.18: reason_code는 화면 전용이라 Generator(LLM) 입력에서는 빠진다. 나머지 필드는 API 응답과 같아야 한다.
+    assert all('reason_code' not in c for c in args[2][0]['conditions'])
+    assert args[2][0]['conditions'] == [{k: v for k, v in c.items() if k != 'reason_code'}
+                                        for c in selected['conditions']]
     contexts = args[1]
     assert all(c['policy_id'] == policy['policy_id'] for c in contexts)
     assert all(1 <= int(n) <= len(body['citations']) for n in re.findall(r'\[(\d+)\]', body['answer']))

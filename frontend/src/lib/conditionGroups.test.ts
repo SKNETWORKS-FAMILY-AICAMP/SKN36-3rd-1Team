@@ -59,3 +59,16 @@ it('treats a policy as unjudged only when every row says there is nothing to com
   expect(isUnjudgedOnly([row('조건 그룹의 내부 구조가 올바르지 않습니다.')])).toBe(false);
   expect(isUnjudgedOnly([])).toBe(false);
 });
+
+it('reads UNKNOWN rows by reason_code first and by wording only when the code is missing', () => {
+  const coded = (reason: string, reason_code: string | null): ConditionResult => ({ ...row(reason), reason_code });
+  // 문구가 바뀌어도 코드가 있으면 UNKNOWN 행으로 알아본다.
+  expect(isUnjudgedOnly([coded('바뀐 결합 방식 문구', 'unknown_group')])).toBe(true);
+  const failedRoot: ConditionResult = { field: 'eligibility', label: '자격 요건', status: 'ineligible', reason: '모든 조건을 충족해야 합니다(종합 결과).' };
+  expect(hasConfirmedAndFailureWithUnknown([coded('바뀐 결합 방식 문구', 'unknown_group'), failedRoot])).toBe(true);
+  // 코드가 다른 종류면 UNKNOWN 문장으로 시작해도 UNKNOWN 행이 아니다.
+  expect(hasConfirmedAndFailureWithUnknown([coded('조건을 묶는 방식이 확인되지 않아 자동 판정할 수 없습니다.', 'invalid_group'), failedRoot])).toBe(false);
+  // 코드가 없으면 예전처럼 문장으로 판단한다. 조건 구조 없음 사유는 코드 대상이 아니라 늘 문장으로 본다.
+  expect(isUnjudgedOnly([coded('조건을 묶는 방식이 확인되지 않아 자동 판정할 수 없습니다.', null)])).toBe(true);
+  expect(isUnjudgedOnly([coded('확인 가능한 자격 조건 구조가 없어 공식 공고 확인이 필요합니다. 데이터 품질 경고로 자동 판정을 보류합니다.', 'quality_hold')])).toBe(true);
+});

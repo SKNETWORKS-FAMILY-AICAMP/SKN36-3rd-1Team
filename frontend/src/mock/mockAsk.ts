@@ -8,6 +8,7 @@
  */
 import type { AskRequest, AskResponse, ConditionResult, FollowUp, PolicyCheck, UserProfile } from '../api/types';
 import { CATEGORIES } from '../config/categories';
+import { CHECKER_REASON, CHECKER_REASON_CODE } from '../config/checkerReasons';
 import { PERSONAS } from '../config/personas';
 import { andGroupResult } from '../lib/conditionGroups';
 
@@ -58,7 +59,8 @@ function samplePolicy(p: UserProfile): PolicyCheck {
   const conditions: ConditionResult[] = [
     p.age != null
       ? { field: 'age', label: '나이', reason: `입력 ${p.age}세 · 예시 기준 만 19~34세`, status: p.age >= 19 && p.age <= 34 ? 'eligible' : 'ineligible' }
-      : { field: 'age', label: '나이', reason: '나이를 알려 주시면 비교할게요', status: 'needs_check' },
+      // 실제 Checker처럼 나이 미입력 사유에 사유 코드를 붙인다(계약 v1.18). 화면은 코드로 '만 나이를 알려 주세요'를 보여 준다.
+      : { field: 'age', label: '나이', reason: CHECKER_REASON.missingAge, status: 'needs_check', reason_code: CHECKER_REASON_CODE.missingAge },
     p.region
       ? { field: 'region', label: '지역', reason: `입력 ${p.region} · 예시 기준 전국`, status: 'eligible' }
       : { field: 'region', label: '지역', reason: '지역을 알려 주시면 비교할게요', status: 'needs_check' },

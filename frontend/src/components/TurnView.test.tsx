@@ -431,3 +431,55 @@ it('답변 본문이 없는 info 응답에서도 빠진 정보 요청을 모두 
     onFollowUp={() => {}} onRetry={() => {}} onDemoApply={() => {}} sampleMode={false} />);
   for (const prompt of ['만 나이를 알려 주세요.', '거주 지역을 알려 주세요.', '연 소득을 알려 주세요.']) expect(html).toContain(prompt);
 });
+
+// v1.18: 응답에 reason_code가 있으면 문장 대신 코드로 사유 종류를 알아본다. 백엔드 문구가 바뀐 경우를 흉내 낸다.
+const codedPolicy = (id: string, conditions: ConditionResult[]): AskResponse['policy_checks'][number] => ({
+  policy_id: id, policy_name: `가상 정책 ${id}`, agency: '', reception_status: 'unknown', source_url: 'https://example.org',
+  official_apply_url: null, conditions,
+});
+
+it('reads reason kinds from reason_code even when the checker wording changes', () => {
+  const html = renderAnswer({ status: 'answered', answer: '가상 본문', citations: [], follow_up_questions: [], checked_at: null, is_sample: false,
+    policy_checks: [
+      codedPolicy('A', [{ field: 'age', label: '나이', status: 'needs_check', reason: '바뀐 나이 미입력 문구', reason_code: 'missing_age' }]),
+      codedPolicy('B', [{ field: 'income', label: '소득', status: 'needs_check', reason: '바뀐 품질 확인 문구', reason_code: 'quality_requirement' }]),
+    ] });
+  expect(html).toContain('만 나이를 알려 주세요.');
+  expect(html).not.toContain('바뀐 나이 미입력 문구');
+  // 보류 문장을 못 지워도(문구가 바뀜) 코드로 보류임을 알고 공식 공고 확인 안내를 붙인다.
+  expect(html).toContain('바뀐 품질 확인 문구 신청 자격은 공식 공고에서 확인해 주세요.');
+});
+
+it('does not treat the missing-age wording as a missing input when the code says quality hold', () => {
+  const age = { kind: 'ask_info', field: 'age', text: '만 나이를 알려 주세요.' } as const;
+  const reason = '사용자의 만 나이가 입력되지 않았습니다.';
+  const render = (reason_code: string | null) => renderAnswer({ status: 'answered', answer: '가상 본문', citations: [],
+    follow_up_questions: [age], checked_at: null, is_sample: false,
+    policy_checks: [codedPolicy('A', [{ field: 'age', label: '나이', status: 'needs_check', reason, reason_code }])] }).split('관련 정책 1개')[0];
+  // 코드 없음(옛 서버)·missing_age: 입력 버튼과 같은 요청이라 요약에서 반복하지 않는다.
+  expect(render(null).match(/만 나이를 알려 주세요\./g)).toHaveLength(1);
+  expect(render('missing_age').match(/만 나이를 알려 주세요\./g)).toHaveLength(1);
+  // quality_hold: 입력만으로는 해결되지 않는 보류라 요약에 공식 공고 확인 안내가 남는다.
+  expect(render('quality_hold')).toContain('정책별로 확인할 조건');
+  expect(render('quality_hold')).toContain('신청 자격은 공식 공고에서 확인해 주세요.');
+});
+
+/** 테스트용: Checker 규칙(backend/eligibility/checker.py)대로 옛 응답 행에 사유 코드를 붙인다. */
+function withCheckerCodes(conditions: ConditionResult[]): ConditionResult[] {
+  const code = ({ reason }: ConditionResult) => {
+    if (reason.startsWith('조건을 묶는 방식이 확인되지 않아 자동 판정할 수 없습니다.')) return 'unknown_group';
+    if (reason.startsWith('조건 그룹의 내부 구조가 올바르지 않습니다.')) return 'invalid_group';
+    if (reason.startsWith('데이터 품질 경고로 해당 자격 요건의 확인이 필요합니다.')) return 'quality_requirement';
+    if (reason.includes('데이터 품질 경고로 자동 판정을 보류합니다.')) return 'quality_hold';
+    return reason === '사용자의 만 나이가 입력되지 않았습니다.' ? 'missing_age' : null;
+  };
+  return conditions.map((condition) => ({ ...condition, reason_code: code(condition) }));
+}
+
+it.each([...Object.keys(fromChecker), 'unjudged'])('renders the same card with reason codes as with wording only (%s)', (key) => {
+  const base = key === 'unjudged' ? unjudgedPolicy : fromChecker[key as keyof typeof fromChecker] as AskResponse['policy_checks'][number];
+  const render = (check: AskResponse['policy_checks'][number]) => renderAnswer({ status: 'answered', answer: '가상 본문', citations: [],
+    follow_up_questions: [{ kind: 'ask_info', field: 'age', text: '만 나이를 알려 주세요.' }], checked_at: null, is_sample: false,
+    notice: holdNotice, policy_checks: [check] });
+  expect(render({ ...base, conditions: withCheckerCodes(base.conditions) })).toBe(render(base));
+});

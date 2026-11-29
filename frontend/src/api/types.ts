@@ -48,6 +48,11 @@ export interface ConditionResult {
   label: string; // 화면 표시 이름: 나이, 지역, 소득
   reason: string;
   status: ConditionStatus;
+  /**
+   * 사유 종류 코드(계약 v1.18 §8.3). 화면이 구분하는 사유(config/checkerReasons CHECKER_REASON_CODE)에만 값이 있다.
+   * null·생략이면 옛 서버·예시 응답일 수 있어 화면은 사유 문장 비교로 판단한다(fallback).
+   */
+  reason_code?: string | null;
 }
 
 /** 정책 원문의 [문의처] 항목 하나. phone은 항상 깨끗한 전화번호 형식이 아닐 수 있다(예: "각 기관 120 센터"). */

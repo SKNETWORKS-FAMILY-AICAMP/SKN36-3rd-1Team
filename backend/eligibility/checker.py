@@ -40,6 +40,23 @@ _LABELS = {
 # 화면(frontend/src/lib/conditionGroups.ts·TurnView.tsx)도 이 문구로 미판정 행을 알아본다.
 UNKNOWN_GROUP_REASON = "조건을 묶는 방식이 확인되지 않아 자동 판정할 수 없습니다."
 
+# 화면이 구분해야 하는 사유 종류 코드(ask_contract v1.18 §8.3 `conditions[].reason_code`). 값은 이 한 곳에서 관리한다.
+# 화면(frontend/src/config/checkerReasons.ts CHECKER_REASON_CODE)과 API 검증(backend/api/schemas.py)이 이 값을 쓴다.
+# 한 행에는 코드 하나만 붙는다. 품질 보류 문구가 덧붙으면 미입력(missing_age)은 quality_hold로 바뀌고,
+# 그룹 구조 코드(unknown_group·invalid_group)와 quality_requirement는 행의 첫 사유라 그대로 둔다. 그 밖의 사유는 코드 없음(null).
+REASON_CODE_MISSING_AGE = "missing_age"  # 나이 미입력
+REASON_CODE_UNKNOWN_GROUP = "unknown_group"  # 조건 결합 방식(UNKNOWN 그룹) 미확인
+REASON_CODE_INVALID_GROUP = "invalid_group"  # 조건 그룹 내부 구조 오류
+REASON_CODE_QUALITY_REQUIREMENT = "quality_requirement"  # 품질 경고로 자격 요건 확인 필요(빈 항목 자리)
+REASON_CODE_QUALITY_HOLD = "quality_hold"  # 품질 경고로 판정 보류(기존 사유 뒤에 덧붙음)
+REASON_CODES = frozenset({
+    REASON_CODE_MISSING_AGE,
+    REASON_CODE_UNKNOWN_GROUP,
+    REASON_CODE_INVALID_GROUP,
+    REASON_CODE_QUALITY_REQUIREMENT,
+    REASON_CODE_QUALITY_HOLD,
+})
+
 _GROUP_REASONS = {
     "AND": "모든 조건을 충족해야 합니다(종합 결과).",
     "OR": "조건 중 하나 이상 충족해야 합니다(종합 결과).",
@@ -93,13 +110,18 @@ def _result(
     status: str,
     reason: str,
     label: str | None = None,
+    reason_code: str | None = None,
 ) -> dict:
-    return {
+    item = {
         "field": field,
         "label": label or _LABELS.get(field, "기타 자격 조건"),
         "status": status,
         "reason": reason,
     }
+    # 코드가 있는 사유에만 키를 넣는다. 생략은 API 응답(ConditionResult)에서 null이 된다. 그 밖의 행 모양은 그대로다.
+    if reason_code is not None:
+        item["reason_code"] = reason_code
+    return item
 
 
 def _field(condition: dict) -> str:
@@ -216,6 +238,7 @@ def _age_condition(condition: dict, profile: dict) -> dict:
             field,
             CHECK,
             "사용자의 만 나이가 입력되지 않았습니다.",
+            reason_code=REASON_CODE_MISSING_AGE,
         )
 
     if not _is_valid_age(age):
@@ -384,6 +407,7 @@ def _walk(
                 "eligibility",
                 CHECK,
                 UNKNOWN_GROUP_REASON,
+                reason_code=REASON_CODE_UNKNOWN_GROUP,
             )
         ]
 
@@ -404,6 +428,7 @@ def _walk(
                 "eligibility",
                 CHECK,
                 "조건 그룹의 내부 구조가 올바르지 않습니다.",
+                reason_code=REASON_CODE_INVALID_GROUP,
             )
         ]
 
@@ -1055,6 +1080,7 @@ def _add_quality_placeholders(conditions: list[dict], affected: set[str]) -> Non
                     CHECK,
                     "데이터 품질 경고로 해당 자격 요건의 "
                     "확인이 필요합니다.",
+                    reason_code=REASON_CODE_QUALITY_REQUIREMENT,
                 )
             )
 
@@ -1086,6 +1112,9 @@ def _hold_quality_affected(conditions: list[dict], affected: set[str], safe_fail
                     " 데이터 품질 경고로 "
                     "자동 판정을 보류합니다."
                 )
+                # 코드가 없거나 미입력(문장이 더는 미입력 문구 하나가 아님)이면 품질 보류로 바꾼다.
+                if item.get("reason_code") in (None, REASON_CODE_MISSING_AGE):
+                    item["reason_code"] = REASON_CODE_QUALITY_HOLD
                 quality_held.add(id(item))
 
     if affected and ALL_ELIGIBILITY_FIELDS not in affected:
@@ -1299,6 +1328,10 @@ def summarize_conditions_for_display(conditions: list[dict]) -> list[dict]:
             if str(item.get("reason") or "").strip()
         ))
         housing_summary["reason"] = DISPLAY_REASON_JOINER.join(reasons)
+        # 사유 코드는 합친 원본 행들의 코드가 모두 같을 때만 유지한다(Pipeline _is_display_row와 같은 규칙).
+        codes = {item.get("reason_code") for item in [*graph_items, *review_items]}
+        if len(codes) > 1:
+            housing_summary["reason_code"] = None
 
     displayed: list[dict] = []
     income_notices: set[tuple[str, str, str]] = set()

@@ -71,6 +71,7 @@ export function isPolicyCheck(item: unknown): item is import('./types').PolicyCh
         || item.reception_status === 'closed' || item.reception_status === 'unknown')
       && Array.isArray(item.conditions) && item.conditions.every((condition: unknown) =>
         isObject(condition) && isString(condition.field) && isString(condition.label) && isString(condition.reason)
+        && isOptionalString(condition.reason_code)
         && (condition.status === 'eligible' || condition.status === 'ineligible' || condition.status === 'needs_check'))
       && (item.contacts == null || (Array.isArray(item.contacts) && item.contacts.every((contact: unknown) =>
         isObject(contact) && isString(contact.agency) && isNullableString(contact.phone)

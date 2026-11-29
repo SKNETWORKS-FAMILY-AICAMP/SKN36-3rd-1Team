@@ -8,7 +8,7 @@ import { lifeHref, mapHref, policyDetailHref } from '../lib/route';
 import { useTheme } from '../lib/theme';
 import { answerView, freshnessNote, sourceDetail } from '../lib/answerView';
 import { LOADING_STAGES, policyQuestion } from '../config/request';
-import { CHECKER_HOLD_REASONS, CHECKER_REASON } from '../config/checkerReasons';
+import { CHECKER_HOLD_REASONS, hasHoldReason, isMissingAgeReason } from '../config/checkerReasons';
 import type { GraphIndex } from '../graph/graphModel';
 import { RECEPTION_CLASS, scheduleView, scheduledPolicies } from '../lib/applicationSchedule';
 import { useScheduleDay } from './ScheduleClock';
@@ -312,8 +312,11 @@ function StageChips({ stages }: { stages: string[] }) {
 const OFFICIAL_ELIGIBILITY_NOTICE = '신청 자격은 공식 공고에서 확인해 주세요.';
 /** 제외(NOT) 그룹에 입력 정보가 해당할 때(lib/conditionGroups `matchesExclusion`). 어떤 조건인지는 원문에서 확인하게 한다. */
 const EXCLUSION_NOTICE = '입력하신 정보가 이 정책의 지원 제외 대상 조건에 해당해요. 공식 원문의 제외 대상을 확인해 주세요.';
-/** Checker가 입력이 없어 보류할 때 쓰는 사유(config/checkerReasons). 위쪽 입력 버튼과 같은 요청이라 요약에서 반복하지 않는다. */
-const MISSING_INPUT_REASON: Record<string, string> = { age: CHECKER_REASON.missingAge };
+/**
+ * Checker가 입력이 없어 보류한 사유인지(config/checkerReasons: reason_code 우선, 없으면 문장).
+ * 위쪽 입력 버튼과 같은 요청이라 요약에서 반복하지 않는다. 지금은 나이만 해당한다.
+ */
+const MISSING_INPUT_CHECKS: Record<string, (condition: ConditionResult) => boolean> = { age: isMissingAgeReason };
 /** 상단 요약에서 항목 하나에 바로 보여 줄 사유 수. 나머지는 '외 N개 보기'로 접는다. */
 const VISIBLE_DETAILS = 2;
 
@@ -322,8 +325,8 @@ function checkItems(conditions: ConditionResult[], infoRequests: Map<string, Fol
   const byLabel = new Map<string, Set<string>>();
   for (const condition of conditions) {
     if (condition.status !== 'needs_check' || isGroupRow(condition)) continue;
-    if (infoRequests.has(condition.field) && condition.reason === MISSING_INPUT_REASON[condition.field]) continue;
-    const detail = conditionReasonForDisplay(condition.reason);
+    if (infoRequests.has(condition.field) && MISSING_INPUT_CHECKS[condition.field]?.(condition)) continue;
+    const detail = conditionReasonForDisplay(condition);
     if (detail === OFFICIAL_ELIGIBILITY_NOTICE) continue;
     const details = byLabel.get(condition.label) ?? new Set<string>();
     details.add(detail);
@@ -338,14 +341,16 @@ function conditionBadge(status: ConditionStatus, showVerdict: boolean): [string,
 }
 
 /**
- * Checker 사유를 화면 문장으로 바꾼다. 응답에 사유 코드가 없어 문장으로 알아본다(config/checkerReasons의 이유 주석).
- * 내부 보류 사유는 지우고 공식 공고 확인 안내를 붙인다.
+ * Checker 사유를 화면 문장으로 바꾼다. 사유 종류는 reason_code로, 없으면 문장으로 알아본다(config/checkerReasons).
+ * 내부 보류 사유는 지우고 공식 공고 확인 안내를 붙인다. 지울 문장은 코드가 있어도 문구로 찾는다
+ * (문구가 바뀌어 못 지우면 원래 사유를 그대로 두고 안내만 붙인다).
  */
-function conditionReasonForDisplay(reason: string) {
-  if (reason === MISSING_INPUT_REASON.age) return '만 나이를 알려 주세요.';
+function conditionReasonForDisplay(condition: ConditionResult) {
+  const { reason } = condition;
+  if (isMissingAgeReason(condition)) return '만 나이를 알려 주세요.';
+  if (!hasHoldReason(condition)) return reason;
   const detail = CHECKER_HOLD_REASONS.reduce((text, hold) => text.replace(hold, ''), reason).trim();
-
-  return detail === reason ? reason : [detail, OFFICIAL_ELIGIBILITY_NOTICE].filter(Boolean).join(' ');
+  return [detail, OFFICIAL_ELIGIBILITY_NOTICE].filter(Boolean).join(' ');
 }
 
 /**
@@ -512,7 +517,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
             return (
               // 같은 field의 조건이 여러 개 올 수 있어(계약 §4) 순번을 함께 key로 쓴다
               <li key={`${c.field}-${i}`} style={{ animationDelay: `${0.25 + i * 0.14}s` }}>
-                <span className="k">{c.label}</span><span className="why">{conditionReasonForDisplay(c.reason)}</span><span className={'badge ' + cls}>{label}</span>
+                <span className="k">{c.label}</span><span className="why">{conditionReasonForDisplay(c)}</span><span className={'badge ' + cls}>{label}</span>
               </li>
             );
               })}
