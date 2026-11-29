@@ -40,7 +40,8 @@ CATEGORIES = {"출산·육아·가족", "청년 취업·교육·자산형성", "
 
 
 def read_jsonl(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
+    with path.open(encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream if line.strip()]
 
 
 def write_jsonl(path: Path, rows: list[dict]) -> None:
