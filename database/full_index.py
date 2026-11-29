@@ -33,8 +33,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from backend.eligibility.checker import KST   # 프로젝트 공통 KST(Asia/Seoul, UTC+9) 재사용
 from database import chunking
+from database.timezones import KST  # 프로젝트 공통 KST(database 쪽에 두어 backend를 거꾸로 import하지 않음)
 from database import embedding as em
 from database import handoff_data
 from database import llm_chunking
