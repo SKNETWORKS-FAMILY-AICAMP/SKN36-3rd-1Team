@@ -1,7 +1,7 @@
 """Independent regression cases for issue #120; all policy payloads are sample_only."""
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from threading import Barrier
 from unittest.mock import patch
 
@@ -10,7 +10,22 @@ from django.test import Client, SimpleTestCase, override_settings
 
 from policies import services
 from policies.converters import is_policy_id
-from policies.tests.fixtures import make_item, make_page, patch_get, response, today
+from policies.tests.fixtures import make_item, make_page, patch_get, response
+
+
+def frozen_clock(moment: datetime):
+    """datetime.now(tz)가 moment를 tz로 바꿔 돌려주게 한다. tz 없이 부르면(서버 지역 시간) UTC 시각을 돌려준다."""
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return moment.astimezone(tz if tz is not None else timezone.utc)
+    return FrozenDatetime
+
+
+def schedule(evaluated_on: str, end_date: str, days_to_end: int) -> dict:
+    return {"evaluated_on": evaluated_on, "start_date": "2026-11-01", "end_date": end_date, "is_ongoing": False,
+            "days_to_start": (datetime.fromisoformat('2026-11-01') - datetime.fromisoformat(evaluated_on)).days,
+            "days_to_end": days_to_end}
 
 
 class IndependentRegressionTests(SimpleTestCase):
@@ -87,6 +102,44 @@ class IndependentRegressionTests(SimpleTestCase):
                     clock.now.return_value = moment
                     services.fetch_policy('POL_TEST_001')
         self.assertEqual(get.call_count, 2)
+
+    # a8f9eba: 날짜는 서버 지역 시간·UTC가 아니라 한국 시간(KST, UTC+9)으로 센다.
+    # KST 자정은 UTC로 전날 15:00이라, UTC로 날짜를 세면 자정 직후 9시간 동안 어제 일정을 오늘 것으로 보여 준다.
+    @override_settings(SSR_CATALOG_CACHE_SECONDS=60)
+    def test_reception_changes_at_kst_midnight_not_utc(self):
+        # 2026-11-24 마감 정책: 24일(KST)에는 '오늘 마감', 25일 0시(KST)가 지나면 FastAPI가 다시 계산한 '접수 마감'.
+        before_midnight = make_item(application_schedule=schedule('2026-11-24', '2026-11-24', 0))
+        after_midnight = make_item(reception_status='closed', application_schedule=schedule('2026-11-25', '2026-11-24', -1))
+        pages = (response(make_page([before_midnight], evaluated_on='2026-11-24')),
+                 response(make_page([after_midnight], evaluated_on='2026-11-25')))
+        cases = (
+            (datetime(2026, 11, 24, 23, 59, 59, tzinfo=services.KST), '접수 중', '오늘 마감'),
+            # UTC로는 아직 24일(14:59:59 → 15:00:00)이지만 KST로는 25일이다.
+            (datetime(2026, 11, 25, 0, 0, 0, tzinfo=services.KST), '접수 마감', None),
+        )
+        with patch_get(*pages) as get:
+            for moment, label, badge in cases:
+                clock = frozen_clock(moment)
+                with self.subTest(moment=moment.isoformat()), patch('policies.services.datetime', clock), \
+                        patch('policies.views.datetime', clock):
+                    html = self.client.get('/policies/POL_TEST_001/').content.decode()
+                    self.assertIn(f'data-testid="reception">{label}<', html)
+                    if badge:
+                        self.assertIn(badge, html)
+                    self.assertNotIn('일정 재확인 필요', html)
+        # 날짜가 바뀌면 캐시 대신 새 목록을 받는다(같은 KST 날짜 안에서는 1번만).
+        self.assertEqual(get.call_count, 2)
+
+    def test_catalog_from_previous_kst_day_is_not_asserted_after_midnight(self):
+        # KST 0시 직후(UTC 15:00)에 어제(KST) 기준 목록이 오면 접수 상태를 단정하지 않는다.
+        stale = make_item(application_schedule=schedule('2026-11-24', '2026-11-30', 6))
+        clock = frozen_clock(datetime(2026, 11, 24, 15, 0, 0, tzinfo=timezone.utc))
+        with patch_get(response(make_page([stale], evaluated_on='2026-11-24'))), \
+                patch('policies.services.datetime', clock), patch('policies.views.datetime', clock):
+            html = self.client.get('/policies/POL_TEST_001/').content.decode()
+        self.assertIn('일정 재확인 필요', html)
+        self.assertNotIn('마감 D-6', html)
+        self.assertNotIn('data-testid="reception">접수 중', html)
 
     def test_upstream_redirects_are_not_followed(self):
         with patch_get(response(make_page([make_item()]))) as get:
