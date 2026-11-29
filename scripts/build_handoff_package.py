@@ -7,11 +7,8 @@ Neo4j 노드/관계 JSONL, Qdrant 페이로드, DDL, 검증 쿼리, 인계 문�
 - DDL 주석 파싱 결함 수정 (13개 DDL 전수 실행)
 - 관계 실측 적재 검증 로직 탑재
 """
-import os
 import json
 import uuid
-import hashlib
-import re
 from pathlib import Path
 from collections import defaultdict
 

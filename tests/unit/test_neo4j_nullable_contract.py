@@ -3,7 +3,6 @@
 기준은 docs/data/data_contract.md §2.1의 "필수(NOT NULL)"/"선택(Nullable)" 목록이다.
 문서 목록을 직접 읽어 비교하므로, 계약과 로더가 어긋나면 이 테스트가 실패한다. DB 접속 없음.
 """
-import copy
 import math
 import re
 import unittest
