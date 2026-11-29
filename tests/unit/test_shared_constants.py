@@ -128,5 +128,34 @@ class TestDatasetVersionPaths(unittest.TestCase):
         self.assertEqual(set(glob_folders) | {version.group(1)}, {folder})
 
 
+class TestBackendSharedLiterals(unittest.TestCase):
+    """여러 파일에 반복되던 리터럴을 상수 하나로 모은 뒤에도 값·연결이 그대로인지 확인한다 (값 그대로)."""
+
+    def test_dataset_versions_come_from_handoff_data(self):
+        from database import data_quality_flags as dqf
+        from database import full_index as fi
+        from database import handoff_data as hd
+
+        self.assertEqual(hd.LEGACY_DATASET_VERSION, "1.3.2")
+        self.assertEqual(hd.DEFAULT_HANDOFF_DIR, PROJECT_ROOT / "data" / "releases" / "v1.4.0-candidate")
+        self.assertIs(fi.DEFAULT_DATASET_VERSION, hd.LEGACY_DATASET_VERSION)
+        self.assertIs(dqf.LEGACY_DATASET_VERSION, hd.LEGACY_DATASET_VERSION)
+        self.assertEqual(hd.REVIEWED_NOISE_DATASET_VERSIONS, frozenset({"1.3.2", "1.4.0-candidate"}))
+
+    def test_embedding_model_and_legacy_collection_are_shared(self):
+        from database import embedding as em
+        from database import embedding_resume as er
+        from database import full_index as fi
+        from database import hybrid_search as hs
+
+        self.assertEqual(em.DEFAULT_EMBEDDING_MODEL, "qwen3-embedding:0.6b")
+        self.assertIs(fi.EMBEDDING_MODEL, em.DEFAULT_EMBEDDING_MODEL)
+        self.assertEqual(er.BASELINE_MODEL, "qwen3-embedding:0.6b")   # Issue #41 고정값 (의도적으로 따로 둔다)
+        self.assertEqual(fi.LEGACY_EXPERIMENT_COLLECTION, "exp_b2_qwen3emb06b_v1")
+        self.assertEqual(fi.PROTECTED_COLLECTIONS, ("exp_b2_qwen3emb06b_v1",))
+        self.assertIs(hs.LEGACY_EXPERIMENT_COLLECTION, fi.LEGACY_EXPERIMENT_COLLECTION)
+        self.assertEqual(hs.VECTOR_SIZE_CACHE_SECONDS, 30)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

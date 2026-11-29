@@ -24,6 +24,10 @@ URL = "http://127.0.0.1:46335"
 COLLECTION = "exp_b2_qwen3emb4b_v140_v1"
 CONFIG = "A_B2_4B_V140"
 MODEL, DIM, POINTS = "qwen3-embedding:4b", 2560, 1138
+# A/B 비교의 기준(0.6B) 모델. em.DEFAULT_EMBEDDING_MODEL과 지금은 같은 값이지만 의도적으로 따로 고정한다:
+# Issue #41 기록은 이 모델 이름과 ab_eval_state의 고정 digest·완료 컬렉션에 묶여 있어,
+# 나중에 서비스 기본 모델이 바뀌어도 이 A/B 재현·검증 대상은 바뀌면 안 된다.
+BASELINE_MODEL = "qwen3-embedding:0.6b"
 ROOT = Path(__file__).resolve().parents[1]
 ANCHOR = ROOT / ".cache/issue41-ab-execution-20261110-01/paused-checkpoint.json"
 STATE = ROOT / ".cache/issue41-safe-resume/checkpoint.json"
@@ -213,11 +217,11 @@ def evaluation_context(client):
     response = requests.get(em.resolve_ollama_base_url().rstrip("/") + "/api/tags", timeout=10)
     response.raise_for_status()
     models = {m["name"]: {k: m.get(k) for k in ("digest", "size", "details")}
-              for m in response.json()["models"] if m["name"] in (MODEL, "qwen3-embedding:0.6b")}
+              for m in response.json()["models"] if m["name"] in (MODEL, BASELINE_MODEL)}
     return {"captured_at": datetime.now(timezone.utc).isoformat(),
             "models": models, "collections": {name: digest(scan(client, name)) for name in
             ("exp_b2_qwen3emb06b_v140_v1", COLLECTION)},
-            "model_order": ["qwen3-embedding:0.6b", MODEL], "python": platform.python_version(),
+            "model_order": [BASELINE_MODEL, MODEL], "python": platform.python_version(),
             "platform": platform.platform(), "available_ram_bytes": available_ram(), "endpoint": URL,
             "git": fi.git_state(), "manifest_sha256": fi.manifest_sha256(),
             "evaluator_sha256": hashlib.sha256((ROOT / "database/retrieval_v140_eval.py").read_bytes()).hexdigest(),

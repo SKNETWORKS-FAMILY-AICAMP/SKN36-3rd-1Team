@@ -43,13 +43,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 C1_PROPOSALS_DIR = PROJECT_ROOT / "docs" / "development" / "experiments" / "desktop_20261106"
 RECORD_DIR = PROJECT_ROOT / "docs" / "development" / "experiments" / "full_index_20261106"
 
-EMBEDDING_MODEL = "qwen3-embedding:0.6b"
+EMBEDDING_MODEL = em.DEFAULT_EMBEDDING_MODEL         # "qwen3-embedding:0.6b" (embedding 한 곳에서 관리)
 EMBEDDING_DIM = 1024
 DISTANCE = "Cosine"
 EMBEDDING_INPUT_RULE = "policy_section_body_v2"
 QUERY_TEMPLATE = None                               # 질의 지시문 없음 (검색 단계에서 사용)
 C1_DOCUMENTS = ("DOC_LH_001", "DOC_NHUF_003", "DOC_NHUF_005")
-PROTECTED_COLLECTIONS = ("exp_b2_qwen3emb06b_v1",)  # 기존 107 point 기준선 (이 모듈은 절대 쓰지 않는다)
+# 기존 107 point 기준선 실험 컬렉션 (이 모듈은 절대 쓰지 않는다). hybrid_search가 이 이름을 가져다 쓴다.
+LEGACY_EXPERIMENT_COLLECTION = "exp_b2_qwen3emb06b_v1"
+PROTECTED_COLLECTIONS = (LEGACY_EXPERIMENT_COLLECTION,)
 
 FULL_INDEX_CONFIGS: dict[str, dict[str, Any]] = {
     "A_B2": {"collection": "exp_b2_qwen3emb06b_full_v1", "strategy": "B2", "expected_chunks": 1081},
@@ -70,7 +72,7 @@ FULL_INDEX_CONFIGS: dict[str, dict[str, Any]] = {
 }
 # 구성에 model·dim이 없으면 기본값(0.6B, 1024)을 쓴다 → 기존 구성 3개의 동작·기록은 그대로다
 # 구성에 dataset이 없으면 v1.3.2 인계 패키지 전용이다.
-DEFAULT_DATASET_VERSION = "1.3.2"
+DEFAULT_DATASET_VERSION = handoff_data.LEGACY_DATASET_VERSION   # "1.3.2"
 MANIFEST_EQUIVALENCE_PATH = PROJECT_ROOT / "database" / "data_quality" / "manifest_equivalence.json"
 
 

@@ -352,7 +352,7 @@ def _close_emptied_clause(
         _drop_one_separator(parts, index)
     elif index >= 2 and markers and (punct := re.search(r"[.!?。！？]\s*$", clause)) \
             and not re.match(r"\s*[,;]", after) \
-            and not re.search(r"[.!?。！？](?:\s*\[\d+\])*\s*$", parts[index - 2]):
+            and not SENTENCE_END.search(parts[index - 2]):   # 같은 패턴(값 그대로), 81줄 상수
         # 빠진 절이 문장 끝이었으면 마침표를 남겨야 앞 절이 문장으로 끝난다('신분증이에요 [1][2].').
         parts[index] = head + markers + punct.group(0).strip()
         if "\n" in before:

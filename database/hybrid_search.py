@@ -45,7 +45,7 @@ from database.unknown_group_scope import income_only_unknown_under_and
 # 1. 설정값
 # ---------------------------------------------------------------------------
 # 기존 107 point 실험 컬렉션 (문서 5개). 호환용: collection을 직접 지정하는 호출·교차 검증 기본값에만 쓴다.
-LEGACY_EXPERIMENT_COLLECTION = "exp_b2_qwen3emb06b_v1"
+LEGACY_EXPERIMENT_COLLECTION = fi.LEGACY_EXPERIMENT_COLLECTION   # "exp_b2_qwen3emb06b_v1" (full_index 한 곳에서 관리)
 DEFAULT_COLLECTION = LEGACY_EXPERIMENT_COLLECTION   # 이름 호환용 별칭 (검색 기본값은 DEFAULT_PROFILE)
 
 # ---- 검색 프로필 (2026-11-06) ----
@@ -96,6 +96,8 @@ NEO4J_ACQUISITION_TIMEOUT_SECONDS = 10.0    # 드라이버 connection_acquisitio
 NEO4J_QUERY_TIMEOUT_SECONDS = 10.0          # 조회 트랜잭션 시간 제한 neo4j.Query(timeout=) (라이브러리 기본 없음)
 QUERY_EMBED_TIMEOUT_SECONDS = em.DEFAULT_TIMEOUT_SECONDS   # Ollama 질의 임베딩 (기존 기본 60초 그대로)
 MAX_RUNNER_NOTIFICATIONS = 1000             # 내부 읽기 실행기가 보관하는 Neo4j 알림 최대 개수 (오래된 것부터 버림)
+# 세션이 컬렉션 벡터 차원을 다시 조회하기 전까지 재사용하는 시간(초). 값 그대로(30초) — 검색마다 컬렉션 정보를 다시 부르지 않는다.
+VECTOR_SIZE_CACHE_SECONDS = 30
 
 # ---- 데이터 품질 경고 (결과의 순위·내용은 바꾸지 않고 표시만 한다) ----
 # 2026-11-05 조사(인수인계서 §12)에서 확인한 "의심 패턴". 자격 조건이 틀렸다고 확정하는 규칙이 아니다.
@@ -1194,7 +1196,7 @@ class HybridSearchSession:
         cached = self._vector_size_cache
         def refresh_vector_size() -> int:
             size = _collection_vector_size(client, collection)
-            self._vector_size_cache = (collection, time.monotonic() + 30, size)
+            self._vector_size_cache = (collection, time.monotonic() + VECTOR_SIZE_CACHE_SECONDS, size)
             return size
 
         cache_hit = cached is not None and cached[0] == collection and now < cached[1]
