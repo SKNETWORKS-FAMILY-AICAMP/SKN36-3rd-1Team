@@ -46,7 +46,7 @@ def compute_bm25_sim(query_tokens: list[str], doc_tokens: list[str], idf_dict: d
 
 def run_evaluation():
     print("="*75)
-    print("LifePolicy AI — GraphRAG 검색 성능 평가 시뮬레이션 시작 (30 Queries)")
+    print("SSOK — GraphRAG 검색 성능 평가 시뮬레이션 시작 (30 Queries)")
     print("="*75)
 
     # 1. 벤치마크 로드

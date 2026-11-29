@@ -109,6 +109,20 @@ class TestYouthcenterFlow(CollectorFlowBase):
         self.assertTrue(summary["refined_jsonl_partial"])
 
 
+    def test_broken_code_definitions_are_recorded_in_summary(self):
+        self.patch_paths()
+        broken = self.tmp / "data" / "metadata" / "youthcenter_code_definitions.json"
+        broken.parent.mkdir(parents=True)
+        broken.write_text("{not json", encoding="utf-8")
+        with mock.patch.object(youth, "OUT_CODE_JSON", broken), \
+                mock.patch("requests.get", lambda url, params, **kw: ok({"result": {"youthPolicyList": [youth_item(1)]}})):
+            summary = youth.run_collection(page_size=2, use_cache=False)
+        self.assertEqual(len(summary["errors"]), 1)
+        self.assertIn("코드정의서", summary["errors"][0])
+        # 오류가 있으므로 정제 결과는 .partial.jsonl로 간다(기존 정제 파일 보호).
+        self.assertTrue(summary["refined_jsonl_partial"])
+
+
 class TestGov24Flow(CollectorFlowBase):
     def test_three_endpoints_are_merged(self):
         processed = self.tmp / "data" / "processed"

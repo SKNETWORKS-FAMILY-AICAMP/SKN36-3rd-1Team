@@ -13,7 +13,6 @@ Neo4j 로더 단위 테스트 — 실제 Neo4j에 접속하지 않는다.
    ※ 가짜 실행기는 로더가 만드는 쿼리 모양만 흉내 낸다. 실제 Neo4j의 MERGE·트랜잭션 동작은 NOT_TESTED.
 """
 
-import json
 import re
 import sys
 import unittest

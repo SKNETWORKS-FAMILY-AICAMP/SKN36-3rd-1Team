@@ -13,7 +13,6 @@ SSOK - 3차 데이터 오류 수정 및 3종 공식 API 통합 정제 데이터�
 
 from __future__ import annotations
 
-import csv
 import json
 import re
 import sys

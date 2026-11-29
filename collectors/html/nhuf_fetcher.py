@@ -3,25 +3,37 @@
 - robots.txt: Allow: / (2026-11-04 확인, docs/DATA_COLLECTION_REPORT.md 기록)
 - 단건 순차 요청 + 요청 간 지연. 기존 원본 파일은 덮어쓰지 않는다(파일명이 다르면 새로 저장).
 - 저장 후 <title>을 검사하여 기대 상품명이 포함되지 않으면 실패로 기록한다.
+- 이미 있는 원본이라 저장을 건너뛰면 sha256은 이번 응답이 아니라 실제로 저장돼 있는 파일로 계산한다.
+- 수집 기록은 기본으로 data/raw/nhuf_fetch_manifest.latest.json(Git 제외)에 쓰고,
+  추적 중인 data/metadata/nhuf_fetch_manifest.json은 --update-manifest를 줄 때만 바꾼다.
 
-실행: python collectors/html/nhuf_fetcher.py
+실행: python collectors/html/nhuf_fetcher.py [--update-manifest]
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import sys
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import datetime
 from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
 
 BASE_DIR = Path(__file__).resolve().parents[2]
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from collectors.api._common import KST, USER_AGENT  # noqa: E402
+
 RAW_DIR = BASE_DIR / "data" / "raw" / "nhuf"
-MANIFEST = BASE_DIR / "data" / "metadata" / "nhuf_fetch_manifest.json"
-KST = timezone(timedelta(hours=9))
-HEADERS = {"User-Agent": "LifePolicyAI-academic-project/0.3 (SKN36 bootcamp)"}
+MANIFEST = BASE_DIR / "data" / "metadata" / "nhuf_fetch_manifest.json"          # Git 추적 (--update-manifest일 때만)
+LATEST_MANIFEST = BASE_DIR / "data" / "raw" / "nhuf_fetch_manifest.latest.json"  # Git 제외 (기본)
+HEADERS = {"User-Agent": USER_AGENT}
+REQUEST_TIMEOUT_SECONDS = 20
+REQUEST_INTERVAL_SECONDS = 1.5   # 단건 순차 요청 사이 대기
 
 # (파일명, URL, 기대 title 키워드 목록)
 TARGETS = [
@@ -37,7 +49,8 @@ TARGETS = [
 ]
 
 
-def fetch_all() -> list[dict]:
+def fetch_all(update_manifest: bool = False) -> list[dict]:
+    """대상 페이지를 받아 저장하고 기록 파일 경로에 결과를 쓴다. 기록 위치는 모듈 상단 설명 참고."""
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     results = []
     for fname, url, keywords in TARGETS:
@@ -45,7 +58,7 @@ def fetch_all() -> list[dict]:
                  "http_status": None, "title": None, "title_ok": False, "sha256": None,
                  "local_raw_path": f"data/raw/nhuf/{fname}", "error": None}
         try:
-            r = requests.get(url, headers=HEADERS, timeout=20)
+            r = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT_SECONDS)
             entry["http_status"] = r.status_code
             if r.status_code == 200:
                 r.encoding = r.apparent_encoding or "utf-8"
@@ -58,8 +71,10 @@ def fetch_all() -> list[dict]:
                     if dest.exists():
                         entry["error"] = "file_exists_not_overwritten"
                     else:
-                        dest.write_text(r.text, encoding="utf-8")
-                    entry["sha256"] = hashlib.sha256(r.text.encode("utf-8")).hexdigest()
+                        # 바이트로 써서 OS 줄바꿈 변환 없이 해시 대상과 저장 내용이 같게 한다.
+                        dest.write_bytes(r.text.encode("utf-8"))
+                    # 건너뛴 경우에도 이번 응답이 아니라 실제로 저장돼 있는 파일의 해시를 기록한다.
+                    entry["sha256"] = hashlib.sha256(dest.read_bytes()).hexdigest()
                 else:
                     entry["error"] = "unexpected_page_title"
             else:
@@ -68,11 +83,22 @@ def fetch_all() -> list[dict]:
             entry["error"] = type(e).__name__
         results.append(entry)
         print(f"[{entry['http_status']}] title_ok={entry['title_ok']} {fname} :: {entry['title']} {entry['error'] or ''}")
-        time.sleep(1.5)
-    MANIFEST.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+        time.sleep(REQUEST_INTERVAL_SECONDS)
+    manifest_path = MANIFEST if update_manifest else LATEST_MANIFEST
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Manifest written to {manifest_path}")
     return results
 
 
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="주택도시기금 상품 안내 페이지 원본 수집")
+    parser.add_argument("--update-manifest", action="store_true",
+                        help="추적 중인 data/metadata/nhuf_fetch_manifest.json을 이번 결과로 바꾼다")
+    args = parser.parse_args(argv)
+    fetch_all(update_manifest=args.update_manifest)
+
+
 if __name__ == "__main__":
-    fetch_all()
+    main()
 

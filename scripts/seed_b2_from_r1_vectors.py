@@ -40,7 +40,7 @@ from database.qdrant import store  # noqa: E402
 from scripts import restore_final_v140 as restore  # noqa: E402  (file_sha·vector_digest를 같은 정의로 재사용)
 
 CONFIG = "A_B2_V140"
-DATASET_VERSION = "1.4.0-candidate"
+DATASET_VERSION = hd.RELEASE_V140_VERSION   # 재정의하지 않고 데이터 계층의 상수를 그대로 쓴다
 # PR #89 병합본(e764518)의 manifest.json LF 기준 SHA-256. 다른 릴리스에는 이 계획을 적용하지 않는다.
 MANIFEST_LF_SHA256 = "d48ef11b599466b394bef15e275be26b24be9dfde1e74771c86b8e3d384acf50"
 EXPECTED_CHUNKS = 1139
