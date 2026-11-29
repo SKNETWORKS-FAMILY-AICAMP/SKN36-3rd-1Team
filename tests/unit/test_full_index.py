@@ -250,5 +250,23 @@ class TestMainClosesClient(unittest.TestCase):
             self.assertEqual(fi.main(["--config", "A_B2", "--no-db"]), 0)
 
 
+class TestRunIdUsesKst(unittest.TestCase):
+    def test_default_run_id_is_kst_even_when_machine_clock_is_utc(self):
+        """회귀: 타임존 없는 datetime.now()라 PC 시간대(예: UTC 서버)에 따라 index_run_id 날짜가 달라지던 문제."""
+        from datetime import datetime as real_datetime, timezone
+
+        instant = real_datetime(2026, 11, 28, 16, 30, 0, tzinfo=timezone.utc)   # KST 2026-11-29 01:30
+
+        class UtcMachineDatetime(real_datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
+        name = fi.available_configs()[0]
+        with mock.patch.object(fi, "datetime", UtcMachineDatetime):
+            run_id = fi.make_run_info(name)["index_run_id"]
+        self.assertEqual(run_id, f"RUN_FULL_{name}_20261129_013000")
+        self.assertEqual(fi.KST.utcoffset(None).total_seconds(), 9 * 3600)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

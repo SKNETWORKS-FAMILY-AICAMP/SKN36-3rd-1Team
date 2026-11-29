@@ -33,6 +33,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from backend.eligibility.checker import KST   # 프로젝트 공통 KST(Asia/Seoul, UTC+9) 재사용
 from database import chunking
 from database import embedding as em
 from database import handoff_data
@@ -179,7 +180,7 @@ def make_run_info(name: str, run_id: str | None = None) -> dict[str, Any]:
     model, dim = config_model(get_config(name))
     return {"embedding_model": model, "embedding_dim": dim,
             "embedding_input_rule": EMBEDDING_INPUT_RULE,
-            "index_run_id": run_id or f"RUN_FULL_{name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"}
+            "index_run_id": run_id or f"RUN_FULL_{name}_{datetime.now(KST).strftime('%Y%m%d_%H%M%S')}"}
 
 
 def expected_payload_identity(chunk: dict[str, Any], content_hash: str, model: str = EMBEDDING_MODEL,
