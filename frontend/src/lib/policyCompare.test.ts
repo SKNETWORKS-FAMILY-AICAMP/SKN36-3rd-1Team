@@ -103,3 +103,11 @@ it('불일치가 확정된 정책은 공식 자격기준 확인으로 안내한�
   expect(loose).not.toContain('공식 자격기준 확인 ↗');
   expect(loose).toContain('개별 비교');
 });
+
+it('미확인 접수 상태는 비교 카드와 비교 표에서 같은 배지 색(정책 카드 기준 b-muted)으로 보여 준다', () => {
+  const { rows } = buildComparison([input(open), input(policy('B'))], details, day);
+  expect(rows.find(r => r.key === 'reception')!.cells.map(c => c.tone)).toEqual(['ok', 'muted']);
+  const html = render([input(open), input(policy('B'))]);
+  expect(html.match(/class="badge b-muted">일정 확인 필요</g)).toHaveLength(2);
+  expect(html).not.toMatch(/class="badge b-warn">일정 확인 필요</);
+});

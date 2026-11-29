@@ -82,7 +82,7 @@ FastAPI는 같은 PC의 `http://127.0.0.1`·`http://localhost`를 포트와 무�
 ## 정책 관계 지도
 
 - 데이터: 저장소의 팀 기준 데이터 `data/releases/v1.4.0-candidate/`(백엔드 `LIFEPOLICY_DATASET_DIR` 기본값과 같은 폴더)의 `neo4j/*.jsonl`을 그대로 읽습니다. 가짜 데이터는 쓰지 않고, `manifest.json` 건수와 다르면 지도 위에 경고를 띄웁니다.
-- 지도 페이지를 열 때만 코드와 데이터를 내려받습니다(첫 화면 용량에 포함되지 않음). 데이터 버전이 바뀌면 [`src/graph/loadGraph.ts`](src/graph/loadGraph.ts)의 경로와 [`vite.config.ts`](vite.config.ts)의 `server.fs.allow`를 함께 고칩니다.
+- 지도 페이지를 열 때만 코드와 데이터를 내려받습니다(첫 화면 용량에 포함되지 않음). 데이터 버전이 바뀌면 [`src/config/dataset.ts`](src/config/dataset.ts)의 `DATASET_VERSION`(이 값으로 `DATASET_DIR`이 정해집니다)과 [`src/graph/loadGraph.ts`](src/graph/loadGraph.ts)의 `import.meta.glob` 경로 두 곳(Vite glob은 상수를 쓸 수 없어 문자열로 직접 씀)을 함께 고칩니다. [`vite.config.ts`](vite.config.ts)의 `server.fs.allow`는 `DATASET_DIR`을 그대로 쓰므로 고치지 않아도 됩니다. 두 곳이 어긋나면 `src/graph/loadGraph.test.ts`가 실패합니다.
 - 정책을 가운데 두고 기관·지역·분야·대상·생애단계·근거 문서·자격 조건을 둘레 원으로 보여 줍니다. 둘레 원을 누르면 상세 팝업, 지도 아래엔 정책 카드(자격 조건·비슷한 정책) 1장이 이어집니다. 애니메이션·팝업·확대·키보드 조작 등 세부 동작은 코드 주석에 있습니다 — [`PolicyGraph`](src/components/PolicyMap.tsx), [`ZoomCanvas`](src/components/PolicyMap.tsx), [`NodeDialog`/`NodeDetail`](src/components/PolicyMap.tsx).
 - 표시 이름·순서·검색 개수·확대 배율 등 설정: [`src/config/graph.ts`](src/config/graph.ts)
 - 관계가 연결돼 있어도 자격이 확정된 것은 아닙니다(CODING_STYLE §6). 화면에도 이 안내를 함께 보여 줍니다.

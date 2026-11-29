@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LIFE_STAGES } from '../config/graph';
+import { FINAL_CHECK_NOTICE } from '../config/notices';
 import { policyQuestion } from '../config/request';
 import { loadGraphDataset, type GraphDataset } from '../graph/loadGraph';
 import { searchPolicies } from '../graph/graphModel';
@@ -189,8 +190,9 @@ const stageRangeText = (r: AgeRange) => (r.max == null ? `${r.min}세 이상` : 
 /**
  * 정책 한 줄. 누르면 그 자리에서 데이터에 정리된 요약(대상·내용·기간)과
  * 원문 보기 / 이 정책 물어보기 / 관계 지도 보기 버튼을 펼친다.
+ * 접힌 줄은 이름을 한 줄로 줄여 보여 주고(전체 이름은 title), 펼치면 줄바꿈으로 전체 이름을 보여 준다(CODING_STYLE §11).
  */
-function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
+export function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
   item: StagePolicy; fromChat: boolean; open: boolean; onToggle: () => void; onAsk: (question: string) => void;
 }) {
   const { policy } = item;
@@ -203,7 +205,9 @@ function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
   return (
     <li className={open ? 'open' : undefined}>
       <button type="button" className="life-row" aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
-        <span className="life-name"><b>{policy.label}</b>{region && <small> · {region}</small>}</span>
+        <span className="life-name" title={open ? undefined : [policy.label, region].filter(Boolean).join(' · ')}>
+          <b>{policy.label}</b>{region && <small> · {region}</small>}
+        </span>
         {fromChat && <span className="badge b-chat">상담에서 나옴</span>}
         {ages.length > 0 && <span className="badge b-age">나이 {ages.join(', ')}</span>}
         <span className="life-caret" aria-hidden="true">⌄</span>
@@ -214,7 +218,7 @@ function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
             {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
           {rows.every(([, v]) => !v) && <p className="map-dim">데이터에 정리된 요약이 없어요. 원문에서 확인해 주세요.</p>}
-          <p className="life-dim">데이터에 정리된 내용이에요. 최종 자격과 신청 가능 여부는 공식 원문에서 확인해 주세요.</p>
+          <p className="life-dim">데이터에 정리된 내용이에요. {FINAL_CHECK_NOTICE}</p>
           <div className="life-actions">
             <button type="button" className="btn btn-p" onClick={() => onAsk(policyQuestion(policy.label))}>이 정책 물어보기</button>
             {source && <a className="btn btn-o" href={source} target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>}

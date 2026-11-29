@@ -2,10 +2,11 @@ import {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode,
 } from 'react';
 import {
-  CENTER_LABEL_MAX, CHAT_MATCH_LIMIT, DRAG_CLICK_TOLERANCE, POLICY_LIST_META_FIELDS, POLICY_META_FIELDS, ungroupedLabel, KIND_LABEL, KIND_ORDER, LIFE_STAGES, LOGIC_LABEL, MAP_ENTER_STAGGER_S, NODE_LABEL_MAX, POLICY_SEARCH_LIMIT,
+  CENTER_LABEL_MAX, CHAT_MATCH_LIMIT, DRAG_CLICK_TOLERANCE, POLICY_LIST_META_FIELDS, POLICY_META_FIELDS, ungroupedLabel, KIND_LABEL, KIND_ORDER, LIFE_STAGES, LOGIC_LABEL, MAP_ENTER_STAGGER_S, NODE_LABEL_MAX, POLICY_SEARCH_LIMIT, POLICY_SEARCH_PREVIEW_LIMIT,
   RELATION_LABEL, REVIEW_STATUS, SHARED_TILE_LIMIT, SHARED_GROUP_BY, SHARED_GROUP_DEFAULT, SHARED_POLICY_LIMIT, SIMILAR_MIN_SHARED, SIMILAR_POLICY_LIMIT, SIMILAR_RELATIONS, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP,
   type NodeKind,
 } from '../config/graph';
+import { FINAL_CHECK_NOTICE } from '../config/notices';
 import { TOPIC_QUESTION, conditionQuestion, policyQuestion } from '../config/request';
 import {
   conditionTrees, policyNeighbors, searchPolicies,
@@ -114,7 +115,7 @@ function MapShell({ data, children }: { data?: GraphDataset; children: ReactNode
         {/* 데이터가 덜 받아졌거나 섞였을 때만 위에서 알린다. 평소 버전·건수는 맨 아래 작은 글씨 */}
         {mismatch && <p className="map-meta"><span className="badge b-warn">일부 정책 정보가 빠져 있을 수 있어요</span></p>}
         {children}
-        <p className="map-note">관계가 연결돼 있어도 자격이 확정된 건 아니에요. 최종 자격과 신청 가능 여부는 공식 원문에서 확인해 주세요.</p>
+        <p className="map-note">관계가 연결돼 있어도 자격이 확정된 건 아니에요. {FINAL_CHECK_NOTICE}</p>
         {data && counted && (
           <p className="map-data">
             정책 {data.index.policies.length.toLocaleString('ko-KR')}개
@@ -136,7 +137,7 @@ function PolicySearch({ data, query, onQuery, currentId, open }: {
   data: GraphDataset; query: string; onQuery: (v: string) => void; currentId: string | null; open?: boolean;
 }) {
   const show = open || query.trim() !== '';
-  const limit = open && !query.trim() ? 5 : POLICY_SEARCH_LIMIT;
+  const limit = open && !query.trim() ? POLICY_SEARCH_PREVIEW_LIMIT : POLICY_SEARCH_LIMIT;
   const results = useMemo(() => (show ? searchPolicies(data.index, query, limit) : []), [data, query, show, limit]);
   return (
     <div className={'map-find' + (open ? ' static' : '')} role="search">
@@ -753,17 +754,18 @@ function sharedByKind(nodes: GraphNode[]): string {
 }
 
 /** 기관·지역·분야·대상·생애단계가 많이 겹치는 정책 (계산은 PolicyGraph에서 한 번) */
-function SimilarPolicies({ similar }: { similar: SimilarPolicy[] }) {
+export function SimilarPolicies({ similar }: { similar: SimilarPolicy[] }) {
   if (similar.length === 0) return <p className="pc-note">연결이 많이 겹치는 정책이 없어요.</p>;
   return (
     <>
       <ol className="pc-similar">
         {similar.map(({ policy: p, shared }) => {
           // 무엇이 겹쳤는지는 마우스를 올리면 보여 준다 (화면은 이름과 개수만). 문장은 한 번만 만든다
+          // 긴 이름은 한 줄로 줄이므로 링크 title에 전체 이름을 함께 넣는다
           const overlap = sharedByKind(shared);
           return (
             <li key={p.id} title={overlap}>
-              <a href={mapHref(p.id)}>{p.label}</a>
+              <a href={mapHref(p.id)} title={`${p.label} (겹친 연결: ${overlap})`}>{p.label}</a>
               <span className="pc-n" aria-label={`연결 ${shared.length}개 겹침: ${overlap}`}>{shared.length}</span>
             </li>
           );

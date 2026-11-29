@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { AskResponse } from '../api/types';
 import { catalogPolicies, type CatalogPolicy } from '../lib/policyCatalog';
-import { SCHEDULE_FILTERS, SOON_WINDOW_DAYS, scheduledPolicies, type ScheduleFilter } from '../lib/applicationSchedule';
+import { SCHEDULE_FILTERS, SCHEDULE_SORTS, SOON_WINDOW_DAYS, scheduledPolicies, type ScheduleFilter, type ScheduleSort } from '../lib/applicationSchedule';
 import { safeHttpUrl } from '../lib/validate';
 import { policySearchKey } from '../lib/policySearch';
 import { PolicyCard } from './TurnView';
@@ -14,7 +14,7 @@ import { PolicyCompare } from './PolicyCompare';
 // 처음 표시하는 정책과 더 보기로 추가하는 정책의 개수
 const PAGE_SIZE = 9;
 // 지역·분야·접수 상태·정렬은 고르는 즉시 적용하고, 검색어만 '검색' 버튼이나 Enter로 적용한다(입력 중인 검색어는 queryDraft)
-interface ExplorerSearch { query: string; region: string; category: string; filter: ScheduleFilter; sort: 'deadline' | 'name' }
+interface ExplorerSearch { query: string; region: string; category: string; filter: ScheduleFilter; sort: ScheduleSort }
 const EMPTY_SEARCH: ExplorerSearch = { query: '', region: '', category: '', filter: 'all', sort: 'deadline' };
 /**
  * 목록 영역에 무엇을 보여 줄지. 처음 불러올 때만 '불러오는 중'을 보여 주고,
@@ -147,7 +147,7 @@ export function PolicyExplorer({ response, onAsk, onDemoApply, onOpenMap, active
       <div className="schedule-tools explorer-selects">
         <label>지역 <select value={region} onChange={e => updateSearch({ region: e.target.value })}><option value="">전체 지역</option>{options.regions.map(x => <option key={x}>{x}</option>)}</select></label>
         <label>분야 <select value={category} onChange={e => updateSearch({ category: e.target.value })}><option value="">전체 분야</option>{options.categories.map(x => <option key={x}>{x}</option>)}</select></label>
-        <label>정렬 <select value={sort} onChange={e => updateSearch({ sort: e.target.value as ExplorerSearch['sort'] })}><option value="deadline">마감 임박순</option><option value="name">이름순</option></select></label>
+        <label>정렬 <select value={sort} onChange={e => updateSearch({ sort: e.target.value as ExplorerSearch['sort'] })}>{SCHEDULE_SORTS.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
       </div>
       <div className="schedule-tools" role="group" aria-label="전체 정책 접수 상태">{SCHEDULE_FILTERS.map(([key, text]) => <button key={key} className="chip" type="button" aria-pressed={filter === key} onClick={() => updateSearch({ filter: key })}>{text}</button>)}</div>
     </div>

@@ -164,7 +164,9 @@ export interface Notice {
 }
 
 /**
- * answered: 출처 검증을 통과한 답변 / no_evidence: 근거 없음(서버가 LLM 없이 정한 문장) / info: 근거가 부족해 안내만
+ * answered: 출처 검증을 통과한 답변 / info: 근거가 부족해 안내만
+ * no_evidence: 근거 없음. 검색 결과가 없으면 서버 고정 문장이고, #180 이후로는 LLM이 no_evidence를 고르고
+ *   직접 쓴 본문(인용 없음)을 돌려주기도 한다(backend/llm/generator.py). 어느 쪽이든 화면은 answer 대신 고정 안내(NO_EVIDENCE_GUIDE)를 쓴다.
  * 화면은 answered의 answer를 답변 본문으로, info의 answer는 안내 상자 아래 근거 설명으로 보여 준다 (lib/answerView.ts, TurnView).
  */
 export type AnswerStatus = 'answered' | 'no_evidence' | 'info';

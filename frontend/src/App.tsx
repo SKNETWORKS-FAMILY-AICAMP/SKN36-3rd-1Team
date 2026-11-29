@@ -3,10 +3,12 @@ import { askPolicy, usingSample } from './api/client';
 import type { AskRequest, ChatTurnMessage, FollowUp, UserProfile } from './api/types';
 import { CATEGORIES } from './config/categories';
 import { infoField } from './config/infoFields';
+import { DEMO_APPLY_NOTICE, FINAL_CHECK_NOTICE } from './config/notices';
 import { HISTORY_MAX_ITEMS, QUESTION_MAX_LENGTH } from './config/request';
 import { describeProfile, readProfileReply, REGIONS } from './lib/parseProfile';
 import { planProfileReply } from './lib/profileReply';
 import { askHref, lifeHref, mapHref, useRoute } from './lib/route';
+import { readStoredTheme, THEME_KEY, type Theme } from './lib/theme';
 import { recentPoliciesFromTurns } from './lib/recentPolicies';
 import { AGE_MAX, checkAge, checkChildMonths } from './lib/validate';
 import { PolicyScheduleList } from './components/PolicyScheduleList';
@@ -28,7 +30,6 @@ const LifeTimeline = lazy(() => import('./components/LifeTimeline'));
 /** 중복 요청 판단용 질문 키: 앞뒤 공백을 빼고 연속 공백을 하나로 줄인다 */
 const pendingKey = (question: string) => question.trim().replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ');
 
-const THEME_KEY = 'lifepolicy-theme';
 // 화면 동작 지연 시간(ms). 새 답변이 그려진 뒤 스크롤하고, 맨 위로 스크롤이 끝난 뒤 나이 칸에 포커스한다
 const SCROLL_TO_NEW_TURN_MS = 80;
 const SCROLL_TO_LATEST_TURN_MS = 60;
@@ -36,15 +37,14 @@ const TOAST_VISIBLE_MS = 2000;
 // 버튼이 있는 알림은 누를 시간을 주려고 더 오래 보여 준다
 const TOAST_ACTION_VISIBLE_MS = 5000;
 const FOCUS_AFTER_SCROLL_TOP_MS = 400;
-function readTheme(): 'light' | 'dark' {
-  try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
-}
+// 큰 검색창 아래 끝이 화면 맨 위에서 이만큼(px, 위쪽 메뉴 높이 정도) 위로 올라가면 아래 입력창을 보여 준다
+const MINI_BAR_SHOW_OFFSET_PX = 70;
 
 export default function App() {
   const route = useRoute();
   const onAskPage = route.page === 'ask';
   const reduceMotion = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
-  const [theme, setTheme] = useState<'light' | 'dark'>(readTheme);
+  const [theme, setTheme] = useState<Theme>(() => readStoredTheme());
   const [age, setAge] = useState('');
   const [region, setRegion] = useState('');
   const [income, setIncome] = useState<number | null>(null);
@@ -88,7 +88,7 @@ export default function App() {
 
   // 큰 검색창이 화면 위로 사라지면 아래 입력창을 보여 준다 (관계 지도 화면에는 검색창이 없어 숨긴다)
   useEffect(() => {
-    const check = () => { const box = askBoxRef.current; setMiniOn(box ? box.getBoundingClientRect().bottom < 70 : false); };
+    const check = () => { const box = askBoxRef.current; setMiniOn(box ? box.getBoundingClientRect().bottom < MINI_BAR_SHOW_OFFSET_PX : false); };
     check();
     addEventListener('scroll', check, { passive: true });
     addEventListener('resize', check);
@@ -128,6 +128,10 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), action ? TOAST_ACTION_VISIBLE_MS : TOAST_VISIBLE_MS);
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  const showDemoApplyNotice = useCallback(() => showToast(DEMO_APPLY_NOTICE), [showToast]);
+  // '내 조건' 버튼의 포커스 예약. 연달아 누르면 앞 예약을 지우고, 화면이 사라지면 남은 예약도 지운다
+  const conditionFocusTimer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(conditionFocusTimer.current), []);
 
   // 관심 정책은 상담 답변 카드에서도 저장하지만 모아 보는 곳은 아래 정책 목록이라, 저장한 순간에 보는 곳으로 가는 버튼을 알려 준다
   const showSavedPolicies = useCallback(() => {
@@ -303,7 +307,7 @@ export default function App() {
             <div className="consultation-turn" key={t.id} ref={i === turns.length - 1 ? lastTurnRef : undefined}>
               {/* 답변 한 건을 그리다 오류가 나도 다른 답변과 질문 입력은 계속 쓸 수 있게 한 건씩 감싼다 */}
               <ErrorBoundary resetKey={String(t.id)} fallback={<RegionError title="이 답변을 보여 드리지 못했어요" detail="응답 형식을 읽는 중에 문제가 생겼어요. 같은 질문을 다시 보내 주세요." />}>
-                <TurnView turn={t} onFollowUp={(f, origin) => { if (t.kind === 'qa') followUp(f, origin, t.question, t.id); }} onRetry={retry} onDemoApply={() => showToast('시연용 버튼이에요. 실제 신청 주소로 연결되지 않아요.')} sampleMode={usingSample}
+                <TurnView turn={t} onFollowUp={(f, origin) => { if (t.kind === 'qa') followUp(f, origin, t.question, t.id); }} onRetry={retry} onDemoApply={showDemoApplyNotice} sampleMode={usingSample}
                   onAskPolicy={(question, origin, policyId) => { ask(question, origin, profile, null, policyId); }} />
               </ErrorBoundary>
             </div>
@@ -350,10 +354,10 @@ export default function App() {
           최근 상담 일정은 완료된 상담이 있을 때만 보여 준다(빈 안내만 있는 섹션을 줄인다). */}
       <ErrorBoundary resetKey={String(latestResponse?.id ?? 'none')} fallback={<RegionError title="정책 목록을 보여 드리지 못했어요" detail="목록 데이터를 읽는 중에 문제가 생겼어요. 위의 상담과 질문 입력은 그대로 쓸 수 있어요." section />}>
       {latestResponse?.kind === 'qa' && latestResponse.response && (
-        <PolicyScheduleList onDemoApply={() => showToast('시연용 버튼이에요. 실제 신청 주소로 연결되지 않아요.')} response={latestResponse.response}
+        <PolicyScheduleList onDemoApply={showDemoApplyNotice} response={latestResponse.response}
           onAsk={(question, origin) => { ask(question, origin); }} />
       )}
-      <PolicyExplorer onDemoApply={() => showToast('시연용 버튼이에요. 실제 신청 주소로 연결되지 않아요.')} response={latestResponse?.kind === 'qa' ? latestResponse.response ?? null : null}
+      <PolicyExplorer onDemoApply={showDemoApplyNotice} response={latestResponse?.kind === 'qa' ? latestResponse.response ?? null : null}
         onOpenMap={() => { explorerScroll.current = window.scrollY; }}
         active={onAskPage}
         savedView={explorerSaved}
@@ -363,14 +367,15 @@ export default function App() {
       </ErrorBoundary>
       </div>
 
-      <footer><div className="wrap">SSOK · SKN36 3·4차 프로젝트 학습용 시연. 최종 자격과 신청 가능 여부는 담당 기관의 공식 원문에서 확인해 주세요.</div></footer>
+      <footer><div className="wrap">SSOK · SKN36 3·4차 프로젝트 학습용 시연. {FINAL_CHECK_NOTICE}</div></footer>
 
       <BottomBar visible={onAskPage && miniOn} condText={condText} placeholder="이어서 물어보세요" inputRef={miniInputRef} onAsk={ask}
         onCondClick={() => {
           // 패널이 닫혀 있으면 입력칸이 hidden 안에 있어 포커스가 가지 않으므로 먼저 연다
           setConditionsOpen(true);
           scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-          setTimeout(() => document.getElementById('age')?.focus(), FOCUS_AFTER_SCROLL_TOP_MS);
+          window.clearTimeout(conditionFocusTimer.current);
+          conditionFocusTimer.current = window.setTimeout(() => document.getElementById('age')?.focus(), FOCUS_AFTER_SCROLL_TOP_MS);
         }} />
       <JumpButtons reduceMotion={reduceMotion} watch={turns} />
       <Toast message={toast} />

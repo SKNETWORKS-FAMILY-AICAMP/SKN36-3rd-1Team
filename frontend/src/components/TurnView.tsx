@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react';
-import type { AskResponse, Citation, ConditionResult, ConditionStatus, FollowUp, PolicyCheck, ReceptionStatus } from '../api/types';
+import type { AskResponse, Citation, ConditionResult, ConditionStatus, FollowUp, PolicyCheck } from '../api/types';
 import { hasConfirmedAndFailureWithUnknown, hasOnlyAndGroups, isGroupRow, isUnjudgedOnly, matchesExclusion } from '../lib/conditionGroups';
 import { Icon, type IconName } from './Icon';
 import { MascotFace } from './Logo';
@@ -8,8 +8,9 @@ import { lifeHref, mapHref, policyDetailHref } from '../lib/route';
 import { useTheme } from '../lib/theme';
 import { answerView, freshnessNote, sourceDetail } from '../lib/answerView';
 import { LOADING_STAGES, policyQuestion } from '../config/request';
+import { CHECKER_HOLD_REASONS, CHECKER_REASON } from '../config/checkerReasons';
 import type { GraphIndex } from '../graph/graphModel';
-import { scheduleView, scheduledPolicies } from '../lib/applicationSchedule';
+import { RECEPTION_CLASS, scheduleView, scheduledPolicies } from '../lib/applicationSchedule';
 import { useScheduleDay } from './ScheduleClock';
 import { PolicyPersonalActions, useSavedPolicies } from './SavedPolicies';
 import { policyLifeStages } from '../graph/lifeStages';
@@ -22,10 +23,6 @@ const CONDITION_LABEL: Record<ConditionStatus, [string, string]> = {
   eligible: ['b-ok', '조건상 적합'],
   needs_check: ['b-warn', '추가 확인 필요'],
   ineligible: ['b-bad', '조건 불일치'],
-};
-/** 접수 상태 배지 색. 문구는 scheduleView의 label(applicationSchedule.receptionLabels)을 쓴다 */
-const RECEPTION_CLASS: Record<ReceptionStatus, string> = {
-  before: 'b-muted', open: 'b-ok', closed: 'b-bad', unknown: 'b-muted',
 };
 
 interface Props {
@@ -150,7 +147,7 @@ function Answer({ r, onFollowUp, onDemoApply, onAskPolicy }: {
     let active = true;
     import('../graph/loadGraph').then(({ loadGraphDataset }) => loadGraphDataset())
       .then(({ index }) => { if (active) setPolicyIndex(index); })
-      .catch(() => { /* 신청 기간을 확인할 수 없으면 카드에서 안내한다. */ });
+      .catch(() => { /* 그래프를 못 읽으면 정책 카드의 생애단계 칩(StageChips)만 그리지 않는다. 카드의 나머지 내용은 응답으로 그린다. */ });
     return () => { active = false; };
   }, [hasLivePolicies]);
   const view = answerView(r);
@@ -315,8 +312,8 @@ function StageChips({ stages }: { stages: string[] }) {
 const OFFICIAL_ELIGIBILITY_NOTICE = '신청 자격은 공식 공고에서 확인해 주세요.';
 /** 제외(NOT) 그룹에 입력 정보가 해당할 때(lib/conditionGroups `matchesExclusion`). 어떤 조건인지는 원문에서 확인하게 한다. */
 const EXCLUSION_NOTICE = '입력하신 정보가 이 정책의 지원 제외 대상 조건에 해당해요. 공식 원문의 제외 대상을 확인해 주세요.';
-/** Checker가 입력이 없어 보류할 때 쓰는 사유. 위쪽 입력 버튼과 같은 요청이라 요약에서 반복하지 않는다. */
-const MISSING_INPUT_REASON: Record<string, string> = { age: '사용자의 만 나이가 입력되지 않았습니다.' };
+/** Checker가 입력이 없어 보류할 때 쓰는 사유(config/checkerReasons). 위쪽 입력 버튼과 같은 요청이라 요약에서 반복하지 않는다. */
+const MISSING_INPUT_REASON: Record<string, string> = { age: CHECKER_REASON.missingAge };
 /** 상단 요약에서 항목 하나에 바로 보여 줄 사유 수. 나머지는 '외 N개 보기'로 접는다. */
 const VISIBLE_DETAILS = 2;
 
@@ -340,14 +337,13 @@ function conditionBadge(status: ConditionStatus, showVerdict: boolean): [string,
   return showVerdict || status === 'needs_check' ? CONDITION_LABEL[status] : ['b-muted', '개별 비교'];
 }
 
+/**
+ * Checker 사유를 화면 문장으로 바꾼다. 응답에 사유 코드가 없어 문장으로 알아본다(config/checkerReasons의 이유 주석).
+ * 내부 보류 사유는 지우고 공식 공고 확인 안내를 붙인다.
+ */
 function conditionReasonForDisplay(reason: string) {
   if (reason === MISSING_INPUT_REASON.age) return '만 나이를 알려 주세요.';
-  const detail = reason
-    .replace('조건을 묶는 방식이 확인되지 않아 자동 판정할 수 없습니다.', '')
-    .replace('조건 그룹의 내부 구조가 올바르지 않습니다.', '')
-    .replace('데이터 품질 경고로 해당 자격 요건의 확인이 필요합니다.', '')
-    .replace('데이터 품질 경고로 자동 판정을 보류합니다.', '')
-    .trim();
+  const detail = CHECKER_HOLD_REASONS.reduce((text, hold) => text.replace(hold, ''), reason).trim();
 
   return detail === reason ? reason : [detail, OFFICIAL_ELIGIBILITY_NOTICE].filter(Boolean).join(' ');
 }
@@ -402,6 +398,9 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
   const isSaved = !sample && !!savedState?.saved.some(s => s.policy_id === p.policy_id);
   const { unjudged, displayedConditions, hidesVerdict, confirmedFailure, badgeFor, labelsByBadge } = summarizeConditions(p.conditions);
   const failureCause = labelsByBadge.has(CONDITION_LABEL.ineligible[1]);
+  // 조건 불일치(확정된 미충족·제외 사유)인 정책은 '신청하기'를 주 버튼으로 권하지 않고 보조 버튼으로 낮춘다
+  const ineligible = failureCause || confirmedFailure || !!p.exclusion_reasons?.length;
+  const applyButtonClass = 'btn ' + (ineligible ? 'btn-o' : 'btn-p');
   const schedule = scheduleView(p, useScheduleDay());
   const rcls = RECEPTION_CLASS[schedule.status];
   const rlabel = schedule.label;
@@ -452,7 +451,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
             <span className="k">문의처</span>
             <span className="why">
               {c.agency}{c.phone ? ` · ${c.phone}` : ''}
-              {href && <> · <a href={href} target="_blank" rel="noreferrer">문의처 원문</a></>}
+              {href && <> · <a href={href} target="_blank" rel="noopener noreferrer">문의처 원문</a></>}
             </span>
           </li>
           );
@@ -526,8 +525,8 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
         {!unjudged && displayedConditions.length > 0 && <span className="note">조건 하나하나의 충족이 최종 자격을 뜻하지는 않아요</span>}
         {/* 주요 행동(신청·질문)을 앞에, 저장·지도·원문은 뒤에 둔다. 예시 정책은 질문·관계 지도로 연결하지 않는다 */}
         {canApply && (sample
-          ? <button type="button" className="btn btn-p" onClick={onDemoApply}>신청하기</button>
-          : <a className="btn btn-p" href={applyHref!} target="_blank" rel="noopener noreferrer">신청하기 ↗</a>)}
+          ? <button type="button" className={applyButtonClass} onClick={onDemoApply}>신청하기</button>
+          : <a className={applyButtonClass} href={applyHref!} target="_blank" rel="noopener noreferrer">신청하기 ↗</a>)}
         {!askAsPrimary && !sample && onAskPolicy && (
           <button type="button" className="btn btn-o" onClick={(event) => onAskPolicy(policyQuestion(p.policy_name), event.currentTarget, p.policy_id)}>
             이 정책 물어보기
