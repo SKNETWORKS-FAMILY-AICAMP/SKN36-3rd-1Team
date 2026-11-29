@@ -1,7 +1,9 @@
 # SSOK — RAG·조건 판정·LLM·API 공통 인터페이스 명세서
 
-> **버전:** v1.17 · 2026-11-29 (v1.16 · 2026-11-29, v1.15 · 2026-11-29, v1.14 · 2026-11-29, v1.13 · 2026-11-28, v1.12 · 2026-11-28, v1.11 · 2026-11-28, v1.10 · 2026-11-28, v1.9 · 2026-11-27, v1.8 · 2026-11-26, v1.7 · 2026-11-26, v1.6 · 2026-11-26, v1.5 · 2026-11-22, v1.4 · 2026-11-17, v1.3 · 2026-11-17, v1.2 · 2026-11-17, v1.1 · 2026-11-10, v1.0 · 2026-11-07)
+> **버전:** v1.18 · 2026-11-29 (v1.17 · 2026-11-29, v1.16 · 2026-11-29, v1.15 · 2026-11-29, v1.14 · 2026-11-29, v1.13 · 2026-11-28, v1.12 · 2026-11-28, v1.11 · 2026-11-28, v1.10 · 2026-11-28, v1.9 · 2026-11-27, v1.8 · 2026-11-26, v1.7 · 2026-11-26, v1.6 · 2026-11-26, v1.5 · 2026-11-22, v1.4 · 2026-11-17, v1.3 · 2026-11-17, v1.2 · 2026-11-17, v1.1 · 2026-11-10, v1.0 · 2026-11-07)
 > **상태:** **MVP 통합 개발 기준(지인 정리본)**. 이 문서로 개발을 시작하되, 팀 전원 승인·구현·테스트 완료를 의미하지 않는다. 구현 중 변경이 필요하면 변경 사유와 영향 범위를 공유하고 문서·타입·테스트를 함께 수정한다.
+> **v1.18 변경(2026-11-29 — 조건 사유 코드, 강민지, 팀 리뷰 대상):** 응답 `policy_checks[].conditions[]`에 선택 필드 `reason_code`를 더했다(§8.3). 기존 응답과 호환된다(없거나 `null`이면 예전과 같다). 화면은 Checker 사유 문장(`reason`)을 글자 그대로 비교해 '나이 미입력'·'UNKNOWN 그룹'·'구조 오류'·'데이터 품질 보류'를 알아봤는데, 백엔드 문구가 바뀌면 조용히 깨졌다. 이제 Checker가 이 다섯 사유에 `missing_age`·`unknown_group`·`invalid_group`·`quality_requirement`·`quality_hold` 중 하나를 붙이고(값 목록은 `backend/eligibility/checker.py` `REASON_CODES` 한 곳), 그 밖의 사유는 `null`이다. 화면은 코드가 있으면 코드로, 없으면 지금처럼 문장으로 판단한다(fallback, `frontend/src/config/checkerReasons.ts`). 요청 필드·판정(`status`)·사유 문구·오류 코드는 바뀌지 않는다. §4.3 「조건 항목의 추가 키」 문장도 이 필드에 맞춰 고쳤다.
+>
 > **v1.17 변경(2026-11-29 — 문서 정합 정리, 강민지, 팀 리뷰 대상):** 요청·응답 필드와 오류 코드는 바뀌지 않는다. 지금 코드와 맞지 않던 문장을 고쳤다: §8 실행 표의 백엔드 명령을 README와 같게(`--reload` 제거), 60초 제한 설명에 v1.16 요청 전체 마감(55초)을 반영, React `client.ts`가 오류 응답의 `detail.code`를 읽는다는 사실 반영, §11 제목을 실제 표 범위(T01~T26)로 맞춤. v1.9 변경 블록에 날짜를 적었다.
 >
 > **v1.16 변경(2026-11-29 — 요청 전체 마감·문서 정리, 강민지, 팀 리뷰 대상):** 요청·응답 필드와 오류 코드는 바뀌지 않는다. Pipeline이 요청마다 전체 마감 55초(`backend/core/deadline.py`, 화면 제한 60초 − 여유 5초)를 둔다. 마감까지 30초 미만이면 분야 보충 검색(§1-1 1번)을 건너뛰고 원래 검색 결과로 답한다. LLM 호출 시간은 `LLM_TIMEOUT_SECONDS`와 '남은 시간 − 2초' 중 짧은 쪽이고, 남은 시간이 5초 미만이면 호출하지 않고 `LLM_TIMEOUT`(504)을 돌려준다. 공급자 5xx·연결 실패 재시도도 마감 안에 다음 시도가 들어올 때만 한다(아니면 `LLM_UNAVAILABLE`). §8.3 화면용 조건 요약은 같은 확인 사항의 원본 사유를 한 줄로 합친 행도 받아들인다(Checker `summarize_conditions_for_display`를 연결해도 502가 나지 않음). §10 체크리스트·참조 코드 링크를 기본 브랜치 `dev`로 바꿨다(`main`은 11/17 이후 갱신되지 않음).
@@ -262,7 +264,7 @@ def check_eligibility(profile: dict, policy: dict) -> dict:
 - `graph.eligibility.unknown_logic_groups`나 `structure_issues`의 범위를 판별할 수 없다면 전체 보류.
 - **파이프라인 방어:** 소희 결과에 확정 상태가 남으면 지인이 위 규칙으로 다시 검사하여 `needs_check`로 내리고, Checker의 기존 사유 뒤에 보류 사유를 덧붙인다(기존 사유를 지우지 않는다). **보류 → 적격/부적격** 방향 자동 상향은 금지.
 - **Checker 사유 보존(v1.1):** Checker가 이미 `needs_check`로 반환한 조건의 `reason`은 Pipeline이 바꾸지 않는다. 소득·가구 원문 확인 결과(`*_source_review`, `*_followup`, `*_source_note`, `*_check_point`)를 사용자 안내 문장으로 만드는 일은 **Checker가 `reason`에서** 한다. Pipeline은 같은 판단을 중복 구현하지 않는다.
-- **조건 항목의 추가 키:** 응답 계약(`ConditionResult`)은 `field`·`label`·`status`·`reason`만 정의한다. #35 Checker는 별도 `followup` 키를 출력하지 않고 안내를 `reason`에 담는다. 다른 키가 들어와도 **현재 API 응답에서는 제외**되며, 노출하려면 계약·Pydantic·React 타입을 함께 바꾸는 별도 합의가 필요하다(미확정).
+- **조건 항목의 추가 키:** 응답 계약(`ConditionResult`)은 `field`·`label`·`status`·`reason`과 선택 필드 `reason_code`(v1.18, §8.3)만 정의한다. #35 Checker는 별도 `followup` 키를 출력하지 않고 안내를 `reason`에 담는다. `reason_code`는 Checker가 정한 다섯 사유에만 값을 넣고(그 밖에는 키를 생략하며, API 응답에서는 `null`), Pipeline이 사유 뒤에 보류 문구를 덧붙여도 코드를 바꾸지 않는다(코드가 붙은 행은 이미 `needs_check`라 Pipeline 보류 대상이 아니다). 그 밖의 키가 들어와도 **현재 API 응답에서는 제외**되며, 노출하려면 계약·Pydantic·React 타입을 함께 바꾸는 별도 합의가 필요하다(미확정).
 - `affected_attributes`의 유효 필드는 검색 계층(`database/hybrid_search.py`)이 내보내는 값 기준이다: `age`, `region`, `income`, `housing`, `employment`, `exclusion`, `marriage`, `children`, `all`. 이 밖의 값과 `all`은 영향 범위를 확정할 수 없으므로 전체 보류한다. 공통 상수가 생기면 Checker·Pipeline이 함께 사용한다.
 - 검증 자체가 불가능할 정도로 반환 JSON이 깨졌다면 임의로 전부 적격 처리하지 말고 출력 검증 오류로 취급한다.
 
@@ -519,8 +521,8 @@ React는 답변 본문 `[1]`을 **`citations[0]`**에 대응시킨다.
       "agency": "",
       "reception_status": "unknown",
       "conditions": [
-        {"field": "age", "label": "나이", "reason": "검증된 조건을 충족합니다.", "status": "eligible"},
-        {"field": "region", "label": "거주 지역", "reason": "세부 지역 검증이 필요합니다.", "status": "needs_check"}
+        {"field": "age", "label": "나이", "reason": "검증된 조건을 충족합니다.", "status": "eligible", "reason_code": null},
+        {"field": "region", "label": "거주 지역", "reason": "세부 지역 검증이 필요합니다.", "status": "needs_check", "reason_code": null}
       ],
       "source_url": "https://example.org/notice",
       "official_apply_url": null,
@@ -550,6 +552,21 @@ React는 답변 본문 `[1]`을 **`citations[0]`**에 대응시킨다.
 - `citations`: 원문 Context에서 만든 실제 출처만 포함. `answer`의 `[n]`과 **배열 인덱스+1** 일치.
 - `policy_checks`: **Context에 채택된 정책만** 표시하며 순서는 Context 순서(마감 정책 후순위)를 따른다. 소희 `conditions` 결과를 보수적 재검증한 후 메타데이터를 덧붙인다.
 - 화면용 조건 요약(v1.1, 선택): Pipeline에 표시 함수(예: Checker의 `summarize_conditions_for_display`)가 연결되면 **응답의 `conditions`만** 정책별로 요약한다. 원본 행 중에서만 고를 수 있고 `field`·`status` 조합을 바꿀 수 없다(위반 시 `ELIGIBILITY_OUTPUT_INVALID`). (v1.16) 같은 `field`·`status`·`label`의 원본 행 사유 2개 이상을 ` / `로 이어 한 줄로 합친 행도 허용한다(Checker의 가구 안내 병합). 원본에 없는 사유·라벨·상태는 계속 거부한다. LLM에는 요약 전 조건을 그대로 전달한다. 요약 전 원본 조건을 API로 별도 제공하는 필드는 없다(필요 시 별도 합의).
+- `conditions[].reason_code`(선택, v1.18): 화면이 다르게 보여 줘야 하는 Checker 사유의 종류 코드. 값 목록은 `backend/eligibility/checker.py` `REASON_CODES`(상수 `REASON_CODE_*`) 한 곳에서 관리하고, `ConditionResult`가 이 밖의 값과 `needs_check`가 아닌 행의 코드를 거부한다(`ELIGIBILITY_OUTPUT_INVALID`). 한 행에는 코드 하나만 붙는다.
+
+  | 값 | 뜻 | `reason` 문구(현재) |
+  |---|---|---|
+  | `missing_age` | 신청자 나이 미입력으로 보류 | "사용자의 만 나이가 입력되지 않았습니다." (이 문장 하나뿐일 때) |
+  | `unknown_group` | 조건 결합 방식(UNKNOWN 그룹) 미확인 | "조건을 묶는 방식이 확인되지 않아 자동 판정할 수 없습니다."로 시작 |
+  | `invalid_group` | 조건 그룹 내부 구조 오류 | "조건 그룹의 내부 구조가 올바르지 않습니다."로 시작 |
+  | `quality_requirement` | 데이터 품질 경고로 자격 요건 확인 필요(조건 행이 없던 항목의 자리) | "데이터 품질 경고로 해당 자격 요건의 확인이 필요합니다."로 시작 |
+  | `quality_hold` | 데이터 품질 경고로 판정 보류(기존 사유 뒤에 덧붙음) | "… 데이터 품질 경고로 자동 판정을 보류합니다." 포함 |
+
+  - 우선순위: 품질 보류 문구가 덧붙은 행은 `quality_hold`다. 단, `unknown_group`·`invalid_group`·`quality_requirement` 행은 행의 첫 사유라 그 코드를 유지한다. 나이 미입력 행에 품질 보류 문구가 붙으면 `quality_hold`로 바뀐다(입력만으로 해결되지 않음).
+  - `null`(또는 생략): 위 다섯 사유가 아니다. 판정 결과나 사유의 심각도를 뜻하지 않으며, 그룹 종합 결과 행·조건 구조 없음·소득·가구 원문 확인·Pipeline이 만든 행(선택 정책 지역 불일치 등)은 모두 `null`이다. v1.17 이전 서버 응답과 React 예시 응답에는 이 필드가 없을 수 있다.
+  - 화면 fallback: React는 `reason_code`가 있으면 그 값으로 판단하고, `null`·생략이면 예전처럼 `frontend/src/config/checkerReasons.ts`의 문장과 비교한다. 모르는 코드는 다섯 종류 어디에도 해당하지 않는 것으로 본다. 내부 보류 문장을 화면에서 지울 때는 코드가 있어도 같은 파일의 문장을 쓴다(못 지우면 원래 사유를 그대로 두고 '공식 공고 확인' 안내만 붙인다).
+  - 화면용 조건 요약(위)으로 사유를 합친 행은 이은 원본 행들의 `reason_code`가 모두 같을 때만 그 값을 갖고, 다르면 `null`이다. Generator 입력의 같은 정책 `conditions`에도 같은 값이 들어간다.
+  - 대조 테스트: `tests/unit/test_checker_reason_code.py`(Checker·스키마), `tests/integration/test_reason_code_api.py`(Pipeline·HTTP), `tests/unit/test_shared_constants.py`(백엔드 ↔ 프런트 코드 값·문장).
 - `policy_name`: 검색 결과의 `policy_name`.
 - `agency`: `graph.policy.agency` 또는 `graph.policy.organization` → `graph.organizations[]`의 실제 기관명 속성 → 없으면 `""`. **없는 기관명 생성 금지**.
 - `source_url`: 해당 정책의 인용 가능한 `evidence[].source_url` 우선 → 적합한 Graph 원문 URL → 없으면 `""`. 링크가 비어 있으면 프론트는 링크 버튼을 숨겨야 한다.
