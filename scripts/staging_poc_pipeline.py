@@ -811,7 +811,7 @@ def run_staging_poc():
         raise SystemExit("staging은 공식 원문 대조본입니다. scripts/apply_official_crosscheck.py를 사용하세요. "
                          "(docs/data/official_source_crosscheck_report.md 참고)")
     print("="*70)
-    print("LifePolicy AI — STEP C: 공식 근거 문서 수집 PoC 및 증분 파이프라인 시작")
+    print("SSOK — STEP C: 공식 근거 문서 수집 PoC 및 증분 파이프라인 시작")
     print("="*70)
     
     # 1. 초기 무결성 검증

@@ -20,7 +20,7 @@ QDRANT_DIR = HANDOFF_DIR / "qdrant"
 
 def run_handoff_verification():
     print("=" * 70)
-    print("      LifePolicy AI STEP 3 최종 인계 패키지(data/handoff) 전수 품질 검증")
+    print("      SSOK STEP 3 최종 인계 패키지(data/handoff) 전수 품질 검증")
     print("=" * 70)
     
     errors = []

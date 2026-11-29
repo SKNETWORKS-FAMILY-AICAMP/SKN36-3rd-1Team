@@ -229,7 +229,7 @@ EVIDENCE_TYPE_BY_DOC_TYPE = {
 
 def build_candidate_release():
     print("="*75)
-    print("LifePolicy AI — 후보 릴리스 v1.4.0-candidate 빌드 및 안정화 시작")
+    print("SSOK — 후보 릴리스 v1.4.0-candidate 빌드 및 안정화 시작")
     print("="*75)
 
     # 1. 기존 handoff 매니페스트 SHA-256 보존 검증
