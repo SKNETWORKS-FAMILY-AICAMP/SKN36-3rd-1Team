@@ -394,27 +394,31 @@ def main(argv: list[str] | None = None) -> int:
     policy_metadata = handoff_data.load_payload_metadata()
     client = None if args.no_db else store.get_client()
     outputs = []
-    for name in args.config:
-        plan = plan_full_index(name, documents=documents, policy_metadata=policy_metadata, client=client)
-        output: dict[str, Any] = {"mode": "dry-run", "plan": plan, "created_at": datetime.now().astimezone().isoformat(timespec="seconds")}
-        if args.execute:
-            if not args.confirm_write:
-                raise FullIndexError("--execute 에는 --confirm-write 가 함께 필요합니다.")
-            if not plan["ready"]:
-                raise FullIndexError(f"{name} 계획 검사 실패 → 쓰지 않음")
-            model, dim = config_model(get_config(name))
-            metrics: list[dict[str, Any]] = []
-            embedder = em.make_ollama_embedder(model=model, expected_dim=dim, metrics_sink=metrics)
-            output = {"mode": "execute", "plan": plan,
-                      "result": execute_full_index(name, client=client, embedder=embedder, documents=documents,
-                                                   policy_metadata=policy_metadata, confirm_write=True),
-                      "ollama_metrics": em.summarize_ollama_metrics(metrics),
-                      "git": git_state(), "created_at": output["created_at"]}
-        outputs.append(output)
-        if args.record:
-            RECORD_DIR.mkdir(parents=True, exist_ok=True)
-            (RECORD_DIR / f"{output['mode']}_{name}.json").write_text(json.dumps(output, ensure_ascii=False, indent=2),
-                                                                     encoding="utf-8")
+    try:   # 만든 client는 정상·예외 모두 닫는다 (CODING_STYLE §3)
+        for name in args.config:
+            plan = plan_full_index(name, documents=documents, policy_metadata=policy_metadata, client=client)
+            output: dict[str, Any] = {"mode": "dry-run", "plan": plan, "created_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+            if args.execute:
+                if not args.confirm_write:
+                    raise FullIndexError("--execute 에는 --confirm-write 가 함께 필요합니다.")
+                if not plan["ready"]:
+                    raise FullIndexError(f"{name} 계획 검사 실패 → 쓰지 않음")
+                model, dim = config_model(get_config(name))
+                metrics: list[dict[str, Any]] = []
+                embedder = em.make_ollama_embedder(model=model, expected_dim=dim, metrics_sink=metrics)
+                output = {"mode": "execute", "plan": plan,
+                          "result": execute_full_index(name, client=client, embedder=embedder, documents=documents,
+                                                       policy_metadata=policy_metadata, confirm_write=True),
+                          "ollama_metrics": em.summarize_ollama_metrics(metrics),
+                          "git": git_state(), "created_at": output["created_at"]}
+            outputs.append(output)
+            if args.record:
+                RECORD_DIR.mkdir(parents=True, exist_ok=True)
+                (RECORD_DIR / f"{output['mode']}_{name}.json").write_text(json.dumps(output, ensure_ascii=False, indent=2),
+                                                                         encoding="utf-8")
+    finally:
+        if client is not None:
+            client.close()
     print(json.dumps(outputs, ensure_ascii=False, indent=2))
     return 0
 

@@ -225,5 +225,30 @@ class Test4BConfigSafety(unittest.TestCase):
         self.assertEqual(state["state"], "conflict")
 
 
+class TestMainClosesClient(unittest.TestCase):
+    """회귀: CLI가 만든 Qdrant client를 닫지 않고 끝내던 문제 (정상·예외 모두 close)."""
+
+    def _main(self, plan_side_effect):
+        client = mock.Mock()
+        with mock.patch.object(fi.handoff_data, "load_documents", return_value=[]),                 mock.patch.object(fi.handoff_data, "verify_manifest_checksums", return_value=[]),                 mock.patch.object(fi.handoff_data, "load_payload_metadata", return_value={}),                 mock.patch.object(fi.store, "get_client", return_value=client),                 mock.patch.object(fi, "plan_full_index", side_effect=plan_side_effect),                 mock.patch("builtins.print"):
+            self.assertEqual(fi.main(["--config", "A_B2"]), 0)
+        return client
+
+    def test_client_closed_on_success(self):
+        client = self._main(lambda *a, **k: {"ready": True})
+        client.close.assert_called_once()
+
+    def test_client_closed_on_error(self):
+        client = mock.Mock()
+        with mock.patch.object(fi.handoff_data, "load_documents", return_value=[]),                 mock.patch.object(fi.handoff_data, "verify_manifest_checksums", return_value=[]),                 mock.patch.object(fi.handoff_data, "load_payload_metadata", return_value={}),                 mock.patch.object(fi.store, "get_client", return_value=client),                 mock.patch.object(fi, "plan_full_index", side_effect=RuntimeError("가상 실패 (sample_only)")):
+            with self.assertRaises(RuntimeError):
+                fi.main(["--config", "A_B2"])
+        client.close.assert_called_once()
+
+    def test_no_db_does_not_create_client(self):
+        with mock.patch.object(fi.handoff_data, "load_documents", return_value=[]),                 mock.patch.object(fi.handoff_data, "verify_manifest_checksums", return_value=[]),                 mock.patch.object(fi.handoff_data, "load_payload_metadata", return_value={}),                 mock.patch.object(fi.store, "get_client", side_effect=AssertionError("접속 금지")),                 mock.patch.object(fi, "plan_full_index", return_value={"ready": True}),                 mock.patch("builtins.print"):
+            self.assertEqual(fi.main(["--config", "A_B2", "--no-db"]), 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
