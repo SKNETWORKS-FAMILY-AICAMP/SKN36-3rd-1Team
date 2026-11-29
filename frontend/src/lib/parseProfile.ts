@@ -44,17 +44,21 @@ const REPLY_VALUE = /(?:만\s*)?\d+(?:[.,]\d+)?\s*(?:살|세|억|천만|만)\s*�
 const REPLY_REGION = new RegExp(
   `(?:${REGIONS.flatMap((r) => REGION_ALIASES[r] ?? [r]).join('|')})(?:특별자치시|특별자치도|특별시|광역시|도|시)?`, 'g');
 const REPLY_FILLER = /살고\s*있어요?|살아요?|사는|거주(?:해요|하고\s*있어요|중)?|이에요|이예요|예요|에요|입니다|이구요|이고|이며|이랑|하고|그리고|이야|이요|소득은?|연봉은?|월급은?|수입은?|정도|쯤|나는|저는|제가|난|전|저|나|에서|에|요|야|임/g;
+// 서비스가 조건으로 쓰지 않는 자기소개(성별). 값으로 읽지 않고, 남는 글자로만 세지 않는다.
+// "난 26살 여성이야"가 새 질문으로 검색돼 엉뚱한 정책이 나오던 문제(#64 후속). "여성청소년"처럼 붙은 말은 나머지가 남아 새 질문이다.
+const REPLY_UNUSED_SELF = /여성|남성|여자|남자/g;
 const REPLY_LEFTOVER_MAX = 0;
 
 /**
  * "난 26살이야", "서울 살아요"처럼 나이·지역·소득만 알려 주는 답이면 읽은 값을, 새 질문이 섞여 있으면 null을 돌려준다.
  * 물음표가 있거나 값·조사를 빼고도 말이 남으면(예: "26살인데 청년월세 받을 수 있어?") 새 질문으로 본다.
+ * 성별처럼 조건으로 쓰지 않는 자기소개는 함께 적어도 조건 답으로 본다(값은 버림).
  */
 export function readProfileReply(text: string): Partial<UserProfile> | null {
   if (/[?？]/.test(text)) return null;
   const found = parseProfile(text);
   if (!hasProfileInfo(found)) return null;
-  const leftover = text.replace(REPLY_VALUE, '').replace(REPLY_REGION, '').replace(REPLY_FILLER, '').replace(/[^\p{L}\p{N}]/gu, '');
+  const leftover = text.replace(REPLY_VALUE, '').replace(REPLY_REGION, '').replace(REPLY_UNUSED_SELF, '').replace(REPLY_FILLER, '').replace(/[^\p{L}\p{N}]/gu, '');
   return leftover.length <= REPLY_LEFTOVER_MAX ? found : null;
 }
 

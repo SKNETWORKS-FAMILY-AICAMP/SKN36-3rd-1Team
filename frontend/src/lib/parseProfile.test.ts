@@ -11,6 +11,20 @@ describe('readProfileReply', () => {
     expect(readProfileReply('소득은 3000만원이야')).toEqual({ income: 3000 });
   });
 
+  it('성별처럼 조건으로 쓰지 않는 자기소개가 붙어도 조건 답으로 본다 (성별은 값으로 읽지 않음)', () => {
+    expect(readProfileReply('난 26살 여성이야')).toEqual({ age: 26 });
+    expect(readProfileReply('26살 여자입니다')).toEqual({ age: 26 });
+    expect(readProfileReply('저는 서울 사는 29살 남자예요')).toEqual({ age: 29, region: '서울' });
+    expect(readProfileReply('남성이고 31세')).toEqual({ age: 31 });
+  });
+
+  it('자기소개 말이 있어도 다른 낱말이 남으면 새 질문이다', () => {
+    expect(readProfileReply('26살 여성 지원 알려줘')).toBeNull();
+    expect(readProfileReply('여성청소년 26살')).toBeNull();
+    expect(readProfileReply('26살 여자친구 선물')).toBeNull();
+    expect(readProfileReply('26살 여성인데 받을 수 있어?')).toBeNull();
+  });
+
   it('새 질문이 섞여 있으면 null', () => {
     expect(readProfileReply('26살인데 청년월세 받을 수 있어?')).toBeNull();
     expect(readProfileReply('26살 청년 지원 알려줘')).toBeNull();
@@ -32,6 +46,7 @@ describe('readProfileReply', () => {
   it('조건이 없으면 null', () => {
     expect(readProfileReply('신청 서류는 뭐가 필요해요')).toBeNull();
     expect(readProfileReply('햄버거 먹고 싶어')).toBeNull();
+    expect(readProfileReply('난 여성이야')).toBeNull(); // 성별만으로는 넣을 조건이 없다
   });
 });
 
