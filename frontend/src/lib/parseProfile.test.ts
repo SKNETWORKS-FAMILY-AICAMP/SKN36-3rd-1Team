@@ -16,6 +16,30 @@ describe('readProfileReply', () => {
     expect(readProfileReply('26살 여자입니다')).toEqual({ age: 26 });
     expect(readProfileReply('저는 서울 사는 29살 남자예요')).toEqual({ age: 29, region: '서울' });
     expect(readProfileReply('남성이고 31세')).toEqual({ age: 31 });
+    // 학생·구직·재직·혼인 같은 신분도 조건 칸이 없어 값으로 쓰지 않는다
+    expect(readProfileReply('26살 대학생이야')).toEqual({ age: 26 });
+    expect(readProfileReply('26살 취준생이야')).toEqual({ age: 26 });
+    expect(readProfileReply('26살 취업준비생입니다')).toEqual({ age: 26 });
+    expect(readProfileReply('26살 직장인이에요')).toEqual({ age: 26 });
+    expect(readProfileReply('26살 미혼이야')).toEqual({ age: 26 });
+    expect(readProfileReply('26살 구직중이야')).toEqual({ age: 26 });
+    expect(readProfileReply('난 서울 사는 26살 취준생이야')).toEqual({ age: 26, region: '서울' });
+  });
+
+  it('흔한 말투(연 소득·나이는·이구·자취)도 조건 답으로 본다', () => {
+    expect(readProfileReply('연 소득 3000만원')).toEqual({ income: 3000 });
+    expect(readProfileReply('29세 경기도 거주 연소득 3000만원입니다')).toEqual({ age: 29, region: '경기', income: 3000 });
+    expect(readProfileReply('나이 26살')).toEqual({ age: 26 });
+    expect(readProfileReply('나이는 26살이야')).toEqual({ age: 26 });
+    expect(readProfileReply('26살이구 여자야')).toEqual({ age: 26 });
+    expect(readProfileReply('서울에서 자취해')).toEqual({ region: '서울' });
+  });
+
+  it('시·도 뒤의 시·군·구와 남부·북부는 지역 답의 일부로 본다 (값은 시·도만)', () => {
+    expect(readProfileReply('서울 강남구 살아요')).toEqual({ region: '서울' });
+    expect(readProfileReply('경기도 수원시에 살아')).toEqual({ region: '경기' });
+    expect(readProfileReply('경기도 수원시 장안구 거주')).toEqual({ region: '경기' });
+    expect(readProfileReply('경기 남부 살아요')).toEqual({ region: '경기' });
   });
 
   it('자기소개 말이 있어도 다른 낱말이 남으면 새 질문이다', () => {
@@ -23,6 +47,21 @@ describe('readProfileReply', () => {
     expect(readProfileReply('여성청소년 26살')).toBeNull();
     expect(readProfileReply('26살 여자친구 선물')).toBeNull();
     expect(readProfileReply('26살 여성인데 받을 수 있어?')).toBeNull();
+    expect(readProfileReply('26살 대학생 장학금')).toBeNull();
+    expect(readProfileReply('서울 강남구 청년 월세')).toBeNull();
+    expect(readProfileReply('연 소득 3000만원 이하 정책')).toBeNull();
+  });
+
+  it('자격과 바로 이어지는 신분은 버리지 않고 새 질문으로 둔다', () => {
+    // 신혼부부·임산부·장애인·한부모·무주택·수급·1인 가구는 정책 대상 자체라 앞 질문만 다시 보내면 정보를 잃는다
+    expect(readProfileReply('26살 신혼부부야')).toBeNull();
+    expect(readProfileReply('26살 임산부예요')).toBeNull();
+    expect(readProfileReply('26살 장애인이에요')).toBeNull();
+    expect(readProfileReply('26살 한부모예요')).toBeNull();
+    expect(readProfileReply('26살 무주택자예요')).toBeNull();
+    expect(readProfileReply('26살 기초생활수급자야')).toBeNull();
+    expect(readProfileReply('서울 1인가구야')).toBeNull();
+    expect(readProfileReply('서울 가구')).toBeNull(); // '가구'를 시·군·구 이름으로 읽지 않는다
   });
 
   it('새 질문이 섞여 있으면 null', () => {
