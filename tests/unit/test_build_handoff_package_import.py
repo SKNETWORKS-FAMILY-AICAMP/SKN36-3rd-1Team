@@ -30,7 +30,9 @@ def snapshot(directory: Path) -> dict:
 
 class TestBuildHandoffPackageImport(unittest.TestCase):
     def test_import_writes_nothing(self):
-        tmp = Path(tempfile.mkdtemp(prefix="handoff_import_"))
+        # Windows CI에서는 임시 폴더가 8.3 짧은 이름(RUNNER~1)으로 나오고 스크립트는 resolve()한 긴 이름을 쓴다.
+        # 같은 폴더를 같은 표기로 비교하도록 resolve()로 맞춘다.
+        tmp = Path(tempfile.mkdtemp(prefix="handoff_import_")).resolve()
         self.addCleanup(shutil.rmtree, tmp, True)
         (tmp / "scripts").mkdir()
         copied = tmp / "scripts" / "build_handoff_package.py"
