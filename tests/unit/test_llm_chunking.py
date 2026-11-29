@@ -455,5 +455,40 @@ class TestOpenAIProposer(unittest.TestCase):
         self.assertNotIn(FAKE_KEY, json.dumps(result))
 
 
+class TestOpenAIErrorBody(unittest.TestCase):
+    """오류 응답 본문 해석: 예상한 형식 오류만 흡수하고, 그 밖의 예외는 숨기지 않는다 (가상 응답)."""
+
+    class _Response:
+        def __init__(self, status, json_effect):
+            self.status_code = status
+            self._effect = json_effect
+
+        def json(self):
+            if isinstance(self._effect, BaseException):
+                raise self._effect
+            return self._effect
+
+    def test_malformed_bodies_keep_status_without_kind(self):
+        import requests
+        bodies = {"JSON 아님(json)": json.JSONDecodeError("가상", "<html>", 0),
+                  "JSON 아님(requests)": requests.exceptions.JSONDecodeError("가상", "<html>", 0),
+                  "목록 본문": ["sample_only"], "error가 문자열": {"error": "sample_only"}, "빈 본문": None}
+        for label, effect in bodies.items():
+            with self.subTest(label):
+                error = lc._openai_error(self._Response(502, effect))
+                self.assertEqual((error.status, error.kind), (502, None))
+
+    def test_error_code_and_type_are_read(self):
+        self.assertEqual(lc._openai_error(self._Response(429, {"error": {"code": "rate_limit_exceeded"}})).kind,
+                         "rate_limit_exceeded")
+        self.assertEqual(lc._openai_error(self._Response(400, {"error": {"type": "invalid_request_error"}})).kind,
+                         "invalid_request_error")
+
+    def test_unexpected_errors_are_not_hidden(self):
+        """회귀: except Exception: pass가 코드 버그까지 숨기던 문제."""
+        with self.assertRaises(RuntimeError):
+            lc._openai_error(self._Response(500, RuntimeError("가상 코드 버그 (sample_only)")))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
