@@ -182,3 +182,22 @@ describe('정책 목록 다시 불러오기 중 펼친 카드 (#122)', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('정책 목록을 불러오지 못했어요');
   });
 });
+
+// 458da1b(#114): 상담 화면이 숨겨진 동안(관계 지도·생애주기, active=false)은 창 포커스·탭 복귀로 목록 API를 다시 부르지 않는다
+it('숨겨진 동안(active=false)에는 포커스·탭 복귀 갱신을 건너뛰고, 다시 보이면 갱신한다', async () => {
+  const view = (active: boolean) => (
+    <SavedPoliciesProvider><PolicyExplorer active={active} savedView={false} onSavedView={() => {}} response={null} onAsk={() => {}} onDemoApply={() => {}} /></SavedPoliciesProvider>
+  );
+  load.mockResolvedValue(page());
+  await act(async () => { root.render(view(false)); });
+  // 처음 한 번은 숨겨져 있어도 불러 둔다(상담 화면으로 돌아왔을 때 바로 보이게)
+  expect(load).toHaveBeenCalledTimes(1);
+
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(load).toHaveBeenCalledTimes(1);
+
+  await act(async () => { root.render(view(true)); });
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  expect(load).toHaveBeenCalledTimes(2);
+});
