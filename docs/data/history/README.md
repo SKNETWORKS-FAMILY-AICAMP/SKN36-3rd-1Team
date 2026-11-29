@@ -1,6 +1,6 @@
 # docs/data/history — 데이터 계약·스키마 변경 제안 및 학습 이력
 
-> **위치**: `LifePolicy AI/docs/data/history/`  
+> **위치**: `docs/data/history/`  
 > **상위 가이드**: [docs/data 허브](../README.md) | [docs 전체 인덱스](../../README.md) | [CODING_STYLE §17](../../development/CODING_STYLE.md)
 
 ---

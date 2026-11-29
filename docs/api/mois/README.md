@@ -1,6 +1,6 @@
 # docs/api/mois — 행정안전부(정부24) 공공서비스 연계 안내
 
-> **위치**: `LifePolicy AI/docs/api/mois/`  
+> **위치**: `docs/api/mois/`  
 > **역할**: 행정안전부 정부24 공공서비스 등록정보 API 데이터 연계 및 필드 매핑 규격 관리  
 > **상위 가이드**: [docs/api 인덱스](../README.md) | [docs 전체 인덱스](../../README.md)
 

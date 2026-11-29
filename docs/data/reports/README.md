@@ -1,6 +1,6 @@
 # docs/data/reports — 데이터 품질 감사 및 릴리스 검증 보고서 아카이브
 
-> **위치**: `LifePolicy AI/docs/data/reports/`  
+> **위치**: `docs/data/reports/`  
 > **상위 가이드**: [docs/data 허브](../README.md) | [docs 전체 인덱스](../../README.md) | [PRD](../../product/PRD.md)
 
 ---

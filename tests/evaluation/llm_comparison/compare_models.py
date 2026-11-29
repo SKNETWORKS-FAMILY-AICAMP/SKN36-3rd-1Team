@@ -155,7 +155,7 @@ def save_results(rows: list[dict], out_dir: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="LifePolicy AI LLM 3종 비교")
+    parser = argparse.ArgumentParser(description="SSOK LLM 3종 비교")
     parser.add_argument("--limit", type=int, default=1, help="평가 시나리오 수 (기본 1)")
     parser.add_argument("--budget", type=float, default=1.0, help="실행 중 누적 추정 비용 상한 USD")
     parser.add_argument("--execute", action="store_true", help="지정해야 실제 API를 호출")
