@@ -33,6 +33,14 @@ def lf_hash(path):
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
+def dataset_label(path: Path) -> str:
+    """보고서에 적을 데이터셋 경로. 저장소 안이면 ROOT 기준 상대 경로, 밖(.env의 절대 경로 등)이면 절대 경로 그대로."""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def latency_summary(values):
     ordered = sorted(values)
     if not ordered:
@@ -237,7 +245,7 @@ def run(output):
                                "same_chunk_ranking": [h["chunk_id"] for h in pair[0]["hits"]] == [h["chunk_id"] for h in pair[1]["hits"]]})
     report = {"head": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
               "generator_lf_sha256": lf_hash(Path(__file__)),
-              "dataset": str(hd.HANDOFF_DIR.relative_to(ROOT)), "manifest_lf_sha256": lf_hash(hd.HANDOFF_DIR / "manifest.json"),
+              "dataset": dataset_label(hd.HANDOFF_DIR), "manifest_lf_sha256": lf_hash(hd.HANDOFF_DIR / "manifest.json"),
               "model": em.DEFAULT_EMBEDDING_MODEL, "dimensions": em.DEFAULT_EMBEDDING_DIM, "top_k": 10,
               "question_count": len(cases), "region_probe_count": len(probes), "audit": audit,
               "timing": "Warm connections, one measured call per question/method; rotated method order; excludes cached shared query embedding. p95 nearest rank.",
