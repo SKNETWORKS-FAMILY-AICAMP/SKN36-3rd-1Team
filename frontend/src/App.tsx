@@ -7,6 +7,7 @@ import { HISTORY_MAX_ITEMS, QUESTION_MAX_LENGTH } from './config/request';
 import { describeProfile, readProfileReply, REGIONS } from './lib/parseProfile';
 import { planProfileReply } from './lib/profileReply';
 import { askHref, lifeHref, mapHref, useRoute } from './lib/route';
+import { readStoredTheme, THEME_KEY, type Theme } from './lib/theme';
 import { recentPoliciesFromTurns } from './lib/recentPolicies';
 import { AGE_MAX, checkAge, checkChildMonths } from './lib/validate';
 import { PolicyScheduleList } from './components/PolicyScheduleList';
@@ -28,7 +29,6 @@ const LifeTimeline = lazy(() => import('./components/LifeTimeline'));
 /** 중복 요청 판단용 질문 키: 앞뒤 공백을 빼고 연속 공백을 하나로 줄인다 */
 const pendingKey = (question: string) => question.trim().replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ');
 
-const THEME_KEY = 'lifepolicy-theme';
 // 화면 동작 지연 시간(ms). 새 답변이 그려진 뒤 스크롤하고, 맨 위로 스크롤이 끝난 뒤 나이 칸에 포커스한다
 const SCROLL_TO_NEW_TURN_MS = 80;
 const SCROLL_TO_LATEST_TURN_MS = 60;
@@ -36,15 +36,12 @@ const TOAST_VISIBLE_MS = 2000;
 // 버튼이 있는 알림은 누를 시간을 주려고 더 오래 보여 준다
 const TOAST_ACTION_VISIBLE_MS = 5000;
 const FOCUS_AFTER_SCROLL_TOP_MS = 400;
-function readTheme(): 'light' | 'dark' {
-  try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
-}
 
 export default function App() {
   const route = useRoute();
   const onAskPage = route.page === 'ask';
   const reduceMotion = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
-  const [theme, setTheme] = useState<'light' | 'dark'>(readTheme);
+  const [theme, setTheme] = useState<Theme>(() => readStoredTheme());
   const [age, setAge] = useState('');
   const [region, setRegion] = useState('');
   const [income, setIncome] = useState<number | null>(null);

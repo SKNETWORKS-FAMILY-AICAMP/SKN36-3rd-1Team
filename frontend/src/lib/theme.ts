@@ -6,6 +6,34 @@ import { useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark';
 
+/** 테마 버튼으로 고른 값을 기억하는 localStorage 키 */
+export const THEME_KEY = 'ssok-theme';
+/** 서비스 이름을 SSOK로 바꾸기 전 키. 기존 사용자의 저장값을 한 번 옮기고 지운다 */
+export const LEGACY_THEME_KEY = 'lifepolicy-theme';
+
+type ThemeStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/**
+ * 저장된 테마를 읽는다. 기본은 라이트.
+ * 새 키가 없고 옛 키만 있으면 그 값을 새 키로 옮긴다. 옛 키는 어느 경우든 지운다(새 키가 기준).
+ * 저장소를 쓸 수 없는 환경(사생활 보호 모드 등)에서는 라이트로 둔다.
+ */
+export function readStoredTheme(storage: ThemeStorage | null = typeof localStorage === 'undefined' ? null : localStorage): Theme {
+  if (!storage) return 'light';
+  try {
+    let value = storage.getItem(THEME_KEY);
+    const legacy = storage.getItem(LEGACY_THEME_KEY);
+    if (value === null && legacy !== null) {
+      value = legacy;
+      storage.setItem(THEME_KEY, legacy);
+    }
+    if (legacy !== null) storage.removeItem(LEGACY_THEME_KEY);
+    return value === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 function currentTheme(): Theme {
   return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
