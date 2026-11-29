@@ -125,6 +125,23 @@ class TestMaskSecrets(unittest.TestCase):
             logger.error("failed: %s", f"url?serviceKey={quote_plus(FAKE_KEY)}")
         self.assertNotIn(quote_plus(FAKE_KEY), logs.output[0])
 
+    def test_plain_text_without_secret_is_unchanged(self):
+        # 오탐 방지: 키가 없는 일반 문장·URL은 그대로 둔다.
+        text = "HTTP 404: page 2 not found url=https://example.invalid/api?pageNo=2 (sample_only)"
+        self.assertEqual(_common.mask_secrets(text, FAKE_KEY), text)
+        self.assertEqual(_common.mask_secrets(text), text)
+
+    def test_short_or_empty_secrets_are_skipped(self):
+        # 4자 미만 키는 일반 단어를 대량으로 가리게 되므로 건너뛴다. None·빈 값도 무시한다.
+        text = "abc page 1 of 10 ok (sample_only)"
+        for secret in ("abc", "1", "ok", "", None):
+            with self.subTest(secret=secret):
+                self.assertEqual(_common.mask_secrets(text, secret), text)
+        self.assertEqual(_common.mask_secrets("key=abcd!", "abcd"), "key=***!")   # 4자부터는 가린다
+
+    def test_non_string_input_is_stringified(self):
+        self.assertEqual(_common.mask_secrets(12345, "2345"), "1***")
+
 
 class TestCollectorErrorSinks(unittest.TestCase):
     """수집기가 HTTP 오류를 summary·print에 남길 때 인증키가 없어야 한다."""
@@ -146,11 +163,110 @@ class TestCollectorErrorSinks(unittest.TestCase):
     def test_bokjiro_network_error_hides_key(self):
         from collectors.api import bokjiro_collector
 
-        with mock.patch("requests.get", connection_error):
+        with mock.patch("requests.get", connection_error), mock.patch("time.sleep"):
             with self.assertRaises(bokjiro_collector.BokjiroApiError) as raised:
                 bokjiro_collector.make_api_request("https://example.invalid/bokjiro", {"serviceKey": FAKE_KEY}, LOGGER)
         self.assertNotIn(quote_plus(FAKE_KEY), str(raised.exception))
         self.assertNotIn(FAKE_KEY, str(raised.exception))
+
+
+def xml_response(status: int, body: str):
+    data = body.encode("utf-8")
+    return SimpleNamespace(status_code=status, text=body, content=data, json=lambda: {})
+
+
+class TestBokjiroRequestUsesHttpGet(unittest.TestCase):
+    """복지로 요청은 _common.http_get(재시도·429)을 쓰고, XML 오류 해석(BokjiroApiError)은 그대로다 (sample_only)."""
+
+    OK_XML = "<wantedList><resultCode>0</resultCode><totalCount>0</totalCount></wantedList>"
+
+    def call(self, answers):
+        from collectors.api import bokjiro_collector
+
+        answers = iter(answers)
+        calls, sleeps = [], []
+
+        def fake_get(*_args, **kwargs):
+            calls.append(kwargs)
+            answer = next(answers)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        with mock.patch("requests.get", fake_get), mock.patch("time.sleep", sleeps.append):
+            try:
+                result = bokjiro_collector.make_api_request("https://example.invalid/bokjiro",
+                                                            {"serviceKey": FAKE_KEY}, LOGGER)
+            except bokjiro_collector.BokjiroApiError as error:
+                result = error
+        return calls, sleeps, result
+
+    def test_5xx_and_429_are_retried_then_success(self):
+        for status in (429, 503):
+            with self.subTest(status=status):
+                calls, sleeps, result = self.call([xml_response(status, ""), xml_response(200, self.OK_XML)])
+                self.assertEqual(len(calls), 2)
+                self.assertEqual(sleeps, [0.5])
+                self.assertEqual(result, self.OK_XML.encode("utf-8"))
+
+    def test_timeout_comes_from_named_constants(self):
+        from collectors.api import bokjiro_collector
+
+        calls, _sleeps, _result = self.call([xml_response(200, self.OK_XML)])
+        self.assertEqual(calls[0]["timeout"][1], bokjiro_collector.DETAIL_TIMEOUT_SECONDS)
+        self.assertEqual((bokjiro_collector.LIST_TIMEOUT_SECONDS, bokjiro_collector.DETAIL_TIMEOUT_SECONDS,
+                          bokjiro_collector.REQUEST_INTERVAL_SECONDS), (60, 30, 0.3))
+
+    def test_gateway_xml_error_code_survives_non_200(self):
+        body = ("<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode>"
+                "<returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg></cmmMsgHeader>"
+                "</OpenAPI_ServiceResponse>")
+        calls, _sleeps, result = self.call([xml_response(401, body)])
+        self.assertEqual(len(calls), 1)                       # 4xx는 재시도하지 않는다
+        self.assertEqual(result.code, "30")
+
+    def test_quota_gateway_error_is_flagged(self):
+        body = ("<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>22</returnReasonCode>"
+                "</cmmMsgHeader></OpenAPI_ServiceResponse>")
+        _calls, _sleeps, result = self.call([xml_response(200, body)])
+        self.assertTrue(result.is_quota_exceeded)
+
+    def test_non_xml_error_keeps_http_code(self):
+        calls, _sleeps, result = self.call([xml_response(404, "not found (sample_only)")])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result.code, "404")
+
+    def test_exhausted_retries_return_last_status(self):
+        calls, sleeps, result = self.call([xml_response(503, "")] * 3)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sleeps, [0.5, 1.0])
+        self.assertEqual(result.code, "503")
+
+    def test_business_result_code_error(self):
+        body = "<wantedList><resultCode>99</resultCode><resultMessage>sample_only</resultMessage></wantedList>"
+        _calls, _sleeps, result = self.call([xml_response(200, body)])
+        self.assertEqual(result.code, "99")
+
+    def test_other_requests_errors_become_bokjiro_error_without_key(self):
+        error = requests.exceptions.InvalidURL(f"bad url ?serviceKey={quote_plus(FAKE_KEY)}")
+        _calls, _sleeps, result = self.call([error])
+        self.assertIn("네트워크 통신 오류", str(result))
+        self.assertNotIn(quote_plus(FAKE_KEY), str(result))
+
+
+class TestHttpGetReturnErrorResponse(unittest.TestCase):
+    def test_default_still_raises_and_option_returns_response(self):
+        with mock.patch("requests.get", lambda *a, **k: response(404, "nf")), mock.patch("time.sleep"):
+            with self.assertRaises(RuntimeError):
+                _common.http_get("https://example.invalid/api", {}, logger=LOGGER)
+            r = _common.http_get("https://example.invalid/api", {}, logger=LOGGER, return_error_response=True)
+        self.assertEqual(r.status_code, 404)
+
+    def test_option_does_not_hide_connection_errors(self):
+        with mock.patch("requests.get", connection_error), mock.patch("time.sleep"):
+            with self.assertRaises(RuntimeError):
+                _common.http_get("https://example.invalid/api", {"serviceKey": FAKE_KEY}, logger=LOGGER,
+                                 return_error_response=True)
 
 
 class TestUserAgent(unittest.TestCase):
@@ -275,6 +391,55 @@ class TestGov24UrlEnvNames(unittest.TestCase):
     def test_defaults_without_env(self):
         self.assertEqual(self.urls({}), (gov24_collector.DEFAULT_LIST_URL, gov24_collector.DEFAULT_DETAIL_URL,
                                          gov24_collector.DEFAULT_COND_URL))
+
+
+class TestYouthcenterCodeDefinitions(unittest.TestCase):
+    """코드정의서 JSON 읽기 실패는 경고·errors에 남기고, 정상·없는 파일은 조용히 처리한다 (임시 파일, sample_only)."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        self.dir = Path(tempfile.mkdtemp(prefix="youth_codes_"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.path = self.dir / "youthcenter_code_definitions.json"
+        patcher = mock.patch.object(youthcenter_collector, "OUT_CODE_JSON", self.path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_broken_json_is_logged_and_recorded(self):
+        self.path.write_text('{"mrgSttsCd": {', encoding="utf-8")
+        errors = []
+        with self.assertLogs("youthcenter", level="WARNING") as logs:
+            self.assertEqual(youthcenter_collector.load_code_definitions(errors), {})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("youthcenter_code_definitions.json", errors[0])
+        self.assertIn("JSONDecodeError", logs.output[0])
+
+    def test_non_object_json_is_recorded(self):
+        self.path.write_text("[1, 2]", encoding="utf-8")
+        errors = []
+        with self.assertLogs("youthcenter", level="WARNING"):
+            self.assertEqual(youthcenter_collector.load_code_definitions(errors), {})
+        self.assertEqual(len(errors), 1)
+
+    def test_broken_json_without_errors_list_still_warns(self):
+        self.path.write_bytes(b"\xff\xfe broken")
+        with self.assertLogs("youthcenter", level="WARNING"):
+            self.assertEqual(youthcenter_collector.load_code_definitions(), {})
+
+    def test_valid_json_has_no_warning_or_error(self):
+        self.path.write_text('{"mrgSttsCd": {"0055001": "기혼"}}', encoding="utf-8")
+        errors = []
+        with self.assertNoLogs("youthcenter", level="WARNING"):
+            codes = youthcenter_collector.load_code_definitions(errors)
+        self.assertEqual(codes, {"mrgSttsCd": {"0055001": "기혼"}})
+        self.assertEqual(errors, [])
+
+    def test_missing_file_is_silent(self):
+        errors = []
+        with self.assertNoLogs("youthcenter", level="WARNING"):
+            self.assertEqual(youthcenter_collector.load_code_definitions(errors), {})
+        self.assertEqual(errors, [])
 
 
 class TestCuratedYouthcenterIds(unittest.TestCase):
