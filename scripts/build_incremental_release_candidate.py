@@ -23,7 +23,6 @@ SSOK — 후보 릴리스 v1.4.0-candidate 빌드 및 안정화 스크립트 (Fi
 import os
 import re
 import json
-import uuid
 import hashlib
 import sys
 from datetime import datetime, timedelta, timezone
@@ -33,6 +32,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 from scripts.review_candidate_application_urls import EVIDENCE_PATH, review_candidate_policies
 from scripts import data_corrections as dc
+from database.handoff_data import RELEASE_V140_VERSION  # 데이터셋 버전 문자열은 한 곳에서만 정의한다
 HANDOFF_DIR = BASE_DIR / "data" / "handoff"
 STAGING_DIR = BASE_DIR / "data" / "staging"
 # 복지로 2026 추가 정책 묶음(scripts/stage_bokjiro_2026_policies.py가 만든 입력). 분류는 레코드에 적혀 있다.
@@ -680,7 +680,7 @@ def build_candidate_release():
 
     # A. 정밀 변경 목록(release_delta_manifest.json)
     delta_manifest = {
-        "release_version": "1.4.0-candidate",
+        "release_version": RELEASE_V140_VERSION,
         "created_at": datetime.now(KST).isoformat(),
         "added_policy_ids": [p["policy_id"] for p in new_policies],
         "added_document_ids": [d["document_id"] for d in new_docs],
@@ -767,13 +767,13 @@ def build_candidate_release():
     counts_section = "\n".join(rows)
 
     # B. CHANGELOG.md 생성
-    changelog_content = f"""# LifePolicy AI — 후보 릴리스 v1.4.0-candidate 변경 기록 (CHANGELOG)
+    changelog_content = f"""# SSOK — 후보 릴리스 v1.4.0-candidate 변경 기록 (CHANGELOG)
 
 - **릴리스 버전**: `v1.4.0-candidate`
 - **배포 상태**: `CANDIDATE / PENDING_DB_REVIEW`
 - **기준 베이스라인**: `v1.3.2-verified` (원본 인계 파일 보존, 후보의 신청 주소는 교정)
 - **최종 검증 일시**: {datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S')} KST
-- **책임자**: LifePolicy AI 데이터 아키텍처팀
+- **책임자**: SSOK 데이터 아키텍처팀
 
 ---
 
@@ -843,11 +843,11 @@ def build_candidate_release():
             }
 
     candidate_manifest = {
-        "manifest_version": "1.4.0-candidate",
+        "manifest_version": RELEASE_V140_VERSION,
         "release_status": "CANDIDATE / PENDING_DB_REVIEW",
         "created_at": datetime.now(KST).isoformat(),
         "baseline_version": "1.3.2-verified",
-        "author": "LifePolicy AI Data Engineering Team",
+        "author": "SSOK Data Engineering Team",
         "summary": {
             "total_policies": len(merged_policies),
             "total_documents": len(merged_documents),
