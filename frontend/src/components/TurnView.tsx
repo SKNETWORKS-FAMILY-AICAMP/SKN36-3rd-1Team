@@ -398,6 +398,9 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
   const isSaved = !sample && !!savedState?.saved.some(s => s.policy_id === p.policy_id);
   const { unjudged, displayedConditions, hidesVerdict, confirmedFailure, badgeFor, labelsByBadge } = summarizeConditions(p.conditions);
   const failureCause = labelsByBadge.has(CONDITION_LABEL.ineligible[1]);
+  // 조건 불일치(확정된 미충족·제외 사유)인 정책은 '신청하기'를 주 버튼으로 권하지 않고 보조 버튼으로 낮춘다
+  const ineligible = failureCause || confirmedFailure || !!p.exclusion_reasons?.length;
+  const applyButtonClass = 'btn ' + (ineligible ? 'btn-o' : 'btn-p');
   const schedule = scheduleView(p, useScheduleDay());
   const rcls = RECEPTION_CLASS[schedule.status];
   const rlabel = schedule.label;
@@ -522,8 +525,8 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
         {!unjudged && displayedConditions.length > 0 && <span className="note">조건 하나하나의 충족이 최종 자격을 뜻하지는 않아요</span>}
         {/* 주요 행동(신청·질문)을 앞에, 저장·지도·원문은 뒤에 둔다. 예시 정책은 질문·관계 지도로 연결하지 않는다 */}
         {canApply && (sample
-          ? <button type="button" className="btn btn-p" onClick={onDemoApply}>신청하기</button>
-          : <a className="btn btn-p" href={applyHref!} target="_blank" rel="noopener noreferrer">신청하기 ↗</a>)}
+          ? <button type="button" className={applyButtonClass} onClick={onDemoApply}>신청하기</button>
+          : <a className={applyButtonClass} href={applyHref!} target="_blank" rel="noopener noreferrer">신청하기 ↗</a>)}
         {!askAsPrimary && !sample && onAskPolicy && (
           <button type="button" className="btn btn-o" onClick={(event) => onAskPolicy(policyQuestion(p.policy_name), event.currentTarget, p.policy_id)}>
             이 정책 물어보기
