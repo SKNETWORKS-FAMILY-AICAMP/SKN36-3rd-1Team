@@ -23,11 +23,12 @@
     <section class="panel" aria-labelledby="req-title">
       <h2 id="req-title">지원 자격 원문</h2>
       <p class="warning">정책 원문의 지원대상·선정기준 발췌예요. 개인의 신청 가능 여부를 판정한 결과가 아니에요.</p>
+      {# 내부 식별자(document_id·chunk_id)는 화면 글자로 보여 주지 않고, 근거 추적용 data 속성으로만 남긴다(React 카드와 같음). #}
       {% for excerpt in policy.requirement_excerpts %}
-      <article class="excerpt-block">
+      <article class="excerpt-block" data-document-id="{{ excerpt.document_id }}" data-chunk-id="{{ excerpt.chunk_id }}">
         <h3>{{ excerpt.labels|join:" · " }}</h3>
         <p class="excerpt">{{ excerpt.text }}</p>
-        <p class="source">공식 원문 발췌 · {{ excerpt.document_id }}{% if excerpt.source_url %} · <a href="{{ excerpt.source_url }}" target="_blank" rel="noopener noreferrer">기준 원문 ↗</a>{% endif %}</p>
+        <p class="source">공식 원문 발췌{% if excerpt.source_url %} · <a href="{{ excerpt.source_url }}" target="_blank" rel="noopener noreferrer">기준 원문 ↗</a>{% endif %}</p>
       </article>
       {% empty %}
       <p class="empty">이 정책에는 확인된 지원 자격 원문 발췌가 없어요.{% if policy.source_url %} <a href="{{ policy.source_url }}" target="_blank" rel="noopener noreferrer">공식 원문에서 확인 ↗</a>{% endif %}</p>
@@ -45,9 +46,9 @@
       {% if policy.required_documents %}
       <div class="docs-body" id="docs-body" data-docs-body>
         {% for doc in policy.required_documents %}
-        <div class="doc-item">
+        <div class="doc-item" data-document-id="{{ doc.document_id }}" data-chunk-id="{{ doc.chunk_id }}">
           <p class="excerpt">{{ doc.text }}</p>
-          <p class="source">{{ doc.document_id }}{% if doc.source_url %} · <a href="{{ doc.source_url }}" target="_blank" rel="noopener noreferrer">서류 원문 ↗</a>{% endif %}</p>
+          <p class="source">서류 원문 발췌{% if doc.source_url %} · <a href="{{ doc.source_url }}" target="_blank" rel="noopener noreferrer">서류 원문 ↗</a>{% endif %}</p>
         </div>
         {% endfor %}
       </div>

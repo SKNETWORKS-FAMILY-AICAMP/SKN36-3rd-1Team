@@ -67,6 +67,17 @@ class PolicyDetailViewTests(SimpleTestCase):
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;정책", html)
         self.assertIn("&lt;b&gt;기관&lt;/b&gt;", html)
 
+    def test_internal_document_ids_are_not_shown_as_text(self):
+        # 원문 발췌·서류 아래 내부 document_id(DOC_…)가 글자로 보이면 안 된다(CODING_STYLE §3, React 카드도 보여 주지 않음).
+        # 근거 추적용 식별자는 data 속성으로만 남긴다.
+        html = self.get("POL_TEST_001", response(make_page([make_item()]))).content.decode()
+        text = re.sub(r"<[^>]+>", " ", _visible_text(html))
+        self.assertNotIn("DOC_POL_TEST_001", text)
+        self.assertIn("공식 원문 발췌", text)
+        self.assertIn("서류 원문 발췌", text)
+        self.assertIn('data-document-id="DOC_POL_TEST_001" data-chunk-id="DOC_POL_TEST_001_C01"', html)
+        self.assertEqual(html.count('data-document-id="DOC_POL_TEST_001"'), 2)  # 합친 자격 발췌 1개 + 서류 1개
+
     def test_html_entities_are_shown_as_characters(self):
         item = make_item()
         item["required_documents"][0]["text"] = "&#9312; 가상 신청서"
