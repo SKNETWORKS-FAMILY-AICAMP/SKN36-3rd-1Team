@@ -189,8 +189,9 @@ const stageRangeText = (r: AgeRange) => (r.max == null ? `${r.min}세 이상` : 
 /**
  * 정책 한 줄. 누르면 그 자리에서 데이터에 정리된 요약(대상·내용·기간)과
  * 원문 보기 / 이 정책 물어보기 / 관계 지도 보기 버튼을 펼친다.
+ * 접힌 줄은 이름을 한 줄로 줄여 보여 주고(전체 이름은 title), 펼치면 줄바꿈으로 전체 이름을 보여 준다(CODING_STYLE §11).
  */
-function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
+export function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
   item: StagePolicy; fromChat: boolean; open: boolean; onToggle: () => void; onAsk: (question: string) => void;
 }) {
   const { policy } = item;
@@ -203,7 +204,9 @@ function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
   return (
     <li className={open ? 'open' : undefined}>
       <button type="button" className="life-row" aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
-        <span className="life-name"><b>{policy.label}</b>{region && <small> · {region}</small>}</span>
+        <span className="life-name" title={open ? undefined : [policy.label, region].filter(Boolean).join(' · ')}>
+          <b>{policy.label}</b>{region && <small> · {region}</small>}
+        </span>
         {fromChat && <span className="badge b-chat">상담에서 나옴</span>}
         {ages.length > 0 && <span className="badge b-age">나이 {ages.join(', ')}</span>}
         <span className="life-caret" aria-hidden="true">⌄</span>

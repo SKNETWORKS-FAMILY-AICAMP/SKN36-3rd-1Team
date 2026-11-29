@@ -753,17 +753,18 @@ function sharedByKind(nodes: GraphNode[]): string {
 }
 
 /** 기관·지역·분야·대상·생애단계가 많이 겹치는 정책 (계산은 PolicyGraph에서 한 번) */
-function SimilarPolicies({ similar }: { similar: SimilarPolicy[] }) {
+export function SimilarPolicies({ similar }: { similar: SimilarPolicy[] }) {
   if (similar.length === 0) return <p className="pc-note">연결이 많이 겹치는 정책이 없어요.</p>;
   return (
     <>
       <ol className="pc-similar">
         {similar.map(({ policy: p, shared }) => {
           // 무엇이 겹쳤는지는 마우스를 올리면 보여 준다 (화면은 이름과 개수만). 문장은 한 번만 만든다
+          // 긴 이름은 한 줄로 줄이므로 링크 title에 전체 이름을 함께 넣는다
           const overlap = sharedByKind(shared);
           return (
             <li key={p.id} title={overlap}>
-              <a href={mapHref(p.id)}>{p.label}</a>
+              <a href={mapHref(p.id)} title={`${p.label} (겹친 연결: ${overlap})`}>{p.label}</a>
               <span className="pc-n" aria-label={`연결 ${shared.length}개 겹침: ${overlap}`}>{shared.length}</span>
             </li>
           );

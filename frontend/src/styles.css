@@ -530,6 +530,8 @@ nav.tabs a[aria-current="page"]{background:var(--card);color:var(--primary);box-
 .life-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .life-actions .btn{height:38px;padding:0 14px;font-size:14px}
 .life-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 펼친 정책은 잘린 이름 대신 전체 이름을 줄바꿈해서 보여 준다 */
+.life-list li.open .life-name{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .life-name b{font-size:14.5px}
 .life-name small{font-size:12.5px;color:var(--ink-3)}
 .life-list .badge{flex:none;font-size:12px;padding:3px 9px}
