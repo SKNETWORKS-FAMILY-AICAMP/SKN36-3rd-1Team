@@ -50,6 +50,8 @@ OUT_MAPPING_MD = METADATA_ROOT / "gov24_field_mapping.md"
 DEFAULT_LIST_URL = "https://api.odcloud.kr/api/gov24/v3/serviceList"
 DEFAULT_DETAIL_URL = "https://api.odcloud.kr/api/gov24/v3/serviceDetail"
 DEFAULT_COND_URL = "https://api.odcloud.kr/api/gov24/v3/supportConditions"
+REQUEST_TIMEOUT_SECONDS = 45    # 응답 대기 시간 (접속 시간은 _common.CONNECT_TIMEOUT_SECONDS)
+PAGE_INTERVAL_SECONDS = 0.3     # 페이지 요청 사이 대기
 
 # Swagger supportConditions_model 정의에 따른 JA 코드 한글 명칭
 JA_CODE_DEFINITIONS: Dict[str, Tuple[str, str, str]] = {
@@ -126,7 +128,8 @@ def get_gov24_urls() -> Tuple[str, str, str]:
     return list_url.strip(), detail_url.strip(), cond_url.strip()
 
 
-def fetch_api_json(url: str, params: Dict[str, Any], logger: logging.Logger, timeout: int = 45) -> Dict[str, Any]:
+def fetch_api_json(url: str, params: Dict[str, Any], logger: logging.Logger,
+                   timeout: int = REQUEST_TIMEOUT_SECONDS) -> Dict[str, Any]:
     """공공데이터포털 odcloud.kr REST GET 호출 및 JSON 파싱.
 
     재시도 정책과 오류 문장의 인증키 가리기는 _common.http_get이 맡는다.
@@ -497,7 +500,7 @@ def run_collection(per_page: int = 1000, max_pages: Optional[int] = None, use_ca
                 try:
                     j = fetch_api_json(ep_url, {"page": page, "perPage": per_page, "returnType": "JSON", "serviceKey": key}, logger)
                     cache_file.write_text(json.dumps(j, ensure_ascii=False, indent=1), encoding="utf-8")
-                    time.sleep(0.3)
+                    time.sleep(PAGE_INTERVAL_SECONDS)
                 except Exception as e:
                     summary["errors"].append(mask_secrets(f"{ep_name} page {page}: {e}", key, raw_key))
                     logger.error("%s page %d failed: %s", ep_name, page, e)
