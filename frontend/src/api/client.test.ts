@@ -51,3 +51,16 @@ it('응답 본문과 후속 입력 항목의 형식을 검증한다', () => {
     { kind: 'ask_info', text: '추가 정보를 알려 주세요.', field: 'other' },
   ] })).toBe(false);
 });
+
+it('조건 행의 reason_code(v1.18)는 선택이고 문자열이나 null만 받는다', () => {
+  const condition = { field: 'age', label: '나이', reason: '가상 사유', status: 'needs_check' };
+  const response = (extra: Record<string, unknown>) => ({
+    status: 'answered', answer: '가상 본문', citations: [], follow_up_questions: [], checked_at: null, is_sample: false,
+    policy_checks: [{ policy_id: 'POL_SAMPLE', policy_name: '가상 정책', agency: '', reception_status: 'unknown',
+      source_url: '', official_apply_url: null, conditions: [{ ...condition, ...extra }] }],
+  });
+  expect(isAskResponse(response({}))).toBe(true);
+  expect(isAskResponse(response({ reason_code: null }))).toBe(true);
+  expect(isAskResponse(response({ reason_code: 'missing_age' }))).toBe(true);
+  expect(isAskResponse(response({ reason_code: 1 }))).toBe(false);
+});

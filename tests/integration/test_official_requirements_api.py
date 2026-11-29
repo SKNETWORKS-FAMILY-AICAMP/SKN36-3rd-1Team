@@ -16,7 +16,7 @@ from unittest.mock import Mock
 
 from test_rag_pipeline import answer, checker, policy
 
-from backend.api.schemas import AskResponse
+from backend.api.schemas import AskResponse, ConditionResult
 
 if find_spec("fastapi") is not None and find_spec("httpx") is not None:
     from fastapi.testclient import TestClient
@@ -29,6 +29,10 @@ ROOT = Path(__file__).resolve().parents[2]
 RELEASE_CHUNKS = ROOT / "data" / "releases" / "v1.4.0-candidate" / "qdrant" / "payload_chunks.jsonl"
 REQUEST = {"question": "가상 정책 자격은?", "profile": {"age": 25, "region": "서울", "income": None}, "history": []}
 
+
+def api_rows(rows: list[dict]) -> list[dict]:
+    """Checker 조건 행을 API 응답 모양으로 맞춘다. v1.18부터 응답 행에는 reason_code가 항상 있다(없으면 null)."""
+    return [ConditionResult.model_validate(row).model_dump() for row in rows]
 
 def _flat(text):
     """공백·줄바꿈 차이만 없앤 비교용 문자열. 단서 줄을 이어 붙인 값은 원문 줄바꿈이 공백 하나가 된다."""
@@ -100,7 +104,7 @@ class OfficialRequirementsApiTests(unittest.TestCase):
         self.assertEqual(with_reviews["policy_checks"][1]["required_documents"][0]["text"], "가상 신청서")
         # Checker 판정(conditions·reception_status)은 그대로 전달된다.
         expected = checker({}, {"policy_id": "POL_A"})
-        self.assertEqual(a["conditions"], expected["conditions"])
+        self.assertEqual(a["conditions"], api_rows(expected["conditions"]))
         self.assertEqual(a["reception_status"], expected["reception_status"])
 
     def test_generator_input_does_not_receive_official_requirements(self):
@@ -210,7 +214,7 @@ class SourceItemsApiTests(unittest.TestCase):
         expected = checker({}, {"policy_id": "POL_A"})
         for check in data["policy_checks"]:
             # 공식 기준을 찾았다고 개인 판정을 바꾸지 않는다(region은 Checker 대역대로 ineligible 유지).
-            self.assertEqual(check["conditions"], expected["conditions"])
+            self.assertEqual(check["conditions"], api_rows(expected["conditions"]))
             self.assertEqual(check["reception_status"], expected["reception_status"])
             self.assertIsNone(check["exclusion_reasons"])
         a, b = data["policy_checks"]
@@ -300,7 +304,7 @@ class ReleaseDataTests(unittest.TestCase):
                 self.assertEqual([(r["label"], r["value"]) for r in check["official_requirements"]], rows)
                 own = {r["chunk_id"] for r in self.by_policy[pid]}
                 self.assertTrue(all(r["chunk_id"] in own for r in check["official_requirements"]))
-                self.assertEqual(check["conditions"], checker({}, {"policy_id": pid})["conditions"])
+                self.assertEqual(check["conditions"], api_rows(checker({}, {"policy_id": pid})["conditions"]))
 
     def test_unknown_or_unconfirmed_policies_stay_null(self):
         # PR #113 신청일정 미확인 대출 4건, PR #118 신규 복지로 3건, 온통청년 수집기 템플릿만 있는 정책.

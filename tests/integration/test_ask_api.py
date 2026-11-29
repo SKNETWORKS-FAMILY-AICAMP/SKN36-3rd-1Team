@@ -176,8 +176,9 @@ class AskApiTests(unittest.TestCase):
         conditions = body["policy_checks"][0]["conditions"]
         self.assertEqual(len(conditions), 1)
         # 현재 계약(ConditionResult)에는 followup 키가 없어 응답에 노출되지 않는다. 안내는 reason으로 전달한다.
+        # v1.18: reason_code는 항상 있고, Checker가 코드를 주지 않은 사유는 null이다.
         self.assertEqual(conditions[0], {"field": "income", "label": "소득", "reason": "공고 확인",
-                                         "status": "needs_check"})
+                                         "status": "needs_check", "reason_code": None})
         self.assertEqual(len(self.generator.call_args.args[2][0]["conditions"]), 2)
 
     def test_huge_citation_number_in_claim_sentence_is_public_502(self):

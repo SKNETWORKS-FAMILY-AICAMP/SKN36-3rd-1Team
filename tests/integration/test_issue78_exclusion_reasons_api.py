@@ -16,7 +16,7 @@ from unittest.mock import Mock, patch
 
 from test_rag_pipeline import answer, policy
 
-from backend.api.schemas import AskRequest, AskResponse, UserProfile
+from backend.api.schemas import AskRequest, AskResponse, ConditionResult, UserProfile
 from backend.eligibility.checker import check_eligibility, summarize_conditions_for_display
 from backend.rag.pipeline import AskError, run_ask_pipeline
 
@@ -32,6 +32,10 @@ GRAPH = ROOT / "data" / "releases" / "v1.4.0-candidate" / "neo4j"
 EVIDENCE_TEXT = ("[지원대상]\n만 75세 미만 가상 대상자(sample_only)\n"
                  "[문의처]\n가상기관 (02-000-0078)\n")
 
+
+def api_rows(rows: list[dict]) -> list[dict]:
+    """Checker 조건 행을 API 응답 모양으로 맞춘다. v1.18부터 응답 행에는 reason_code가 항상 있다(없으면 null)."""
+    return [ConditionResult.model_validate(row).model_dump() for row in rows]
 
 def age(value, name=None):
     return {"type": "AGE", "name": name or f"연령조건: {value}", "operator": "BETWEEN", "value": value, "unit": "세"}
@@ -92,7 +96,7 @@ class PipelineExclusionTests(unittest.TestCase):
                 self.assertEqual(reasons or None, expected["exclusion_reasons"])
                 self.assertEqual(bool(reasons), excluded)
                 # conditions·종합 판정은 Checker 그대로(재계산·뒤집기 없음).
-                self.assertEqual([c.model_dump() for c in check.conditions], expected["conditions"])
+                self.assertEqual([c.model_dump() for c in check.conditions], api_rows(expected["conditions"]))
                 if excluded:
                     self.assertEqual(check.conditions[-1].status, "ineligible")
                     self.assertEqual([r["field"] for r in reasons], ["age"])
@@ -346,7 +350,7 @@ class AskApiExclusionTests(unittest.TestCase):
                 by_pid = {check["policy_id"]: check for check in data["policy_checks"]}
                 expected = direct(value, excluded)
                 self.assertEqual(by_pid["POL_EX"]["exclusion_reasons"], expected["exclusion_reasons"])
-                self.assertEqual(by_pid["POL_EX"]["conditions"], expected["conditions"])
+                self.assertEqual(by_pid["POL_EX"]["conditions"], api_rows(expected["conditions"]))
                 self.assertIsNone(by_pid["POL_PLAIN"]["exclusion_reasons"])
                 # 기존 필드 유지(하위 호환).
                 for key in ("contacts", "official_requirements", "application_schedule", "requirement_excerpts",
