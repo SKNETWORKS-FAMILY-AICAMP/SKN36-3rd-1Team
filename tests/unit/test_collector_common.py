@@ -153,6 +153,60 @@ class TestCollectorErrorSinks(unittest.TestCase):
         self.assertNotIn(FAKE_KEY, str(raised.exception))
 
 
+class TestUserAgent(unittest.TestCase):
+    """모든 수집기·수집 스크립트가 SSOK 이름의 공통 User-Agent 상수 하나를 쓴다 (실제 요청 없음)."""
+
+    def captured_headers(self, call):
+        seen = []
+
+        def fake_get(*_args, headers=None, **_kwargs):
+            seen.append(headers or {})
+            return SimpleNamespace(status_code=200, text="", content=b"", json=lambda: {})
+
+        with mock.patch("requests.get", fake_get):
+            call()
+        self.assertTrue(seen)
+        return seen[0]
+
+    def test_constant_names_project_and_is_not_browser(self):
+        self.assertTrue(_common.USER_AGENT.startswith("SSOK-academic-project/"))
+        self.assertIn("SKN36 bootcamp", _common.USER_AGENT)
+        self.assertNotIn("Mozilla", _common.USER_AGENT)
+
+    def test_api_collectors_send_common_constant(self):
+        from collectors.api import bokjiro_collector
+
+        calls = {
+            "gov24": lambda: gov24_collector.fetch_api_json("https://example.invalid/gov24", {}, LOGGER),
+            "youthcenter": lambda: youthcenter_collector.fetch_youthcenter_api(key=FAKE_KEY, logger=LOGGER),
+            "bokjiro": lambda: self.assertRaises(bokjiro_collector.BokjiroApiError,
+                                                 bokjiro_collector.make_api_request,
+                                                 "https://example.invalid/bokjiro", {}, LOGGER),
+        }
+        for name, call in calls.items():
+            with self.subTest(collector=name):
+                self.assertEqual(self.captured_headers(call)["User-Agent"], _common.USER_AGENT)
+
+    def test_html_fetchers_and_scripts_reuse_constant(self):
+        from collectors.html import nhuf_fetcher
+        from scripts import download_raw, fetch_official_pages, fetch_youth_api
+
+        self.assertEqual(nhuf_fetcher.HEADERS["User-Agent"], _common.USER_AGENT)
+        self.assertEqual(download_raw.HEADERS["User-Agent"], _common.USER_AGENT)
+        self.assertEqual(fetch_official_pages.USER_AGENT, _common.USER_AGENT)
+        self.assertEqual(fetch_youth_api.USER_AGENT, _common.USER_AGENT)
+
+    def test_no_hardcoded_old_user_agent_left(self):
+        files = [*(PROJECT_ROOT / "collectors").rglob("*.py"),
+                 *(PROJECT_ROOT / "scripts" / name for name in
+                   ("download_raw.py", "fetch_official_pages.py", "fetch_youth_api.py"))]
+        for path in files:
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("LifePolicyAI-", text)
+                self.assertNotIn("Mozilla/", text)
+
+
 class TestWriteProcessedJsonl(unittest.TestCase):
     """수집 오류가 있으면 추적 중인 정제 파일을 덮어쓰지 않는다. 임시 폴더만 쓴다 (sample_only)."""
 
