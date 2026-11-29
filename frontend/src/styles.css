@@ -65,11 +65,6 @@ header.gnb .wrap{display:flex;align-items:center;gap:28px;height:68px}
 .mascot-peek{position:absolute;z-index:2;overflow:visible;right:76px;bottom:calc(100% - 3px);height:54px;width:auto;aspect-ratio:48/37;pointer-events:none;transform-origin:50% 100%;animation:peekIn .6s 1s cubic-bezier(.34,1.56,.64,1) both}
 .ask:is(:hover,:focus-within) .mascot-peek .logo-peek{transform:translateY(-4px)}
 @keyframes peekIn{from{opacity:0;transform:translateY(8px) scale(.7)}}
-nav.menu{display:flex;gap:26px;font-weight:650;font-size:16px}
-nav.menu a{position:relative;text-decoration:none;padding:22px 0}
-nav.menu a::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--primary);transform:scaleX(0);transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
-nav.menu a:hover::after,nav.menu a.on::after{transform:scaleX(1)}
-nav.menu a.on,nav.menu a:hover{color:var(--primary)}
 .gnb .right{margin-left:auto;display:flex;align-items:center;gap:8px}
 .ghost{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--ink-2);transition:all .2s}
 .ghost:hover{border-color:var(--primary);color:var(--primary);transform:translateY(-1px)}
@@ -135,8 +130,6 @@ nav.menu a.on,nav.menu a:hover{color:var(--primary)}
 
 /* ===== Board ===== */
 .board{padding:32px 0 72px}
-.reveal{opacity:0;transform:translateY(20px);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1)}
-.reveal.in{opacity:1;transform:none}
 .board-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
 .board-h h2{font-size:24px;font-weight:800;letter-spacing:-.04em}
 .board-h h2 span{color:var(--primary)}
@@ -258,13 +251,11 @@ footer .wrap{padding:22px 24px}
 @keyframes burst{0%{opacity:1;transform:translate(0,0) scale(.4) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1) rotate(var(--r))}}
 
 @media (max-width:1180px){ .deco{display:none} }
-@media (max-width:960px){ nav.menu{display:none} }
 @media (max-width:600px){
   .wrap{padding:0 16px}
   header.gnb .wrap{height:60px}
   .ghost .t{display:none}
   .hero{padding:40px 0 30px}
-  .deco.hide-sm{display:none}
   .ask form{padding-left:18px}
   .ask input{font-size:16px;height:42px}
   .mascot-peek{height:42px;right:60px}
@@ -279,11 +270,10 @@ footer .wrap{padding:22px 24px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-  .reveal{opacity:1;transform:none}
 }
 
 /* 둥글고 귀여운 제목 글꼴 */
-h1,h2,h3,b,strong,.logo,nav.menu,.btn,.chip,.badge,.ghost,.cat b,.qb,.lbl,.go-arr,.cin input,.cin select,.ahead b,.src b,.tag,.toast{font-family:"Jua","Gowun Dodum",sans-serif;font-weight:400!important;letter-spacing:0}
+h1,h2,h3,b,strong,.logo,.btn,.chip,.badge,.ghost,.cat b,.qb,.lbl,.cin input,.cin select,.ahead b,.src b,.tag,.toast{font-family:"Jua","Gowun Dodum",sans-serif;font-weight:400!important;letter-spacing:0}
 .hero h1{font-size:clamp(28px,3.8vw,44px)}
 .cat,.acard,.pcard,.src,.cin,.ghost,.chip,.empty{border-width:2px}
 .cat{border:2px solid color-mix(in srgb,var(--ink) 9%,transparent)}
@@ -381,9 +371,6 @@ nav.tabs a[aria-current="page"]{background:var(--card);color:var(--primary);box-
 .map-list small{display:block;font-size:12px;color:var(--ink-3)}
 .map-none,.map-more,.map-dim{font-size:13px;color:var(--ink-3)}
 .map-none{padding:14px 12px}
-.map-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:360px;padding:30px;text-align:center;border:2px dashed var(--line);border-radius:20px;background:var(--bg-2);color:var(--ink-3)}
-.map-empty img{width:60px;height:60px}
-.map-empty b{color:var(--ink-2);font-size:17px}
 .map-main{display:flex;flex-direction:column;gap:12px;min-width:0}
 /* 지도 아래: 정책 찾기 | 상세 정보 | 자격 조건 */
 .map-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
