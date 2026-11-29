@@ -26,6 +26,7 @@ from collections import Counter
 from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import Any, Callable, Iterator
+from urllib.parse import quote, quote_plus
 
 import requests
 
@@ -204,13 +205,29 @@ _URL_USERINFO = re.compile(r"(?P<scheme>[a-z][a-z0-9+.-]*://)[^/@\s]+@", re.IGNO
 _SECRET_ENV_NAMES = ("NEO4J_PASSWORD", "QDRANT_API_KEY")
 
 
+_MIN_SECRET_CHARS = 4      # 이보다 짧은 값은 일반 글자와 겹쳐 오탐이 커서 가리지 않는다 (기존 값 그대로)
+
+
+def _secret_variants(value: str) -> list[str]:
+    """
+    비밀값의 원문·URL 인코딩(quote)·쿼리 인코딩(quote_plus) 형태. '/'를 그대로 두는 기본값(safe="/")과
+    모두 인코딩하는 safe="" 둘 다 넣는다. 긴 것부터 지워야 일부만 남지 않는다.
+    """
+    variants = {value, quote(value), quote(value, safe=""), quote_plus(value), quote_plus(value, safe="")}
+    return sorted(variants, key=len, reverse=True)
+
+
 def _safe_message(error: BaseException, limit: int = 300) -> str:
-    """예외 메시지에서 비밀값(.env의 비밀번호·API 키)과 URL 사용자 정보(user:pass@)를 지운다."""
+    """
+    예외 메시지에서 비밀값(.env의 비밀번호·API 키)과 URL 사용자 정보(user:pass@)를 지운다.
+    비밀값은 원문뿐 아니라 URL에 실려 인코딩된 형태(quote·quote_plus)도 함께 가린다 (CODING_STYLE §3).
+    """
     text = f"{type(error).__name__}: {error}"
     for name in _SECRET_ENV_NAMES:
         value = os.environ.get(name)
-        if value and len(value) >= 4:
-            text = text.replace(value, "***")
+        if value and len(value) >= _MIN_SECRET_CHARS:
+            for variant in _secret_variants(value):
+                text = text.replace(variant, "***")
     text = _URL_USERINFO.sub(r"\g<scheme>***@", text)
     return text if len(text) <= limit else text[:limit] + "…"
 
