@@ -36,10 +36,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
+from _common import BASE_DIR, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import application_url_or_none
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -132,8 +131,7 @@ def fetch_api_json(url: str, params: Dict[str, Any], logger: logging.Logger, tim
 
     재시도 정책과 오류 문장의 인증키 가리기는 _common.http_get이 맡는다.
     """
-    r = http_get(url, params, logger=logger, timeout=timeout,
-                 user_agent="LifePolicyAI-Gov24Collector/3.0", allow_redirects=True)
+    r = http_get(url, params, logger=logger, timeout=timeout, allow_redirects=True)
 
     try:
         data = r.json()

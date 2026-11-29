@@ -1,8 +1,15 @@
 """온통청년 API 실수집기. 공식 문서 기준 최소 요청 예시. 성공 응답 구조는 키 발급 후 검증할 것."""
 import argparse
 import os
+import sys
 from pathlib import Path
 import requests
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from collectors.api._common import USER_AGENT  # noqa: E402
 
 URL = 'https://www.youthcenter.go.kr/opi/youthPlcyList.do'
 
@@ -17,7 +24,7 @@ def main():
     if not key:
         raise SystemExit('YOUTH_CENTER_API_KEY 환경변수에 발급받은 인증키를 설정하세요.')
     params={'openApiVlak':key,'pageIndex':args.page,'display':args.display,'query':args.query}
-    r=requests.get(URL,params=params,timeout=30,headers={'User-Agent':'LifePolicyAI-academic-project/0.1'})
+    r=requests.get(URL,params=params,timeout=30,headers={'User-Agent':USER_AGENT})
     r.raise_for_status()
     content_type=r.headers.get('content-type','')
     if '<html' in r.text[:500].lower() or 'text/html' in content_type:

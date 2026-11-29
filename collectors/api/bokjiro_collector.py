@@ -44,10 +44,9 @@ from urllib.parse import unquote
 
 import requests
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import RAW_ROOT, get_logger, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
+from _common import BASE_DIR, RAW_ROOT, USER_AGENT, get_logger, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import first_application_url
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -107,7 +106,7 @@ def make_api_request(url: str, params: Dict[str, Any], logger: logging.Logger, t
         r = requests.get(
             url,
             params=params,
-            headers={"User-Agent": "LifePolicyAI-BokjiroCollector/2.2"},
+            headers={"User-Agent": USER_AGENT},
             timeout=timeout,
         )
     except Exception as e:

@@ -35,10 +35,9 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
+from _common import BASE_DIR, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import application_url_or_none
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -371,7 +370,7 @@ def fetch_youthcenter_api(
 
     # 재시도 정책과 오류 문장의 인증키 가리기는 _common.http_get이 맡는다.
     r = http_get(DEFAULT_API_URL, params, logger=logger or get_logger("youthcenter", [api_key]), timeout=45,
-                 user_agent="LifePolicyAI-YouthCenterCollector/2.0", allow_redirects=True)
+                 allow_redirects=True)
     return r.json()
 
 

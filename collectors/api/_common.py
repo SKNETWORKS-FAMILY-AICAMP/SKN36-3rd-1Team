@@ -21,7 +21,8 @@ from urllib3.exceptions import ReadTimeoutError
 BASE_DIR = Path(__file__).resolve().parents[2]
 RAW_ROOT = BASE_DIR / "data" / "raw"
 KST = timezone(timedelta(hours=9))
-USER_AGENT = "LifePolicyAI-academic-project/0.3 (SKN36 bootcamp)"
+# 모든 수집기·수집 스크립트가 이 값 하나를 쓴다. 브라우저로 위장하지 않고 학습용 프로젝트임을 밝힌다.
+USER_AGENT = "SSOK-academic-project/0.4 (SKN36 bootcamp)"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
