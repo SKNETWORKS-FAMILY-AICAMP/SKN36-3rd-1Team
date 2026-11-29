@@ -10,6 +10,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AskResponse } from './api/types';
 
+// App.tsx FOCUS_AFTER_SCROLL_TOP_MS와 같은 값(맨 위로 스크롤이 끝난 뒤 포커스)
+const FOCUS_AFTER_SCROLL_TOP_MS = 400;
+
 const askPolicy = vi.hoisted(() => vi.fn());
 vi.mock('./api/client', () => ({ askPolicy, usingSample: false }));
 vi.mock('./api/policyCatalog', () => ({ POLICY_API_URL: 'http://127.0.0.1:1/api/policies', loadPolicyCatalog: vi.fn(() => new Promise(() => {})) }));
@@ -66,6 +69,35 @@ describe('하단 바 내 조건 버튼', () => {
     expect(panel.hidden).toBe(false);
     act(() => { vi.runAllTimers(); });
     expect(document.activeElement).toBe(host.querySelector('#age'));
+  });
+
+  it('연달아 누르면 앞 포커스 예약을 지우고 마지막 클릭 기준으로 한 번만 포커스한다', () => {
+    vi.useFakeTimers();
+    const age = host.querySelector<HTMLInputElement>('#age')!;
+    const focus = vi.spyOn(age, 'focus');
+    const button = host.querySelector<HTMLButtonElement>('.mini-cond')!;
+    act(() => button.click());
+    act(() => { vi.advanceTimersByTime(FOCUS_AFTER_SCROLL_TOP_MS - 100); });
+    act(() => button.click());
+    // 첫 클릭의 예약 시각이 지나도 아직 포커스하지 않는다(앞 예약이 지워졌다)
+    act(() => { vi.advanceTimersByTime(150); });
+    expect(focus).not.toHaveBeenCalled();
+    act(() => { vi.runAllTimers(); });
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('화면이 사라지면 남은 포커스 예약도 지운다', () => {
+    vi.useFakeTimers();
+    act(() => host.querySelector<HTMLButtonElement>('.mini-cond')!.click());
+    act(() => root.unmount());
+    // 언마운트 뒤 같은 id의 칸이 생겨도 지난 예약이 포커스를 가져가지 않는다
+    const other = document.createElement('input');
+    other.id = 'age';
+    document.body.appendChild(other);
+    const focus = vi.spyOn(other, 'focus');
+    vi.runAllTimers();
+    expect(focus).not.toHaveBeenCalled();
+    other.remove();
   });
 });
 

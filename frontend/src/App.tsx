@@ -125,6 +125,9 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), action ? TOAST_ACTION_VISIBLE_MS : TOAST_VISIBLE_MS);
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  // '내 조건' 버튼의 포커스 예약. 연달아 누르면 앞 예약을 지우고, 화면이 사라지면 남은 예약도 지운다
+  const conditionFocusTimer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(conditionFocusTimer.current), []);
 
   // 관심 정책은 상담 답변 카드에서도 저장하지만 모아 보는 곳은 아래 정책 목록이라, 저장한 순간에 보는 곳으로 가는 버튼을 알려 준다
   const showSavedPolicies = useCallback(() => {
@@ -367,7 +370,8 @@ export default function App() {
           // 패널이 닫혀 있으면 입력칸이 hidden 안에 있어 포커스가 가지 않으므로 먼저 연다
           setConditionsOpen(true);
           scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-          setTimeout(() => document.getElementById('age')?.focus(), FOCUS_AFTER_SCROLL_TOP_MS);
+          window.clearTimeout(conditionFocusTimer.current);
+          conditionFocusTimer.current = window.setTimeout(() => document.getElementById('age')?.focus(), FOCUS_AFTER_SCROLL_TOP_MS);
         }} />
       <JumpButtons reduceMotion={reduceMotion} watch={turns} />
       <Toast message={toast} />
