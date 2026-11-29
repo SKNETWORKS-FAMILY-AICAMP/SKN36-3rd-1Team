@@ -451,7 +451,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
             <span className="k">문의처</span>
             <span className="why">
               {c.agency}{c.phone ? ` · ${c.phone}` : ''}
-              {href && <> · <a href={href} target="_blank" rel="noreferrer">문의처 원문</a></>}
+              {href && <> · <a href={href} target="_blank" rel="noopener noreferrer">문의처 원문</a></>}
             </span>
           </li>
           );
