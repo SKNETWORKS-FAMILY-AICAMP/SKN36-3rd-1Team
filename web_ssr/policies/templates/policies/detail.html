@@ -75,5 +75,5 @@
   </aside>
 </div>
 {% endblock %}
-{% block footer_extra %}<br><small>배포 데이터 {{ dataset_version }} · 정책 ID {{ policy.policy_id }} · Django 서버 렌더링</small>{% endblock %}
+{% block footer_extra %}<br><small data-policy-id="{{ policy.policy_id }}">배포 데이터 {{ dataset_version }} · Django 서버 렌더링</small>{% endblock %}
 {% block scripts %}<script src="{% static 'policies/detail.js' %}" defer></script>{% endblock %}

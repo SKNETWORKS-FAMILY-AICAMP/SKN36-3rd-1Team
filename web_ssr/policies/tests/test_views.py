@@ -78,6 +78,16 @@ class PolicyDetailViewTests(SimpleTestCase):
         self.assertIn('data-document-id="DOC_POL_TEST_001" data-chunk-id="DOC_POL_TEST_001_C01"', html)
         self.assertEqual(html.count('data-document-id="DOC_POL_TEST_001"'), 2)  # 합친 자격 발췌 1개 + 서류 1개
 
+    def test_internal_policy_id_is_not_shown_in_footer(self):
+        # 바닥글에 내부 policy_id(POL_…)를 글자로 보여 주지 않는다(CODING_STYLE §3). 주소에는 이미 있고, 추적용 값은 data 속성으로만 남긴다.
+        # 기본 픽스처 정책명에는 ID가 들어 있어(가상 정책 POL_TEST_001) 이름을 따로 준다.
+        item = make_item(policy_name="가상 정책")
+        html = self.get("POL_TEST_001", response(make_page([item]))).content.decode()
+        text = re.sub(r"<[^>]+>", " ", _visible_text(html))
+        self.assertNotIn("POL_TEST_001", text)
+        self.assertIn("배포 데이터", text)
+        self.assertIn('data-policy-id="POL_TEST_001"', html)
+
     def test_html_entities_are_shown_as_characters(self):
         item = make_item()
         item["required_documents"][0]["text"] = "&#9312; 가상 신청서"
