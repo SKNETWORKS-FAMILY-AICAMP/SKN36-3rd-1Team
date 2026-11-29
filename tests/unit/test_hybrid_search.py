@@ -738,6 +738,10 @@ class TestTimeoutsAndErrorClassification(unittest.TestCase):
             hs.make_qdrant_client(timeout=3)
         self.assertEqual(captured["timeout"], 3)
         self.assertEqual(hs.QDRANT_TIMEOUT_SECONDS, 10)
+        self.assertIs(hs.QDRANT_TIMEOUT_SECONDS, store.QDRANT_TIMEOUT_SECONDS)   # 한 곳(store)에서 관리
+        with mock.patch.object(store, "get_client", return_value="sample_client") as make:
+            self.assertEqual(hs.make_qdrant_client(), "sample_client")   # 생성은 store.get_client 한 곳
+        make.assert_called_once_with(timeout=10)
         with mock.patch.object(store, "resolve_connection_settings",
                                side_effect=store.ConnectionSettingsError("QDRANT_URL 누락 (sample_only)")):
             with self.assertRaises(hs.HybridSearchBackendError) as context:

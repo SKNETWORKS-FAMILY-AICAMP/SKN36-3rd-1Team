@@ -90,7 +90,7 @@ ELIGIBILITY_NOTE = ("자격 충족 여부는 판정하지 않았다. condition_t
 
 # 타임아웃 기본값 (초). 근거: 2026-11-05 데스크톱 실측 — Qdrant 검색 0.003~0.03초, Neo4j 정책 문맥 0.007~0.27초,
 # Ollama 질의 임베딩은 모델이 메모리에 없으면 첫 로딩 최대 약 21초. 실측보다 넉넉하게 두되 무한 대기는 막는다.
-QDRANT_TIMEOUT_SECONDS = 10                 # QdrantClient(timeout=) — REST 요청 1건 (qdrant-client 기본값은 None)
+QDRANT_TIMEOUT_SECONDS = store.QDRANT_TIMEOUT_SECONDS   # QdrantClient(timeout=) — 값은 store 한 곳에서 관리 (10초)
 NEO4J_CONNECTION_TIMEOUT_SECONDS = 5.0      # 드라이버 connection_timeout (라이브러리 기본 30초)
 NEO4J_ACQUISITION_TIMEOUT_SECONDS = 10.0    # 드라이버 connection_acquisition_timeout (라이브러리 기본 60초)
 NEO4J_QUERY_TIMEOUT_SECONDS = 10.0          # 조회 트랜잭션 시간 제한 neo4j.Query(timeout=) (라이브러리 기본 없음)
@@ -359,15 +359,11 @@ def make_qdrant_client(timeout: int = QDRANT_TIMEOUT_SECONDS):
     호출한 쪽이 close()해야 한다. 설정 누락은 HybridSearchBackendError(backend="qdrant", kind="config").
     """
     try:
-        from qdrant_client import QdrantClient
-    except ImportError as error:
-        raise HybridSearchBackendError("qdrant", "qdrant-client가 설치되어 있지 않음", "config") from error
-    try:
-        url, api_key = store.resolve_connection_settings()
+        return store.get_client(timeout=timeout)   # 생성 코드는 store.get_client 한 곳에만 둔다
     except store.ConnectionSettingsError as error:
         raise HybridSearchBackendError("qdrant", f"접속 설정 문제: {_safe_message(error)}", "config") from error
-    try:
-        return QdrantClient(url=url, api_key=api_key, timeout=timeout)
+    except ImportError as error:
+        raise HybridSearchBackendError("qdrant", "qdrant-client가 설치되어 있지 않음", "config") from error
     except Exception as error:
         converted = _qdrant_error(error)
         if converted is not None:
@@ -546,7 +542,7 @@ def search_policy_evidence(query: str, filters: dict[str, Any] | None = None, k:
       query          : 질문 문자열
       filters        : None 또는 {허용 필드: 값 | [값, ...]} (validate_filters 참고)
       k              : 돌려받을 청크 수 (1~MAX_K)
-      client         : QdrantClient (None이면 .env로 store.get_client())
+      client         : QdrantClient (None이면 .env로 make_qdrant_client() → store.get_client(timeout=…))
       profile        : 검색 프로필 이름 (기본 DEFAULT_PROFILE = 0.6B 전체 색인). resolve_search_settings 참고
       collection     : 직접 지정할 컬렉션 (주면 사용자 지정 방식, 기존 호출과 같음)
       embedder       : 문자열 목록 → 벡터 목록 함수 (None이면 프로필 모델 또는 Ollama qwen3-embedding:0.6b, batch 1)
