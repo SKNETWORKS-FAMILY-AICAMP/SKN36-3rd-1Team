@@ -739,37 +739,48 @@ def search_policies(search_fn: Callable[..., dict], question: str, filters: dict
     return policies
 
 
-def _joins_original_reasons(reason: object, reasons: list[str]) -> bool:
-    """reason이 원본 사유 여러 개를 DISPLAY_REASON_JOINER로 이어 붙인 것인지(각 사유는 한 번만, 2개 이상)."""
+def _joined_original_reasons(reason: object, reasons: list[str]) -> list[str] | None:
+    """reason이 원본 사유 여러 개를 DISPLAY_REASON_JOINER로 이어 붙인 것이면 이은 사유들(각 사유는 한 번만, 2개 이상), 아니면 None."""
     if not isinstance(reason, str):
-        return False
+        return None
 
-    def consume(rest: str, unused: frozenset[str], count: int) -> bool:
+    def consume(rest: str, unused: frozenset[str], used: list[str]) -> list[str] | None:
         for candidate in unused:
             if rest == candidate:
-                return count + 1 >= 2
+                return [*used, candidate] if len(used) + 1 >= 2 else None
             prefix = candidate + DISPLAY_REASON_JOINER
-            if rest.startswith(prefix) and consume(rest[len(prefix):], unused - {candidate}, count + 1):
-                return True
-        return False
+            if rest.startswith(prefix):
+                found = consume(rest[len(prefix):], unused - {candidate}, [*used, candidate])
+                if found is not None:
+                    return found
+        return None
 
-    return consume(reason, frozenset(r for r in reasons if r), 0)
+    return consume(reason, frozenset(r for r in reasons if r), [])
+
+
+# 화면용 행이 가질 수 있는 키. reason_code(v1.18)는 선택이다.
+_DISPLAY_ROW_KEYS = frozenset({"field", "label", "reason", "status"})
 
 
 def _is_display_row(item: object, original: list[dict]) -> bool:
     """화면용 행으로 허용되는지. 원본 행 그대로이거나, 같은 field·status·label 원본 행들의 사유만 합친 행이다.
 
     합친 행은 Checker summarize_conditions_for_display의 가구 안내 병합(같은 확인 사항을 한 줄로)에 쓴다.
-    원본에 없는 사유·상태·라벨은 만들 수 없다.
+    원본에 없는 사유·상태·라벨은 만들 수 없다. 합친 행의 reason_code는 이은 원본 행들의 코드가 모두 같을 때만
+    그 값이고, 다르면 None이어야 한다.
     """
     if item in original:
         return True
-    if not isinstance(item, dict) or set(item) != {"field", "label", "reason", "status"}:
+    if not isinstance(item, dict) or not _DISPLAY_ROW_KEYS <= set(item) <= _DISPLAY_ROW_KEYS | {"reason_code"}:
         return False
     same = [c for c in original if c["field"] == item["field"] and c["status"] == item["status"]]
     if not any(c["label"] == item["label"] for c in same):
         return False
-    return _joins_original_reasons(item["reason"], [c["reason"] for c in same])
+    joined = _joined_original_reasons(item["reason"], [c["reason"] for c in same])
+    if joined is None:
+        return False
+    codes = {c.get("reason_code") for c in same if c["reason"] in joined}
+    return item.get("reason_code") == (next(iter(codes)) if len(codes) == 1 else None)
 
 
 def _display_check(check: dict, display_fn: Callable[[list[dict]], list[dict]]) -> dict:

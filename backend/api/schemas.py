@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from backend.core.contract import MAX_VALID_AGE, PROFILE_INPUT_FIELDS
+from backend.eligibility.checker import REASON_CODES
 
 ConditionStatus = Literal["eligible", "ineligible", "needs_check"]
 ReceptionStatus = Literal["before", "open", "closed", "unknown"]
@@ -40,6 +41,19 @@ class ConditionResult(BaseModel):
     label: NonBlank
     reason: NonBlank
     status: ConditionStatus
+    # v1.18: 화면이 사유 종류를 문장 대신 알아보는 코드(선택). 값 목록은 Checker REASON_CODES 한 곳이다.
+    # 모두 '보류' 사유라 needs_check 행에만 붙는다. 없으면 None(그 밖의 사유이거나 옛 Checker 출력).
+    reason_code: str | None = None
+
+    @model_validator(mode="after")
+    def _known_reason_code(self) -> "ConditionResult":
+        if self.reason_code is None:
+            return self
+        if self.reason_code not in REASON_CODES:
+            raise ValueError(f"알 수 없는 reason_code입니다: {self.reason_code}")
+        if self.status != "needs_check":
+            raise ValueError("reason_code는 needs_check 조건에만 붙을 수 있습니다.")
+        return self
 
 
 class EligibilityOutput(BaseModel):
