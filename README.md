@@ -31,7 +31,7 @@ SK네트웍스 Family AI 캠프 36기 · 3차 단위 프로젝트(LLM)에서 시
 | [데이터와 평가 결과](#데이터와-평가-결과) | 데이터 규모와 검증 범위 |
 | [실행 방법](#실행-방법) | 예시 모드와 실제 API 연동 |
 | [프로젝트 일정](#프로젝트-일정) | 3차 WBS와 4차 진행 |
-| [팀원과 산출물](#팀원과-산출물) | 담당 영역·산출물 01~05·발표 PDF |
+| [팀원과 산출물](#팀원과-산출물) | 담당 영역·3차 산출물 01~05·4차 산출물(작성 예정)·발표 PDF |
 | [한계와 후속 계획](#한계와-후속-계획) | 구현 범위와 남은 과제 |
 | [데이터 출처와 라이선스](#데이터-출처와-라이선스) | 원문 출처와 이용조건 |
 
@@ -115,7 +115,7 @@ Neo4j는 정책에 연결된 대상·생애단계·자격 조건을 조회하고
 
 자동 비교에 필요한 조건이 구조화되지 않았거나 공식 근거가 부족하면 해당 조건의 확인을 보류합니다. 거주 지역은 입력할 수 있으며, 지역 범위와 거주 요건은 공식 원문에서 확인하도록 안내합니다.
 
-서비스 기준 데이터는 `data/releases/v1.4.0-candidate/`에 있습니다. 폴더 이름과 manifest 상태는 아직 `CANDIDATE / PENDING_DB_REVIEW`(DB 담당 최종 승인 대기)이며, 서비스와 R3D 복원 번들은 이 후보 데이터를 그대로 사용합니다. [최종 DB 적재 검증 PR #45](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN36-3rd-1Team/pull/45) · [데이터 계약](docs/data/data_contract.md) · [공식 원문 대조·교정 기록](docs/data/reports/data_corrections_v1.4.0_review.md)
+서비스 기준 데이터는 `data/releases/v1.4.0-candidate/`에 있습니다. 데이터 폴더를 바꾸는 환경변수 `LIFEPOLICY_DATASET_DIR`과 로컬 Docker 컨테이너 이름 `lifepolicy-*`는 서비스명이 SSOK로 바뀌기 전 이름이지만, 팀원 `.env`와 이미 만든 컨테이너가 깨지지 않도록 호환을 위해 그대로 둡니다. 폴더 이름과 manifest 상태는 아직 `CANDIDATE / PENDING_DB_REVIEW`(DB 담당 최종 승인 대기)이며, 서비스와 R3D 복원 번들은 이 후보 데이터를 그대로 사용합니다. [최종 DB 적재 검증 PR #45](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN36-3rd-1Team/pull/45) · [데이터 계약](docs/data/data_contract.md) · [공식 원문 대조·교정 기록](docs/data/reports/data_corrections_v1.4.0_review.md)
 
 ## 실행 방법
 
@@ -136,9 +136,17 @@ npm run dev
 
 > 복원 ZIP과 원본 수집 파일(`data/raw/**`)은 용량·이용조건 때문에 Git에 올리지 않고 팀 내부에서만 전달합니다. 따라서 저장소만 받은 외부 사용자는 아래 전체 실행을 재현할 수 없고, [빠른 시연 · 예시 모드](#빠른-시연--예시-모드)와 DB 없이 동작하는 단위 테스트만 실행할 수 있습니다.
 
-복원 가이드의 검증 환경은 Windows / Python 3.13.15입니다.
+권장 환경은 Windows / Python 3.13입니다(복원·로컬 검증 3.13.15, GitHub Actions CI는 3.14에서도 통과).
 
-1. [R3 통합 복원 Runbook](docs/development/ISSUE105_R3_RUNBOOK.md)에 따라 Python 가상환경을 준비하고 `requirements.txt`의 의존성을 설치합니다. 복원 ZIP으로 Neo4j·Qdrant를 복원하고(절차 §5.7.3~5.7.8, 현재 번들 값은 §5.12) Ollama 임베딩 모델을 준비합니다. 예전 [ISSUE43 복원 가이드](docs/development/ISSUE43_RESTORE_GUIDE.md)는 r2(정책 246개) 이전 기록입니다.
+1. 저장소 루트에서 Python 가상환경을 만들고 의존성을 설치합니다.
+
+   ```powershell
+   py -3.13 -m venv .venv
+   .venv\Scripts\Activate.ps1
+   python -m pip install -r requirements.txt
+   ```
+
+   그다음 [R3 통합 복원 Runbook](docs/development/ISSUE105_R3_RUNBOOK.md)에 따라 복원 ZIP으로 Neo4j·Qdrant를 복원하고(절차 §5.7.3~5.7.8, 현재 번들 값은 §5.12) Ollama 임베딩 모델을 준비합니다. 예전 [ISSUE43 복원 가이드](docs/development/ISSUE43_RESTORE_GUIDE.md)는 r2(정책 246개) 이전 기록입니다.
 2. 저장소 루트의 `.env.example`을 `.env`로 복사합니다. 복원 환경과 일치하는 Neo4j·Qdrant 접속 정보, Ollama 주소, OpenAI API 설정을 입력합니다. 실제 키가 들어간 `.env`와 `.env.local`은 커밋에서 제외합니다.
 3. 가상환경을 활성화한 상태로 저장소 루트에서 백엔드를 실행합니다.
 
@@ -177,7 +185,7 @@ npm run dev
    SSR_FASTAPI_BASE_URL=http://127.0.0.1:8000
    SSR_REACT_BASE_URL=http://127.0.0.1:5173/
    ```
-4. FastAPI를 실행합니다. 정책 목록 API는 릴리스 파일만 읽으므로 DB 없이도 응답합니다.
+4. FastAPI를 실행합니다. 정책 목록 API는 릴리스 파일만 읽으므로 DB 없이도 응답합니다. 위 "전체 로컬 실행"에서 이미 8000번 포트로 FastAPI를 띄웠다면 이 단계는 건너뜁니다.
 
    ```powershell
    python -m uvicorn backend.api.main:app --host 127.0.0.1 --port 8000
@@ -236,13 +244,13 @@ npm run dev
 
 ## 팀원과 산출물
 
-| 팀원   | 주요 담당                                                                   |
-| ------ | --------------------------------------------------------------------------- |
-| 장반석 | 정책 데이터 수집·전처리, 공식 원문 대조·교정, 신청 일정 검수, 산출물1       |
-| 주민혁 | 임베딩, Neo4j·Qdrant 적재·검증, DB 복원 번들, 산출물2                       |
-| 나지인 | 검색·RAG·API 연동, Django 정책 상세, 실DB 판정 검증, 산출물4·5              |
-| 박소희 | 조건 확인·LLM 답변, 제외 조건·자녀 월령 판정, 연령 경계 검증, 산출물4·5     |
-| 강민지 | 팀장·PM, React 화면, 답변 보정·E2E 검증, 발표, 산출물3                      |
+| 팀원 | 주요 담당 |
+| --- | --- |
+| 장반석 | 데이터 수집·전처리, 공식 원문 검수, 산출물1 |
+| 주민혁 | 임베딩, Neo4j·Qdrant 적재·복원, 산출물2 |
+| 나지인 | 검색·RAG·API 연동, Django 정책 상세, 실DB 검증, 산출물4·5 |
+| 박소희 | 조건 확인·자격 판정, LLM 답변 생성, 산출물4·5 |
+| 강민지 | 팀장·PM, React 화면, 답변 품질·E2E 검증, 발표, 산출물3 |
 
 [프로젝트 기획서](docs/product/PRD.md)
 
@@ -253,6 +261,14 @@ npm run dev
 | 03 | [개발된 소프트웨어](docs/reports/ssok-deliverables/03%20%C2%B7%20%EA%B0%9C%EB%B0%9C%EB%90%9C%20%EC%86%8C%ED%94%84%ED%8A%B8%EC%9B%A8%EC%96%B4.md) |
 | 04 | [RAG·LLM·DB 연동 코드](docs/reports/ssok-deliverables/04%20%C2%B7%20RAG%C2%B7LLM%C2%B7DB%20%EC%97%B0%EB%8F%99%20%EC%BD%94%EB%93%9C.md) |
 | 05 | [테스트 계획 및 결과 보고서](docs/reports/ssok-deliverables/05%20%C2%B7%20%ED%85%8C%EC%8A%A4%ED%8A%B8%20%EA%B3%84%ED%9A%8D%20%EB%B0%8F%20%EA%B2%B0%EA%B3%BC%20%EB%B3%B4%EA%B3%A0%EC%84%9C.md) |
+
+| 산출물 | 4차 제출본 |
+| --- | --- |
+| 01 | 작성 예정 |
+| 02 | 작성 예정 |
+| 03 | 작성 예정 |
+| 04 | 작성 예정 |
+| 05 | 작성 예정 |
 
 [SSOK 발표 자료 PDF](docs/reports/ssok-deliverables/SSOK%20%EB%B0%9C%ED%91%9C.pdf)
 

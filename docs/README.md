@@ -3,9 +3,9 @@
 서비스 요구사항, 데이터·API 계약, 개발 가이드, 실험 및 검증 기록을 관리합니다.
 각 하위 폴더에 한글 제목 목차(`README.md`)를 두었습니다. 아래 순서로 보면 됩니다.
 
-## ⭐ 가장 먼저 볼 것 — 최종 산출물
+## ⭐ 가장 먼저 볼 것 — 산출물 (3차 제출본)
 
-[`reports/README.md`](reports/README.md) → **산출물 1~5** (가장 중요한 문서입니다. 다른 문서는 대부분 이 5개의 세부 근거 자료입니다.)
+[`reports/README.md`](reports/README.md) → **3차 산출물 1~5** (가장 중요한 문서입니다. 다른 문서는 대부분 이 5개의 세부 근거 자료입니다. 4차 산출물은 작성 예정이며 루트 README에 표가 있습니다.)
 
 ## 폴더별 목차
 
@@ -16,7 +16,7 @@
 | [`architecture/`](architecture/) | 시스템 구조·데이터 흐름 | [목차](architecture/README.md) |
 | [`data/`](data/) | 데이터 수집·전처리·스키마 세부 근거 | [목차](data/README.md) |
 | [`development/`](development/) | 팀 공통 코딩 규칙, 이슈·PR별 작업 기록 | [목차](development/README.md) |
-| [`reports/`](reports/) | 최종 산출물 1~5 + 중간 보고서 | [목차](reports/README.md) |
+| [`reports/`](reports/) | 3차 산출물 1~5 + 이전 단계 보고서(11/05) | [목차](reports/README.md) |
 
 ## 처음 볼 파일 (자주 찾는 것만 바로가기)
 

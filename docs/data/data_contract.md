@@ -2,6 +2,7 @@
 
 > **기준일시:** 2026-11-05 (KST)  
 > **버전:** `v1.4.0` (2026-11-29 표기 갱신. 이전 표기 `v1.3.0-final-contract`)  
+> **개정 (2026-11-29):** `chunk_id` 설명의 청크 수를 버전별로 나눠 적음(v1.3.2 인계본 557건·`CHK_` 0건, v1.4.0 릴리스 672건 중 `CHK_` 42건). 규칙 자체는 바꾸지 않음.  
 > **정본:** 이 파일이 현재 데이터 계약의 정본이다. `data/handoff/data_contract.md`는 v1.3.2 인계 패키지에 포함돼 manifest 해시로 고정된 당시 사본이라 수정하지 않는다.  
 > **개정 (2026-11-09~11-10, v1.4.0):** 정책 노드에 소득·가구 원문 확인 필드(`income_source_review` 등)와 신청 기간 필드(`application_start`·`application_end`·`application_is_ongoing`·`application_status_note`)를 추가하고, `chunk_id` 규칙에 `CHK_` 형식을 허용했다. 2026-11-29에는 내용 변경 없이 헤더 버전 표기만 본문에 맞췄다.  
 > **개정 (2026-11-06):** `Policy.official_apply_url`을 선택(Nullable)으로 변경 — 신청 주소가 확인된 경우에만 값이 있다. `Document`의 `doc_type`·`law_article`·`effective_date`·`version` 등 선택 속성 명시. v1.3.2 데이터 자체는 변경 없음(기존 값은 모두 채워져 있어 호환).  
@@ -19,7 +20,7 @@
 | **`policy_id`** | `^POL_[A-Z0-9_]+$` | 프로젝트 전역 정책 기본 키 (PK)<br>예: `POL_001`, `POL_BOK_001`, `POL_GOV_001`, `POL_YC_001` | Neo4j `(:Policy)` PK, Qdrant Payload FK |
 | **`official_id`** | `^[A-Za-z0-9_-]+$` | 원천 기관/공식 API의 원본 서비스 식별자<br>예: `161300000099`, `WLF00004656`, `20261103005400214707` | 원천 기관 대조 및 실시간 갱신용 |
 | **`document_id`** | `^DOC_[A-Z0-9_]+$` | 공식 근거 문서 기본 키 (PK)<br>예: `DOC_LH_001`, `DOC_BOK_001`, `DOC_GOV_001`, `DOC_YC_001` | Neo4j `(:Document)` PK, Qdrant Payload FK |
-| **`chunk_id`** | `^(DOC_[A-Za-z0-9_]+_(P[0-9]+_)?C[0-9]+|CHK_[A-Za-z0-9_]+)$` | Qdrant 벡터 검색용 청크 기본 키 (PK)<br>예: `DOC_LH_001_P01_C01`, `DOC_GOV_001_C01`<br>최종 인계본 557건은 모두 `DOC_…_C…` 형식 (`CHK_` 사용 0건) | Qdrant Payload 식별자, `point_id` = UUIDv5(`chunk_id`) |
+| **`chunk_id`** | `^(DOC_[A-Za-z0-9_]+_(P[0-9]+_)?C[0-9]+|CHK_[A-Za-z0-9_]+)$` | Qdrant 벡터 검색용 청크 기본 키 (PK)<br>예: `DOC_LH_001_P01_C01`, `DOC_GOV_001_C01`<br>v1.3.2 인계본 557건은 모두 `DOC_…_C…` 형식(`CHK_` 0건). v1.4.0 릴리스는 672건 중 42건이 `CHK_DOC_STG_*` 형식 | Qdrant Payload 식별자, `point_id` = UUIDv5(`chunk_id`) |
 | **`group_id`** | `^GRP_[A-Za-z0-9_]+$` | 복합 조건 그룹 기본 키 (PK)<br>예: `GRP_POL_001_ROOT`, `GRP_POL_001_AND_01` | Neo4j `(:ConditionGroup)` PK |
 | **`condition_id`** | `^COND_[A-Z0-9_]+$` | 원자 자격 조건 기본 키 (PK)<br>예: `COND_AGE_19_39`, `COND_INC_MEDIAN_50`, `COND_MRG_기혼` | Neo4j `(:EligibilityCondition)` PK |
 
