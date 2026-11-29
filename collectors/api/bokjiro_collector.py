@@ -73,11 +73,29 @@ GATEWAY_ERROR_MAPPING = {
 }
 
 
+# 요청 한도 초과로 보는 경우: 게이트웨이 오류코드 22, 또는 _common.http_get 재시도를 다 쓴 HTTP 429.
+QUOTA_GATEWAY_CODE = "22"
+QUOTA_HTTP_STATUS = 429
+
+
 class BokjiroApiError(Exception):
     def __init__(self, message: str, code: Optional[str] = None, is_quota_exceeded: bool = False) -> None:
         super().__init__(message)
         self.code = code
         self.is_quota_exceeded = is_quota_exceeded
+
+
+def quota_status_of(error: BokjiroApiError) -> str:
+    """summary["quota_status"]에 남길 값. 22번은 예전 값(QUOTA_EXCEEDED_CODE_22)을 그대로 쓴다."""
+    if error.code == str(QUOTA_HTTP_STATUS):
+        return "QUOTA_EXCEEDED_HTTP_429"
+    return f"QUOTA_EXCEEDED_CODE_{error.code}"
+
+
+def record_quota_stop(summary: Dict[str, Any], error: BokjiroApiError, stage: str, **where: Any) -> None:
+    """한도 초과로 남은 요청을 멈출 때 summary에 상태와 중단 지점을 남긴다."""
+    summary["quota_status"] = quota_status_of(error)
+    summary["quota_stopped_at"] = {"stage": stage, "code": error.code, **where}
 
 
 def get_api_urls() -> Tuple[str, str]:
@@ -94,7 +112,7 @@ def check_xml_response(root: ET.Element, context: str = "") -> None:
         err_msg = root.findtext(".//errMsg") or ""
         desc = GATEWAY_ERROR_MAPPING.get(reason_code, f"알 수 없는 게이트웨이 오류 ({reason_code})")
         full_msg = f"[{context}] 게이트웨이 오류코드 {reason_code}: {desc} (인증메시지: {auth_msg or err_msg})"
-        is_quota = (reason_code == "22")
+        is_quota = (reason_code == QUOTA_GATEWAY_CODE)
         raise BokjiroApiError(full_msg, code=reason_code, is_quota_exceeded=is_quota)
 
     result_code = root.findtext("resultCode")
@@ -121,11 +139,14 @@ def make_api_request(url: str, params: Dict[str, Any], logger: logging.Logger,
         check_xml_response(root, context=url.split("/")[-1])
     except ET.ParseError:
         if r.status_code != 200:
-            raise BokjiroApiError(f"HTTP {r.status_code} 비XML 오류 응답: {r.text[:200]}", code=str(r.status_code))
+            raise BokjiroApiError(f"HTTP {r.status_code} 비XML 오류 응답: {r.text[:200]}", code=str(r.status_code),
+                                  is_quota_exceeded=(r.status_code == QUOTA_HTTP_STATUS))
         raise BokjiroApiError("응답 XML 파싱 실패")
 
     if r.status_code != 200:
-        raise BokjiroApiError(f"HTTP {r.status_code}: {r.text[:200]}", code=str(r.status_code))
+        # http_get이 429 재시도를 다 쓰고 돌려준 응답이면 22번 코드와 같이 한도 초과로 본다.
+        raise BokjiroApiError(f"HTTP {r.status_code}: {r.text[:200]}", code=str(r.status_code),
+                              is_quota_exceeded=(r.status_code == QUOTA_HTTP_STATUS))
 
     return r.content
 
@@ -350,6 +371,7 @@ def run_collection(
         "detail_cached": 0,
         "detail_failed": 0,
         "quota_status": "NORMAL",
+        "quota_stopped_at": None,
         "refined_jsonl_written": 0,
         "errors": [],
     }
@@ -397,7 +419,7 @@ def run_collection(
                 logger.error("List API error at page %d: %s", page, e)
                 summary["errors"].append(f"List page {page} BokjiroApiError: {e}")
                 if e.is_quota_exceeded:
-                    summary["quota_status"] = "QUOTA_EXCEEDED_CODE_22"
+                    record_quota_stop(summary, e, "list", page=page)
                 break
             except Exception as e:
                 logger.error("Unexpected error at list page %d: %s", page, e)
@@ -421,7 +443,11 @@ def run_collection(
     # -------------------------------------------------------------------------
     # 2. 상세 조회 (callTp=D) & 오류 코드 분기 처리
     # -------------------------------------------------------------------------
-    if fetch_details and list_items_map:
+    if summary["quota_stopped_at"] and fetch_details and list_items_map:
+        # 목록 단계에서 이미 한도 초과가 확인됐으면 상세 요청도 보내지 않는다.
+        logger.warning("Request limit already exceeded at list stage. Skipping %d detail requests.",
+                       len(list_items_map))
+    elif fetch_details and list_items_map:
         logger.info("=== [Step 2] Fetching Welfare Details (callTp=D) for %d services ===", len(list_items_map))
         for idx, (serv_id, meta) in enumerate(list_items_map.items(), start=1):
             detail_cache = raw_detail_dir / f"{serv_id}.xml"
@@ -445,8 +471,11 @@ def run_collection(
                 summary["errors"].append(err_msg)
                 logger.warning(err_msg)
                 if e.is_quota_exceeded:
-                    summary["quota_status"] = "QUOTA_EXCEEDED_CODE_22"
-                    logger.warning("Code 22: Limited number of requests exceeded. Stopping detail requests safely.")
+                    # 22번 코드와 429 소진을 같이 처리한다. 남은 상세 요청은 보내지 않는다.
+                    record_quota_stop(summary, e, "detail", serv_id=serv_id, index=idx,
+                                      total=len(list_items_map), remaining=len(list_items_map) - idx)
+                    logger.warning("Request limit exceeded (code=%s) at detail %d/%d. Stopping detail requests.",
+                                   e.code, idx, len(list_items_map))
                     break
                 if e.code in ("20", "30", "31"):
                     logger.error("Authentication/Authorization error code %s. Stopping immediately.", e.code)
