@@ -54,4 +54,26 @@ describe('safeHttpUrl', () => {
     expect(safeHttpUrl('')).toBeNull();
     expect(safeHttpUrl(null)).toBeNull();
   });
+
+  // web_ssr/policies/services.py safe_http_url과 같은 기준. 기대값은 파이썬 함수로 같은 입력을 돌려 맞춰 봤다.
+  it('계정 정보가 든 주소는 막는다(누락 방지)', () => {
+    for (const bad of [
+      'https://user@example.org/', 'https://user:pass@example.org/', 'https://:pass@example.org/', 'https://@example.org/',
+      'http://user@example.org:80/',
+    ]) expect(safeHttpUrl(bad), bad).toBeNull();
+  });
+
+  it('경로·쿼리·조각의 @와 대문자 방식·포트는 그대로 받는다(오탐 방지)', () => {
+    for (const ok of [
+      'https://example.org/path@name', 'https://example.org/?mail=a@b.c', 'https://example.org/#a@b', 'https://example.org/a%40b',
+      'HTTPS://Example.org/A', 'https://example.org:8443/x',
+    ]) expect(safeHttpUrl(ok), ok).not.toBeNull();
+  });
+
+  it('공백·// 없는 주소·호스트 없는 주소·0번이나 범위 밖 포트·다른 방식은 막는다', () => {
+    for (const bad of [
+      'https://example.org/a b', ' https://example.org/', 'https://example.org/\t', 'https:example.org', 'https:/example.org',
+      'https://', 'https://example.org:0/', 'https://example.org:99999/', 'ftp://example.org/',
+    ]) expect(safeHttpUrl(bad), bad).toBeNull();
+  });
 });
