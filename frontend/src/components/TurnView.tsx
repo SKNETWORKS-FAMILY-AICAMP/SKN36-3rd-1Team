@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactElement, type ReactNode } from 'react';
-import type { AskResponse, Citation, ConditionResult, ConditionStatus, FollowUp, PolicyCheck, ReceptionStatus } from '../api/types';
+import type { AskResponse, Citation, ConditionResult, ConditionStatus, FollowUp, PolicyCheck } from '../api/types';
 import { hasConfirmedAndFailureWithUnknown, hasOnlyAndGroups, isGroupRow, isUnjudgedOnly, matchesExclusion } from '../lib/conditionGroups';
 import { Icon, type IconName } from './Icon';
 import { MascotFace } from './Logo';
@@ -9,7 +9,7 @@ import { useTheme } from '../lib/theme';
 import { answerView, freshnessNote, sourceDetail } from '../lib/answerView';
 import { LOADING_STAGES, policyQuestion } from '../config/request';
 import type { GraphIndex } from '../graph/graphModel';
-import { scheduleView, scheduledPolicies } from '../lib/applicationSchedule';
+import { RECEPTION_CLASS, scheduleView, scheduledPolicies } from '../lib/applicationSchedule';
 import { useScheduleDay } from './ScheduleClock';
 import { PolicyPersonalActions, useSavedPolicies } from './SavedPolicies';
 import { policyLifeStages } from '../graph/lifeStages';
@@ -22,10 +22,6 @@ const CONDITION_LABEL: Record<ConditionStatus, [string, string]> = {
   eligible: ['b-ok', '조건상 적합'],
   needs_check: ['b-warn', '추가 확인 필요'],
   ineligible: ['b-bad', '조건 불일치'],
-};
-/** 접수 상태 배지 색. 문구는 scheduleView의 label(applicationSchedule.receptionLabels)을 쓴다 */
-const RECEPTION_CLASS: Record<ReceptionStatus, string> = {
-  before: 'b-muted', open: 'b-ok', closed: 'b-bad', unknown: 'b-muted',
 };
 
 interface Props {

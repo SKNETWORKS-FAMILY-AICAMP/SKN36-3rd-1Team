@@ -1,5 +1,5 @@
 import type { PolicyCheck } from '../api/types';
-import { scheduledPolicies, scheduleView } from './applicationSchedule';
+import { RECEPTION_TONE, scheduledPolicies, scheduleView } from './applicationSchedule';
 import { safeHttpUrl } from './validate';
 
 /** 정책 비교에 담을 수 있는 개수 */
@@ -46,10 +46,6 @@ export function orderByDeadline(inputs: CompareInput[], today: string): CompareI
   return scheduledPolicies(inputs.map(input => input.policy), today, 'all', 'deadline').map(({ policy }) => byId.get(policy.policy_id)!);
 }
 
-function receptionTone(status: string): CompareTone {
-  return status === 'open' ? 'ok' : status === 'closed' ? 'bad' : status === 'before' ? 'muted' : 'warn';
-}
-
 /**
  * 선택한 정책 2~3개를 같은 항목 기준으로 나란히 놓는다. 원본 배열은 바꾸지 않는다.
  * personal: 상담에서 확인한 정책의 Checker 결과 요약(화면 쪽에서 기존 카드와 같은 규칙으로 만든다). 없으면 '확인 전'.
@@ -63,7 +59,7 @@ export function buildComparison(inputs: CompareInput[], details: Map<string, Pol
   const fromDetail = (pick: (d: PolicyDetail) => string) => inputs.map(({ policy }) => plain(pick(details.get(policy.policy_id) ?? {})));
 
   add('benefit', '지원 내용', fromDetail(d => d.benefit ?? ''));
-  add('reception', '접수 상태', views.map(v => ({ text: v.badge ? `${v.label} · ${v.badge}` : v.label, tone: receptionTone(v.status) })));
+  add('reception', '접수 상태', views.map(v => ({ text: v.badge ? `${v.label} · ${v.badge}` : v.label, tone: RECEPTION_TONE[v.status] })));
   add('period', '신청 기간', views.map(v => plain(v.period && v.period !== v.label ? v.period : '')));
   add('personal', '내 조건', inputs.map(({ policy }) => personal.get(policy.policy_id) ?? { text: PERSONAL_UNCHECKED_TEXT, tone: 'muted' }));
   add('eligibility', '지원 대상 (공고 기준)', fromDetail(d => d.eligibility ?? ''));

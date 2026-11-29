@@ -3,7 +3,7 @@ import {
   buildComparison, detailFromNode, MISSING_TEXT, orderByDeadline, PERSONAL_UNCHECKED_TEXT,
   type CompareCell, type CompareInput, type ConsultedCheck, type PolicyDetail,
 } from '../lib/policyCompare';
-import { scheduleView, SOON_WINDOW_DAYS } from '../lib/applicationSchedule';
+import { RECEPTION_CLASS, scheduleView, SOON_WINDOW_DAYS } from '../lib/applicationSchedule';
 import { policyQuestion } from '../config/request';
 import { mapHref, policyDetailHref } from '../lib/route';
 import { useTheme } from '../lib/theme';
@@ -119,7 +119,7 @@ export function PolicyCompare({ inputs, consulted, onBack, onAsk, onOpenMap, ini
                 <h4>{policy.policy_name}</h4>
                 {policy.agency && <small>{policy.agency}</small>}
                 <div className="compare-badges">
-                  <span className={'badge ' + (view.status === 'open' ? 'b-ok' : view.status === 'closed' ? 'b-bad' : 'b-muted')}>{view.label}</span>
+                  <span className={'badge ' + RECEPTION_CLASS[view.status]}>{view.label}</span>
                   {view.badge && <span className="schedule-countdown">{view.badge}</span>}
                 </div>
               </div>

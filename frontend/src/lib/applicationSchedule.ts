@@ -3,6 +3,17 @@ import type { ApplicationSchedule, PolicyCheck, ReceptionStatus } from '../api/t
 export const receptionLabels: Record<ReceptionStatus, string> = {
   before: '접수 예정', open: '접수 중', closed: '접수 마감', unknown: '모집 상태 미확인',
 };
+/**
+ * 접수 상태 배지 색의 기준(정책 카드·비교 카드·비교 표 공용). 미확인·예정은 경고색이 아닌 흐린 색으로 둔다.
+ * 문구는 receptionLabels·scheduleView의 label을 쓴다.
+ */
+export const RECEPTION_TONE: Record<ReceptionStatus, 'ok' | 'bad' | 'muted'> = {
+  before: 'muted', open: 'ok', closed: 'bad', unknown: 'muted',
+};
+/** RECEPTION_TONE을 배지 CSS 클래스(b-ok·b-bad·b-muted)로 바꾼 값 */
+export const RECEPTION_CLASS: Record<ReceptionStatus, string> = {
+  before: `b-${RECEPTION_TONE.before}`, open: `b-${RECEPTION_TONE.open}`, closed: `b-${RECEPTION_TONE.closed}`, unknown: `b-${RECEPTION_TONE.unknown}`,
+};
 export type ScheduleFilter = 'all' | 'open' | 'soon' | 'before' | 'ongoing';
 /**
  * '마감 임박' 문구에 보여 주는 일수. 판정은 서버 closing_soon만 쓰고 화면은 다시 계산하지 않는다
