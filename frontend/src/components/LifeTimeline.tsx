@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LIFE_STAGES } from '../config/graph';
+import { FINAL_CHECK_NOTICE } from '../config/notices';
 import { policyQuestion } from '../config/request';
 import { loadGraphDataset, type GraphDataset } from '../graph/loadGraph';
 import { searchPolicies } from '../graph/graphModel';
@@ -217,7 +218,7 @@ export function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
             {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
           {rows.every(([, v]) => !v) && <p className="map-dim">데이터에 정리된 요약이 없어요. 원문에서 확인해 주세요.</p>}
-          <p className="life-dim">데이터에 정리된 내용이에요. 최종 자격과 신청 가능 여부는 공식 원문에서 확인해 주세요.</p>
+          <p className="life-dim">데이터에 정리된 내용이에요. {FINAL_CHECK_NOTICE}</p>
           <div className="life-actions">
             <button type="button" className="btn btn-p" onClick={() => onAsk(policyQuestion(policy.label))}>이 정책 물어보기</button>
             {source && <a className="btn btn-o" href={source} target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>}

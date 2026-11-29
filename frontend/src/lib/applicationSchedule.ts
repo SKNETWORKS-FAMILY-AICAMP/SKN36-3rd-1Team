@@ -20,6 +20,9 @@ export type ScheduleFilter = 'all' | 'open' | 'soon' | 'before' | 'ongoing';
  * (Checker SOON_WINDOW_DAYS와 같은 값, ask 계약 v1.13). 서버 값이 바뀌면 이 문구 값도 함께 고친다.
  */
 export const SOON_WINDOW_DAYS = 7;
+/** 정책 목록 정렬(정책 둘러보기·최근 상담 일정 공용). 추천 순위가 아니라 사실 기준 정렬만 둔다 */
+export type ScheduleSort = 'deadline' | 'name';
+export const SCHEDULE_SORTS: [ScheduleSort, string][] = [['deadline', '마감 임박순'], ['name', '이름순']];
 export const SCHEDULE_FILTERS: [ScheduleFilter, string][] = [['all', '전체'], ['open', '접수 중'], ['soon', `${SOON_WINDOW_DAYS}일 이내 마감`], ['before', '접수 예정'], ['ongoing', '상시 접수']];
 /** 하루(밀리초). 날짜만 있는 값(YYYY-MM-DD)끼리 일수를 셀 때 쓴다 */
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -71,7 +74,7 @@ export function scheduleView(p: PolicyCheck, today: string) {
     closingSoon: s.closing_soon === true, rank: serverRank };
 }
 
-export function scheduledPolicies(policies: PolicyCheck[], today: string, filter: ScheduleFilter, sort: 'deadline' | 'name') {
+export function scheduledPolicies(policies: PolicyCheck[], today: string, filter: ScheduleFilter, sort: ScheduleSort) {
   const rows = policies.map(policy => ({ policy, schedule: scheduleView(policy, today) }));
   const selected = rows.filter(({ schedule: s }) => filter === 'all' || (filter === 'soon'
     ? s.closingSoon

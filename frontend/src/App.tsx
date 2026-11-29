@@ -3,6 +3,7 @@ import { askPolicy, usingSample } from './api/client';
 import type { AskRequest, ChatTurnMessage, FollowUp, UserProfile } from './api/types';
 import { CATEGORIES } from './config/categories';
 import { infoField } from './config/infoFields';
+import { DEMO_APPLY_NOTICE, FINAL_CHECK_NOTICE } from './config/notices';
 import { HISTORY_MAX_ITEMS, QUESTION_MAX_LENGTH } from './config/request';
 import { describeProfile, readProfileReply, REGIONS } from './lib/parseProfile';
 import { planProfileReply } from './lib/profileReply';
@@ -125,6 +126,7 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), action ? TOAST_ACTION_VISIBLE_MS : TOAST_VISIBLE_MS);
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  const showDemoApplyNotice = useCallback(() => showToast(DEMO_APPLY_NOTICE), [showToast]);
   // '내 조건' 버튼의 포커스 예약. 연달아 누르면 앞 예약을 지우고, 화면이 사라지면 남은 예약도 지운다
   const conditionFocusTimer = useRef<number>();
   useEffect(() => () => window.clearTimeout(conditionFocusTimer.current), []);
@@ -303,7 +305,7 @@ export default function App() {
             <div className="consultation-turn" key={t.id} ref={i === turns.length - 1 ? lastTurnRef : undefined}>
               {/* 답변 한 건을 그리다 오류가 나도 다른 답변과 질문 입력은 계속 쓸 수 있게 한 건씩 감싼다 */}
               <ErrorBoundary resetKey={String(t.id)} fallback={<RegionError title="이 답변을 보여 드리지 못했어요" detail="응답 형식을 읽는 중에 문제가 생겼어요. 같은 질문을 다시 보내 주세요." />}>
-                <TurnView turn={t} onFollowUp={(f, origin) => { if (t.kind === 'qa') followUp(f, origin, t.question, t.id); }} onRetry={retry} onDemoApply={() => showToast('시연용 버튼이에요. 실제 신청 주소로 연결되지 않아요.')} sampleMode={usingSample}
+                <TurnView turn={t} onFollowUp={(f, origin) => { if (t.kind === 'qa') followUp(f, origin, t.question, t.id); }} onRetry={retry} onDemoApply={showDemoApplyNotice} sampleMode={usingSample}
                   onAskPolicy={(question, origin, policyId) => { ask(question, origin, profile, null, policyId); }} />
               </ErrorBoundary>
             </div>
@@ -350,10 +352,10 @@ export default function App() {
           최근 상담 일정은 완료된 상담이 있을 때만 보여 준다(빈 안내만 있는 섹션을 줄인다). */}
       <ErrorBoundary resetKey={String(latestResponse?.id ?? 'none')} fallback={<RegionError title="정책 목록을 보여 드리지 못했어요" detail="목록 데이터를 읽는 중에 문제가 생겼어요. 위의 상담과 질문 입력은 그대로 쓸 수 있어요." section />}>
       {latestResponse?.kind === 'qa' && latestResponse.response && (
-        <PolicyScheduleList onDemoApply={() => showToast('시연용 버튼이에요. 실제 신청 주소로 연결되지 않아요.')} response={latestResponse.response}
+        <PolicyScheduleList onDemoApply={showDemoApplyNotice} response={latestResponse.response}
           onAsk={(question, origin) => { ask(question, origin); }} />
       )}
-      <PolicyExplorer onDemoApply={() => showToast('시연용 버튼이에요. 실제 신청 주소로 연결되지 않아요.')} response={latestResponse?.kind === 'qa' ? latestResponse.response ?? null : null}
+      <PolicyExplorer onDemoApply={showDemoApplyNotice} response={latestResponse?.kind === 'qa' ? latestResponse.response ?? null : null}
         onOpenMap={() => { explorerScroll.current = window.scrollY; }}
         active={onAskPage}
         savedView={explorerSaved}
@@ -363,7 +365,7 @@ export default function App() {
       </ErrorBoundary>
       </div>
 
-      <footer><div className="wrap">SSOK · SKN36 3·4차 프로젝트 학습용 시연. 최종 자격과 신청 가능 여부는 담당 기관의 공식 원문에서 확인해 주세요.</div></footer>
+      <footer><div className="wrap">SSOK · SKN36 3·4차 프로젝트 학습용 시연. {FINAL_CHECK_NOTICE}</div></footer>
 
       <BottomBar visible={onAskPage && miniOn} condText={condText} placeholder="이어서 물어보세요" inputRef={miniInputRef} onAsk={ask}
         onCondClick={() => {
