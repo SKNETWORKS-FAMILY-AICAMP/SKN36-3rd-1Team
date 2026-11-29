@@ -88,8 +88,17 @@ class RetrievalV140EvalTests(unittest.TestCase):
             self.assertEqual((cached.embedding_model, cached.embedding_dim), ("sample_only_model", 7))
             report = json.loads((output / "summary.json").read_text(encoding="utf-8"))
             self.assertEqual((report["model"], report["dimensions"]), ("sample_only_model", 7))
+            self.assertEqual(report["dataset"], evaluation.dataset_label(evaluation.hd.HANDOFF_DIR))
             make_driver.return_value.close.assert_called_once()
             make_client.return_value.close.assert_called_once()
+
+    def test_dataset_label_inside_and_outside_repository(self):
+        """회귀: 데이터셋 폴더가 저장소 밖 절대 경로(.env 지정)면 relative_to(ROOT)에서 ValueError로 죽던 문제."""
+        inside = evaluation.ROOT / "data" / "releases" / "v1.4.0-candidate"
+        self.assertEqual(evaluation.dataset_label(inside), str(Path("data") / "releases" / "v1.4.0-candidate"))
+        with tempfile.TemporaryDirectory() as folder:
+            outside = Path(folder).resolve() / "sample_only_dataset"
+            self.assertEqual(evaluation.dataset_label(outside), str(outside))
 
     def test_evaluation_missing_neo4j_uri_fails_before_any_embedding(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {}, clear=True), \

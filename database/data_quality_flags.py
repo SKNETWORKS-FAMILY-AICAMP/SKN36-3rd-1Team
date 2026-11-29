@@ -45,7 +45,7 @@ from database import handoff_data as hd
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_QUALITY_DIR = PROJECT_ROOT / "database" / "data_quality"
 SEMANTIC_DIR = PROJECT_ROOT / "docs" / "development" / "experiments" / "neo4j_semantic_20261106"
-LEGACY_DATASET_VERSION = "1.3.2"
+LEGACY_DATASET_VERSION = hd.LEGACY_DATASET_VERSION   # "1.3.2" (handoff_data 한 곳에서 관리)
 
 # 데이터셋 manifest_version → 목록 사양
 FLAG_SETS: dict[str, dict[str, Any]] = {

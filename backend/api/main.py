@@ -17,9 +17,8 @@ from backend.api.policy_catalog import MAX_LIST_LIMIT, PolicyCatalog
 from backend.rag.pipeline import AskError, run_ask_pipeline
 from database import embedding
 # handoff_data는 hybrid_search import 중 데이터셋 경로를 고정하므로 먼저 환경을 읽는다.
+# LIFEPOLICY_DATASET_DIR가 비어 있거나 공백뿐이면 handoff_data._dataset_dir가 기본 릴리스로 처리한다.
 embedding.load_env_file()
-if os.environ.get("LIFEPOLICY_DATASET_DIR") == "":
-    os.environ.pop("LIFEPOLICY_DATASET_DIR")
 from database.hybrid_search import (
     HybridSearchBackendError,
     HybridSearchInputError,
@@ -33,10 +32,10 @@ DEFAULT_CORS_ORIGINS = ("http://127.0.0.1:5173",)
 CORS_ORIGINS_ENV = "ASK_CORS_EXTRA_ORIGINS"
 # 같은 PC(루프백)의 개발 서버는 포트와 무관하게 허용한다. 5173이 차 있으면 Vite가 5174 등으로 옮겨 뜨기 때문이다.
 # 외부 주소는 허용하지 않는다(필요하면 ASK_CORS_EXTRA_ORIGINS에 명시).
+LOCAL_DEV_ORIGIN_REGEX = r"^http://(127\.0\.0\.1|localhost)(:\d{1,5})?$"
 # 목록 검색어·필터 입력 길이 상한(긴 입력으로 목록 검색이 느려지지 않게).
 MAX_LIST_QUERY_LENGTH = 200
 MAX_LIST_FILTER_LENGTH = 100
-LOCAL_DEV_ORIGIN_REGEX = r"^http://(127\.0\.0\.1|localhost)(:\d{1,5})?$"
 
 
 def cors_origins() -> list[str]:

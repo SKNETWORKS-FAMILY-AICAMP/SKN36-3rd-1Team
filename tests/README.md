@@ -45,6 +45,7 @@
 
 - `data/raw/**`는 Git에 없으므로 테스트에서 원본 JSON을 직접 읽지 않습니다. 실제 문서 본문이 필요하면 커밋된 `data/processed/documents.jsonl`의 `content`를 쓰고 `content_hash`로 확인합니다(예: `test_contacts_chunking_boundary.py`의 DOC_GOV_029·048).
 
+- pytest는 루트 [`conftest.py`](../conftest.py)로 세션 동안 프로젝트 루트 `.env` 자동 로딩을 끕니다(개발자 `.env`의 키·`LIFEPOLICY_DATASET_DIR`가 결과를 바꾸지 않게). 데이터셋은 셸 환경 변수로만 고르고, `RUN_*_SMOKE=1`을 켠 DB 스모크 실행은 기존처럼 `.env`를 읽습니다. 하위 프로세스로 띄운 Python에는 적용되지 않습니다.
 - `OPENAI_API_KEY`를 비워 두면 mock이 빠진 테스트가 있어도 실제 OpenAI를 호출하지 않고 실패합니다.
 - `tests/manual/`은 실제 OpenAI를 호출하므로 pytest로 함께 돌리지 않습니다 (비용 발생, 사전 승인).
 - DB 스모크(`RUN_QDRANT_SMOKE`, `RUN_NEO4J_SMOKE`, `RUN_HYBRID_SMOKE`, `RUN_FINAL_V140_SMOKE`)는 복원된 DB가 있을 때 `1`로 켭니다. 켠 상태에서 Qdrant·Neo4j 접속·인증에 실패하면(Qdrant·Neo4j·하이브리드 스모크) 건너뛰지 않고 `CONNECTION_FAILED`로 실패합니다. 접속 설정이 없거나 데이터가 적재되기 전이면 `DATA_NOT_READY`로 건너뜁니다.
