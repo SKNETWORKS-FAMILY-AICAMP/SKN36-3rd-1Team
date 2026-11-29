@@ -27,15 +27,27 @@ def _days_between(start: str, end: str) -> int:
     return (datetime.strptime(end, "%Y-%m-%d") - datetime.strptime(start, "%Y-%m-%d")).days
 
 
+# 일정 안내 문구는 React(frontend/src/lib/applicationSchedule.ts STALE_SCHEDULE_PERIOD·MISMATCH_SCHEDULE_PERIOD)와
+# 같은 기준이다. 한쪽을 바꾸면 다른 쪽도 같이 바꾼다.
+STALE_SCHEDULE_PERIOD = "이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요."
+MISMATCH_SCHEDULE_PERIOD = "접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요."
+# 날짜가 없을 때의 안내. React는 period에 '일정 확인 필요'를 두고 화면(TurnView PolicyCard)이 이 문구로 바꿔 보여 준다.
+# Django는 화면 변환 단계가 없어 최종 문구를 바로 쓴다.
+NO_DATE_PERIOD = "공식 원문에서 확인해 주세요."
+
+
 def schedule_view(reception: str, schedule: dict[str, Any] | None, today: str,
                   evaluated_on: str | None = None) -> dict[str, str]:
-    """React scheduleView와 같은 규칙. 일정이 오늘 기준이 아니거나 접수 상태와 어긋나면 날짜를 단정하지 않는다."""
+    """React scheduleView(frontend/src/lib/applicationSchedule.ts)와 같은 규칙.
+
+    일정이 오늘 기준이 아니거나 접수 상태와 어긋나면 날짜를 단정하지 않는다.
+    """
     if (evaluated_on is not None and evaluated_on != today) or (schedule and schedule["evaluated_on"] != today):
         return {"status": "unknown", "label": "일정 재확인 필요", "badge": "",
-                "period": "이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요."}
+                "period": STALE_SCHEDULE_PERIOD}
     if schedule is None:
         label = "일정 확인 필요" if reception == "unknown" else RECEPTION_LABELS[reception]
-        return {"status": reception, "label": label, "badge": "", "period": "공식 원문에서 확인해 주세요."}
+        return {"status": reception, "label": label, "badge": "", "period": NO_DATE_PERIOD}
 
     def matches(date: str | None, days: int | None) -> bool:
         return days is None if date is None else days == _days_between(schedule["evaluated_on"], date)
@@ -48,7 +60,7 @@ def schedule_view(reception: str, schedule: dict[str, Any] | None, today: str,
         or (reception == "closed" and end is not None and end < 0))
     if not consistent:
         return {"status": "unknown", "label": "일정 확인 필요", "badge": "",
-                "period": "접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요."}
+                "period": MISMATCH_SCHEDULE_PERIOD}
     if reception == "before":
         badge = f"시작 D-{start}"
     elif reception == "closed":
@@ -67,7 +79,7 @@ def schedule_view(reception: str, schedule: dict[str, Any] | None, today: str,
     elif s:
         period = f"{s}부터 (종료일 미확인)"
     else:
-        period = "공식 원문에서 확인해 주세요."
+        period = NO_DATE_PERIOD
     return {"status": reception, "label": RECEPTION_LABELS[reception], "badge": badge, "period": period}
 
 

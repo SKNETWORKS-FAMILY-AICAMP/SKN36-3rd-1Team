@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import type { PolicyCheck } from '../api/types';
-import { scheduleView, scheduledPolicies, kstDay, isApplicationSchedule } from './applicationSchedule';
+import { scheduleView, scheduledPolicies, kstDay, isApplicationSchedule, STALE_SCHEDULE_PERIOD, MISMATCH_SCHEDULE_PERIOD } from './applicationSchedule';
 import { PolicyScheduleList } from '../components/PolicyScheduleList';
 const day='2026-11-22';
 // 서버(v1.13)처럼 closing_soon·deadline_rank를 함께 보낸다(backend/eligibility/checker.py application_schedule·deadline_rank).
@@ -32,4 +32,15 @@ it('마감 임박·마감순 순위는 서버 값(closing_soon·deadline_rank)�
   const legacy=policy('C',2);delete legacy.deadline_rank;
   const closed=policy('D',-1,'closed');
   expect(scheduledPolicies([closed,legacy,first],day,'all','deadline').map(x=>x.policy.policy_id)).toEqual(['B','C','D']);
+});
+
+// Django 정책 상세(web_ssr/policies/views.py)와 같은 문구여야 한다. 지난 응답 안내에 상담 전용 표현('다시 질문')을 넣지 않는다.
+it('지난 날짜·상태 불일치 일정 안내는 Django 상세와 같은 문구',()=>{
+  expect(STALE_SCHEDULE_PERIOD).toBe('이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요.');
+  expect(MISMATCH_SCHEDULE_PERIOD).toBe('접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요.');
+  const stale=scheduleView(policy('A',3),'2026-11-23');
+  expect([stale.label,stale.period]).toEqual(['일정 재확인 필요',STALE_SCHEDULE_PERIOD]);
+  expect(stale.period).not.toContain('다시 질문');
+  const wrong=policy('A',3);wrong.application_schedule!.days_to_end=4;
+  expect(scheduleView(wrong,day).period).toBe(MISMATCH_SCHEDULE_PERIOD);
 });

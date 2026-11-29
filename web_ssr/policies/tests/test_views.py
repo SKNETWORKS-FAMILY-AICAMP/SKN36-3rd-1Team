@@ -160,8 +160,11 @@ class ScheduleViewTests(SimpleTestCase):
     def test_stale_or_inconsistent_schedule_is_not_asserted(self):
         stale = schedule_view("open", self.schedule(evaluated_on="2000-01-01", is_ongoing=True), today())
         self.assertEqual((stale["status"], stale["label"]), ("unknown", "일정 재확인 필요"))
+        # React(frontend/src/lib/applicationSchedule.ts STALE_SCHEDULE_PERIOD)와 같은 문구다.
+        self.assertEqual(stale["period"], "이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요.")
         wrong = schedule_view("closed", self.schedule(is_ongoing=True), today())
         self.assertEqual((wrong["status"], wrong["label"]), ("unknown", "일정 확인 필요"))
+        self.assertEqual(wrong["period"], "접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요.")
 
     def test_no_schedule_keeps_reception_without_dates(self):
         view = schedule_view("before", None, today())
