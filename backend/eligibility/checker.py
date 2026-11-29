@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 
 from backend.core.contract import MAX_VALID_AGE, PROFILE_INPUT_FIELDS
 from database.eligibility_fields import ALL_ELIGIBILITY_FIELDS, SCOPED_ELIGIBILITY_FIELDS
+from database.timezones import KST as PROJECT_KST
 from database.unknown_group_scope import (
     can_preserve_scoped_failed_root,
     normalize_quality_affected_attributes,
@@ -21,7 +22,8 @@ from database.unknown_group_scope import (
     unavailable_group,
 )
 
-KST = timezone(timedelta(hours=9))
+# 공통 KST 상수(database/timezones.py). 기존 import 경로(backend.eligibility.checker.KST)는 그대로 쓸 수 있다.
+KST = PROJECT_KST
 
 OK, NO, CHECK = "eligible", "ineligible", "needs_check"
 

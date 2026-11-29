@@ -626,8 +626,11 @@ def _openai_error(response) -> OpenAIRequestError:
     try:
         error = (response.json() or {}).get("error") or {}
         kind = error.get("code") or error.get("type")
-    except Exception:   # noqa: BLE001 - 본문이 JSON이 아닐 수 있다
-        pass
+    except (ValueError, AttributeError):
+        # 본문이 JSON이 아니면 ValueError(json·requests의 JSONDecodeError 모두 ValueError 하위),
+        # JSON이 객체가 아니면(목록·문자열 등) .get에서 AttributeError → 종류 없이(None) 상태 코드만 남긴다.
+        # 그 밖의 예외(코드 버그 등)는 숨기지 않고 올린다.
+        kind = None
     return OpenAIRequestError(f"OpenAI HTTP {response.status_code} ({kind})", response.status_code, kind)
 
 

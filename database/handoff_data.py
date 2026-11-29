@@ -30,10 +30,12 @@ from typing import Any
 # 이 파일은 <프로젝트 루트>/database/handoff_data.py 에 있으므로 parents[1]이 프로젝트 루트다.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LEGACY_HANDOFF_DIR = PROJECT_ROOT / "data" / "handoff"
-DEFAULT_HANDOFF_DIR = PROJECT_ROOT / "data" / "releases" / "v1.4.0-candidate"
 # 기본 릴리스의 manifest_version. 프론트 frontend/src/graph/loadGraph.ts·vite.config.ts의 경로와 같아야 한다
 # (tests/unit/test_shared_constants.py가 확인).
 RELEASE_V140_VERSION = "1.4.0-candidate"
+# 레거시 인계 패키지(data/handoff)의 manifest_version. full_index·data_quality_flags가 이 값을 가져다 쓴다.
+LEGACY_DATASET_VERSION = "1.3.2"
+DEFAULT_HANDOFF_DIR = PROJECT_ROOT / "data" / "releases" / f"v{RELEASE_V140_VERSION}"   # 값 그대로: v1.4.0-candidate
 # 명시한 경로가 우선이며, 미설정·빈 값은 승인 v1.4.0을 사용한다.
 # 상대 경로는 프로젝트 루트 기준. v1.3.2는 data/handoff를 명시한다.
 DATASET_DIR_ENV = "LIFEPOLICY_DATASET_DIR"
@@ -239,7 +241,7 @@ REVIEWED_NOISE_TEXT_SHA256: dict[str, str] = {
     "DOC_NHUF_001_C02": "9f36f347e109a019135c82a0a38bc77328f2b59e8e1ff9aaa8a0cba80f1bcdbc",
 }
 # 위 목록·해시를 실제로 확인한 데이터셋(manifest_version). 다른 데이터셋에는 과거 검토 결과를 자동 적용하지 않는다.
-REVIEWED_NOISE_DATASET_VERSIONS = frozenset({"1.3.2", RELEASE_V140_VERSION})
+REVIEWED_NOISE_DATASET_VERSIONS = frozenset({LEGACY_DATASET_VERSION, RELEASE_V140_VERSION})
 
 
 class ReviewedNoiseError(ValueError):

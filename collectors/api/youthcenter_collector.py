@@ -29,16 +29,14 @@ import argparse
 import hashlib
 import json
 import logging
-import os
 import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
+from _common import BASE_DIR, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import application_url_or_none
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -48,6 +46,9 @@ OUT_PROCESSED_JSONL = PROCESSED_ROOT / "youthcenter_policies.jsonl"
 OUT_CODE_JSON = METADATA_ROOT / "youthcenter_code_definitions.json"
 
 DEFAULT_API_URL = "https://www.youthcenter.go.kr/go/ythip/getPlcy"
+REQUEST_TIMEOUT_SECONDS = 45        # 응답 대기 시간 (접속 시간은 _common.CONNECT_TIMEOUT_SECONDS)
+LIST_PAGE_INTERVAL_SECONDS = 0.3    # 목록 페이지 요청 사이 대기
+DETAIL_INTERVAL_SECONDS = 0.2       # 상세 조회 요청 사이 대기
 
 # 대표 정책(POL_004·005·009·010)과 같은 건으로 병합·연계한 온통청년 정책번호.
 # 근거: data/metadata/id_mapping.csv (중복 병합·근거 문서 연계 기록). 수집기는 이 4건에 verified를 주고
@@ -79,13 +80,25 @@ ZIP_CODE_TO_REGION = {
 }
 
 
-def load_code_definitions() -> Dict[str, Dict[str, Any]]:
-    """코드정의서 JSON을 로드하거나 기본 사전을 반환."""
-    if OUT_CODE_JSON.exists():
-        try:
-            return json.loads(OUT_CODE_JSON.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+def load_code_definitions(errors: Optional[List[str]] = None) -> Dict[str, Dict[str, Any]]:
+    """코드정의서 JSON을 로드한다. 파일이 없거나 읽지 못하면 빈 사전을 돌려준다.
+
+    읽기·해석에 실패하면 경고 로그를 남기고, errors 목록(수집 summary["errors"])을 주면 거기에도 기록한다.
+    코드정의서 없이 정제하면 코드값이 '미등록코드(...)'로 남기 때문에 조용히 넘기지 않는다.
+    """
+    if not OUT_CODE_JSON.exists():
+        return {}
+    try:
+        data = json.loads(OUT_CODE_JSON.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        message = f"코드정의서 {OUT_CODE_JSON.name} 읽기 실패({type(e).__name__}: {e}); 코드 라벨 없이 정제합니다"
+    else:
+        if isinstance(data, dict):
+            return data
+        message = f"코드정의서 {OUT_CODE_JSON.name} 형식 오류(객체가 아님: {type(data).__name__}); 코드 라벨 없이 정제합니다"
+    logging.getLogger("youthcenter").warning(message)
+    if errors is not None:
+        errors.append(message)
     return {}
 
 
@@ -370,8 +383,8 @@ def fetch_youthcenter_api(
         params["plcyNo"] = plcy_no
 
     # 재시도 정책과 오류 문장의 인증키 가리기는 _common.http_get이 맡는다.
-    r = http_get(DEFAULT_API_URL, params, logger=logger or get_logger("youthcenter", [api_key]), timeout=45,
-                 user_agent="LifePolicyAI-YouthCenterCollector/2.0", allow_redirects=True)
+    r = http_get(DEFAULT_API_URL, params, logger=logger or get_logger("youthcenter", [api_key]),
+                 timeout=REQUEST_TIMEOUT_SECONDS, allow_redirects=True)
     return r.json()
 
 
@@ -409,7 +422,7 @@ def run_collection(
     raw_items_dir.mkdir(parents=True, exist_ok=True)
     PROCESSED_ROOT.mkdir(parents=True, exist_ok=True)
 
-    code_defs = load_code_definitions()
+    code_defs = load_code_definitions(summary["errors"])
     logger.info("Loaded %d code definition categories", len(code_defs))
 
     # 1. 목록 수집 (pageType=1)
@@ -430,7 +443,7 @@ def run_collection(
             try:
                 data = fetch_youthcenter_api(page_type="1", page_num=page, page_size=page_size, key=key, logger=logger)
                 cache_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-                time.sleep(0.3)
+                time.sleep(LIST_PAGE_INTERVAL_SECONDS)
             except Exception as e:
                 summary["errors"].append(mask_secrets(f"Page {page} error: {e}", key))
                 logger.error("Page %d fetch failed: %s", page, e)
@@ -469,7 +482,7 @@ def run_collection(
                 d_resp = fetch_youthcenter_api(page_type="2", plcy_no=pno, key=key, logger=logger)
                 if d_resp.get("result", {}).get("youthPolicyList"):
                     det_ok += 1
-                time.sleep(0.2)
+                time.sleep(DETAIL_INTERVAL_SECONDS)
             except Exception as e:
                 summary["errors"].append(mask_secrets(f"Detail fetch {pno}: {e}", key))
         summary["detail_fetch_success_count"] = det_ok

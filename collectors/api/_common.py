@@ -21,7 +21,8 @@ from urllib3.exceptions import ReadTimeoutError
 BASE_DIR = Path(__file__).resolve().parents[2]
 RAW_ROOT = BASE_DIR / "data" / "raw"
 KST = timezone(timedelta(hours=9))
-USER_AGENT = "LifePolicyAI-academic-project/0.3 (SKN36 bootcamp)"
+# 모든 수집기·수집 스크립트가 이 값 하나를 쓴다. 브라우저로 위장하지 않고 학습용 프로젝트임을 밝힌다.
+USER_AGENT = "SSOK-academic-project/0.4 (SKN36 bootcamp)"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
@@ -94,12 +95,14 @@ CONNECT_TIMEOUT_SECONDS = 5      # 접속 자체가 안 되는 경우는 빨리 
 
 def http_get(url: str, params: dict[str, Any], *, logger: logging.Logger, timeout: int = 30,
              max_retries: int = 3, backoff: float = 0.5, user_agent: str = USER_AGENT,
-             allow_redirects: bool = False) -> requests.Response:
+             allow_redirects: bool = False, return_error_response: bool = False) -> requests.Response:
     """GET with retry/backoff. 오류 문장에서 인증키를 가린다.
 
     접속 실패(접속 시간 초과 포함) 또는 RETRY_STATUS_CODES만 재시도한다.
     기본 최대 3회 시도, 대기 0.5초 → 1초.
     응답 대기 시간 초과(ReadTimeout)는 서버가 느린 것이라 다시 보내면 대기만 길어지므로 재시도하지 않는다.
+    return_error_response=True면 재시도가 끝난 200 외 응답을 예외 대신 그대로 돌려준다.
+    오류 본문(예: 공공데이터포털 게이트웨이 XML)을 호출한 쪽이 직접 해석해야 할 때 쓴다. 접속 실패는 여전히 예외다.
     """
     secrets = _param_secrets(params)
     last_error = ""
@@ -118,6 +121,8 @@ def http_get(url: str, params: dict[str, Any], *, logger: logging.Logger, timeou
                 return r
             # 3xx·4xx(429 제외)는 다시 보내도 결과가 같으므로 재시도하지 않는다.
             retriable = r.status_code in RETRY_STATUS_CODES
+            if return_error_response and (not retriable or attempt == max_retries):
+                return r
             last_error = f"HTTP {r.status_code}" + ("" if retriable else f": {r.text[:300]}")
         last_error = mask_secrets(last_error, *secrets)
         logger.warning("request failed (attempt %d/%d): %s", attempt, max_retries, last_error[:200])

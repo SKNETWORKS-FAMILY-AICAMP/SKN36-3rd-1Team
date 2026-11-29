@@ -45,8 +45,19 @@ export function isApplicationSchedule(value: unknown): value is ApplicationSched
 const UNKNOWN_DEADLINE_RANK = 3;
 
 /**
+ * 지난 날짜의 일정 안내 문구. 상담 응답·전체 정책 목록에 함께 쓰여 '다시 질문' 같은 상담 전용 표현은 넣지 않는다.
+ * Django 정책 상세(web_ssr/policies/views.py STALE_SCHEDULE_PERIOD)와 같은 문구다. 한쪽을 바꾸면 다른 쪽도 같이 바꾼다.
+ */
+export const STALE_SCHEDULE_PERIOD = '이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요.';
+/** 접수 상태와 일정이 어긋날 때의 안내. Django(web_ssr/policies/views.py MISMATCH_SCHEDULE_PERIOD)와 같은 문구다. */
+export const MISMATCH_SCHEDULE_PERIOD = '접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요.';
+
+/**
  * 접수 판정·마감 임박·마감순 순위는 Checker 결과(서버 값)를 사용한다(#165, 계약 v1.13).
  * 지난 날짜의 결과나 접수 상태와 맞지 않는 일정은 재판정하지 않고 재확인을 요청한다.
+ * Django 정책 상세(web_ssr/policies/views.py schedule_view)와 같은 판정 기준·안내 문구를 쓴다.
+ * 날짜가 없을 때 period '일정 확인 필요'는 화면이 '공식 원문에서 확인해 주세요.'(TurnView PolicyCard)나
+ * 빈칸(비교표)으로 바꾸는 표시용 기준값이다. Django는 화면 변환 단계가 없어 그 안내 문구를 바로 넣는다.
  */
 export function scheduleView(p: PolicyCheck, today: string) {
   const s = p.application_schedule;
@@ -55,7 +66,7 @@ export function scheduleView(p: PolicyCheck, today: string) {
   // 기존 API는 일정 선택 필드 없이 접수 상태만 제공한다. 상태는 보존하되 날짜는 만들지 않는다.
   if (!s) return { status: p.reception_status, label: p.reception_status === 'unknown' ? '일정 확인 필요' : receptionLabels[p.reception_status], badge: '', period: '일정 확인 필요', ongoing: false, remaining: null as number | null, closingSoon: false, rank: serverRank };
   if (!isApplicationSchedule(s) || s.evaluated_on !== today) {
-    return { ...untrusted, label: '일정 재확인 필요', period: '이전 접수 안내입니다. 다시 질문하거나 공식 공고에서 현재 일정을 확인해 주세요.' };
+    return { ...untrusted, label: '일정 재확인 필요', period: STALE_SCHEDULE_PERIOD };
   }
   const matchingDays = (date: string | null, days: number | null) => date === null ? days === null
     : days === (Date.parse(date) - Date.parse(s.evaluated_on)) / DAY_MS;
@@ -63,7 +74,7 @@ export function scheduleView(p: PolicyCheck, today: string) {
   const consistent = !datesMatch ? false : p.reception_status === 'before' ? s.days_to_start !== null && s.days_to_start > 0
     : p.reception_status === 'open' ? (s.days_to_start === null || s.days_to_start <= 0) && (s.is_ongoing || (s.days_to_end !== null && s.days_to_end >= 0))
     : p.reception_status === 'closed' ? s.days_to_end !== null && s.days_to_end < 0 : false;
-  if (!consistent) return { ...untrusted, label: '일정 확인 필요', period: '접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요.' };
+  if (!consistent) return { ...untrusted, label: '일정 확인 필요', period: MISMATCH_SCHEDULE_PERIOD };
   const badge = p.reception_status === 'before' ? `시작 D-${s.days_to_start}`
     : p.reception_status === 'closed' ? '' : s.is_ongoing ? '상시 접수'
     : s.days_to_end === 0 ? '오늘 마감' : `마감 D-${s.days_to_end}`;

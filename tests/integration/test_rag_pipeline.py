@@ -239,12 +239,36 @@ class PipelineTests(unittest.TestCase):
             "expected=dotenv_values('.env').get('LIFEPOLICY_DATASET_DIR'); "
             "import backend.api.main; "
             "assert 'backend.llm.generator' not in sys.modules; "
-            "assert os.environ.get('LIFEPOLICY_DATASET_DIR') == (expected or None); "
+            "assert (os.environ.get('LIFEPOLICY_DATASET_DIR') or None) == (expected or None); "
             "from database import handoff_data as h; "
             "assert h.dataset_version()"
         )
         result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_api_import_blank_dataset_env_uses_default_release(self):
+        # 회귀(동작 동일): main.py에서 빈 LIFEPOLICY_DATASET_DIR를 지우던 중복 코드를 없앤 뒤에도
+        # .env의 빈 값·환경 변수의 공백 값은 handoff_data가 기본 릴리스로 처리한다 (가상 .env, 실제 .env 미사용).
+        for label, env_line, env_value in (("빈 .env 값", "LIFEPOLICY_DATASET_DIR=", None),
+                                           ("공백 환경 변수", "", "   ")):
+            with self.subTest(label):
+                env = os.environ.copy()
+                env.pop("LIFEPOLICY_DATASET_DIR", None)
+                if env_value is not None:
+                    env["LIFEPOLICY_DATASET_DIR"] = env_value
+                code = (
+                    "import sys,tempfile,pathlib; "
+                    "from database import embedding as e; "
+                    "tmp=pathlib.Path(tempfile.mkdtemp())/'.env'; "
+                    f"tmp.write_text({env_line!r}+chr(10), encoding='utf-8'); "
+                    "e.DEFAULT_ENV_PATH=tmp; "
+                    "import backend.api.main; "
+                    "from database import handoff_data as h; "
+                    "assert h.HANDOFF_DIR==h.DEFAULT_HANDOFF_DIR, h.HANDOFF_DIR; "
+                    "assert h.dataset_version()==h.RELEASE_V140_VERSION"
+                )
+                result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_api_import_reads_env_file_before_dataset_selection_without_real_env(self):
         # 실제 .env 없이도 검증한다: 임시 가상 .env에 데이터셋 경로만 적고, 검색 모듈 import 전에 읽히는지 확인.

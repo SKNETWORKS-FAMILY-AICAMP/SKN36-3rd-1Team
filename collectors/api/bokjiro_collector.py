@@ -44,10 +44,9 @@ from urllib.parse import unquote
 
 import requests
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import RAW_ROOT, get_logger, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
+from _common import BASE_DIR, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import first_application_url
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -56,6 +55,9 @@ OUT_PROCESSED_JSONL = PROCESSED_ROOT / "bokjiro_welfare_services.jsonl"
 
 DEFAULT_LIST_URL = "https://apis.data.go.kr/B554287/NationalWelfareInformationsV001/NationalWelfarelistV001"
 DEFAULT_DETAIL_URL = "https://apis.data.go.kr/B554287/NationalWelfareInformationsV001/NationalWelfaredetailedV001"
+LIST_TIMEOUT_SECONDS = 60       # 목록(최대 numOfRows건) 응답 대기 시간
+DETAIL_TIMEOUT_SECONDS = 30     # 상세 응답 대기 시간
+REQUEST_INTERVAL_SECONDS = 0.3  # 목록·상세 요청 사이 대기
 
 GATEWAY_ERROR_MAPPING = {
     "10": "잘못된 요청 파라미터 (INVALID_REQUEST_PARAMETER_ERROR)",
@@ -71,11 +73,29 @@ GATEWAY_ERROR_MAPPING = {
 }
 
 
+# 요청 한도 초과로 보는 경우: 게이트웨이 오류코드 22, 또는 _common.http_get 재시도를 다 쓴 HTTP 429.
+QUOTA_GATEWAY_CODE = "22"
+QUOTA_HTTP_STATUS = 429
+
+
 class BokjiroApiError(Exception):
     def __init__(self, message: str, code: Optional[str] = None, is_quota_exceeded: bool = False) -> None:
         super().__init__(message)
         self.code = code
         self.is_quota_exceeded = is_quota_exceeded
+
+
+def quota_status_of(error: BokjiroApiError) -> str:
+    """summary["quota_status"]에 남길 값. 22번은 예전 값(QUOTA_EXCEEDED_CODE_22)을 그대로 쓴다."""
+    if error.code == str(QUOTA_HTTP_STATUS):
+        return "QUOTA_EXCEEDED_HTTP_429"
+    return f"QUOTA_EXCEEDED_CODE_{error.code}"
+
+
+def record_quota_stop(summary: Dict[str, Any], error: BokjiroApiError, stage: str, **where: Any) -> None:
+    """한도 초과로 남은 요청을 멈출 때 summary에 상태와 중단 지점을 남긴다."""
+    summary["quota_status"] = quota_status_of(error)
+    summary["quota_stopped_at"] = {"stage": stage, "code": error.code, **where}
 
 
 def get_api_urls() -> Tuple[str, str]:
@@ -92,7 +112,7 @@ def check_xml_response(root: ET.Element, context: str = "") -> None:
         err_msg = root.findtext(".//errMsg") or ""
         desc = GATEWAY_ERROR_MAPPING.get(reason_code, f"알 수 없는 게이트웨이 오류 ({reason_code})")
         full_msg = f"[{context}] 게이트웨이 오류코드 {reason_code}: {desc} (인증메시지: {auth_msg or err_msg})"
-        is_quota = (reason_code == "22")
+        is_quota = (reason_code == QUOTA_GATEWAY_CODE)
         raise BokjiroApiError(full_msg, code=reason_code, is_quota_exceeded=is_quota)
 
     result_code = root.findtext("resultCode")
@@ -101,29 +121,32 @@ def check_xml_response(root: ET.Element, context: str = "") -> None:
         raise BokjiroApiError(f"[{context}] 비즈니스 resultCode={result_code}, message={result_msg}", code=result_code)
 
 
-def make_api_request(url: str, params: Dict[str, Any], logger: logging.Logger, timeout: int = 30) -> bytes:
-    """REST GET 요청 실행, HTTP 상태코드 및 응답 XML 에러 전수 검증."""
+def make_api_request(url: str, params: Dict[str, Any], logger: logging.Logger,
+                     timeout: int = DETAIL_TIMEOUT_SECONDS) -> bytes:
+    """REST GET 요청 실행, HTTP 상태코드 및 응답 XML 에러 전수 검증.
+
+    재시도(접속 실패·429·5xx)와 User-Agent는 _common.http_get이 맡는다. 200이 아닌 응답도 본문을 받아
+    게이트웨이 오류 XML(OpenAPI_ServiceResponse)의 코드를 그대로 BokjiroApiError로 올린다.
+    """
     try:
-        r = requests.get(
-            url,
-            params=params,
-            headers={"User-Agent": "LifePolicyAI-BokjiroCollector/2.2"},
-            timeout=timeout,
-        )
-    except Exception as e:
-        # requests 예외 문장에는 serviceKey가 들어간 URL이 포함되므로 키를 가린다.
-        raise BokjiroApiError(f"네트워크 통신 오류: {mask_secrets(e, params.get('serviceKey'))}")
+        r = http_get(url, params, logger=logger, timeout=timeout, return_error_response=True)
+    except (RuntimeError, requests.RequestException) as e:
+        # requests 예외 문장에는 serviceKey가 들어간 URL이 포함되므로 키를 가린다(http_get도 가린다).
+        raise BokjiroApiError(f"네트워크 통신 오류: {mask_secrets(e, params.get('serviceKey'))}") from None
 
     try:
         root = ET.fromstring(r.content)
         check_xml_response(root, context=url.split("/")[-1])
     except ET.ParseError:
         if r.status_code != 200:
-            raise BokjiroApiError(f"HTTP {r.status_code} 비XML 오류 응답: {r.text[:200]}", code=str(r.status_code))
+            raise BokjiroApiError(f"HTTP {r.status_code} 비XML 오류 응답: {r.text[:200]}", code=str(r.status_code),
+                                  is_quota_exceeded=(r.status_code == QUOTA_HTTP_STATUS))
         raise BokjiroApiError("응답 XML 파싱 실패")
 
     if r.status_code != 200:
-        raise BokjiroApiError(f"HTTP {r.status_code}: {r.text[:200]}", code=str(r.status_code))
+        # http_get이 429 재시도를 다 쓰고 돌려준 응답이면 22번 코드와 같이 한도 초과로 본다.
+        raise BokjiroApiError(f"HTTP {r.status_code}: {r.text[:200]}", code=str(r.status_code),
+                              is_quota_exceeded=(r.status_code == QUOTA_HTTP_STATUS))
 
     return r.content
 
@@ -143,7 +166,7 @@ def fetch_list_page(
         "numOfRows": num_of_rows,
         "srchKeyCode": "003",
     }
-    content = make_api_request(list_url, params, logger=logger, timeout=60)
+    content = make_api_request(list_url, params, logger=logger, timeout=LIST_TIMEOUT_SECONDS)
     root = ET.fromstring(content)
 
     total_count = int(root.findtext("totalCount") or 0)
@@ -171,7 +194,7 @@ def fetch_detail_xml(detail_url: str, key: str, serv_id: str, logger: logging.Lo
         "callTp": "D",
         "servId": serv_id,
     }
-    content = make_api_request(detail_url, params, logger=logger, timeout=30)
+    content = make_api_request(detail_url, params, logger=logger, timeout=DETAIL_TIMEOUT_SECONDS)
     root = ET.fromstring(content)
 
     res_serv_id = root.findtext("servId")
@@ -348,6 +371,7 @@ def run_collection(
         "detail_cached": 0,
         "detail_failed": 0,
         "quota_status": "NORMAL",
+        "quota_stopped_at": None,
         "refined_jsonl_written": 0,
         "errors": [],
     }
@@ -390,12 +414,12 @@ def run_collection(
                 content, total_count, page_items = fetch_list_page(list_url, key, page, page_rows, logger)
                 cache_path.write_bytes(content)
                 logger.info("Fetched live list page %d: %d items (total: %d)", page, len(page_items), total_count)
-                time.sleep(0.3)
+                time.sleep(REQUEST_INTERVAL_SECONDS)
             except BokjiroApiError as e:
                 logger.error("List API error at page %d: %s", page, e)
                 summary["errors"].append(f"List page {page} BokjiroApiError: {e}")
                 if e.is_quota_exceeded:
-                    summary["quota_status"] = "QUOTA_EXCEEDED_CODE_22"
+                    record_quota_stop(summary, e, "list", page=page)
                 break
             except Exception as e:
                 logger.error("Unexpected error at list page %d: %s", page, e)
@@ -419,7 +443,11 @@ def run_collection(
     # -------------------------------------------------------------------------
     # 2. 상세 조회 (callTp=D) & 오류 코드 분기 처리
     # -------------------------------------------------------------------------
-    if fetch_details and list_items_map:
+    if summary["quota_stopped_at"] and fetch_details and list_items_map:
+        # 목록 단계에서 이미 한도 초과가 확인됐으면 상세 요청도 보내지 않는다.
+        logger.warning("Request limit already exceeded at list stage. Skipping %d detail requests.",
+                       len(list_items_map))
+    elif fetch_details and list_items_map:
         logger.info("=== [Step 2] Fetching Welfare Details (callTp=D) for %d services ===", len(list_items_map))
         for idx, (serv_id, meta) in enumerate(list_items_map.items(), start=1):
             detail_cache = raw_detail_dir / f"{serv_id}.xml"
@@ -436,15 +464,18 @@ def run_collection(
                 summary["detail_xml_collected"] += 1
                 if idx % 20 == 0:
                     logger.info("Detail progress: %d / %d (newly fetched: %d)", idx, len(list_items_map), summary["detail_xml_collected"])
-                time.sleep(0.3)
+                time.sleep(REQUEST_INTERVAL_SECONDS)
             except BokjiroApiError as e:
                 summary["detail_failed"] += 1
                 err_msg = f"Detail {serv_id} error [code={e.code}]: {e}"
                 summary["errors"].append(err_msg)
                 logger.warning(err_msg)
                 if e.is_quota_exceeded:
-                    summary["quota_status"] = "QUOTA_EXCEEDED_CODE_22"
-                    logger.warning("Code 22: Limited number of requests exceeded. Stopping detail requests safely.")
+                    # 22번 코드와 429 소진을 같이 처리한다. 남은 상세 요청은 보내지 않는다.
+                    record_quota_stop(summary, e, "detail", serv_id=serv_id, index=idx,
+                                      total=len(list_items_map), remaining=len(list_items_map) - idx)
+                    logger.warning("Request limit exceeded (code=%s) at detail %d/%d. Stopping detail requests.",
+                                   e.code, idx, len(list_items_map))
                     break
                 if e.code in ("20", "30", "31"):
                     logger.error("Authentication/Authorization error code %s. Stopping immediately.", e.code)

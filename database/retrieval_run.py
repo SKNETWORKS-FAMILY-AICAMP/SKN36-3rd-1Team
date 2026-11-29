@@ -236,11 +236,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     configs = tuple(args.config) if args.config else CONFIGS
     client = store.get_client()
-    embedders = {}
-    for name in configs:
-        model, dim = fi.config_model(fi.get_config(name))
-        embedders.setdefault(model, em.make_ollama_embedder(model=model, expected_dim=dim))
-    output = run(client, embedders, configs=configs, query_template_name=args.query_template)
+    try:   # 만든 client는 정상·예외 모두 닫는다 (CODING_STYLE §3)
+        embedders = {}
+        for name in configs:
+            model, dim = fi.config_model(fi.get_config(name))
+            embedders.setdefault(model, em.make_ollama_embedder(model=model, expected_dim=dim))
+        output = run(client, embedders, configs=configs, query_template_name=args.query_template)
+    finally:
+        client.close()
     summary = {name: result["summary"]["overall"] for name, result in output["results"].items()}
     if args.record:
         RECORD_DIR.mkdir(parents=True, exist_ok=True)

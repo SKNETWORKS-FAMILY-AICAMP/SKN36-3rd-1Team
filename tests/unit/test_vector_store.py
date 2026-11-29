@@ -546,6 +546,22 @@ class TestEnvLoading(unittest.TestCase):
         with mock.patch.object(store, "load_project_env", side_effect=AssertionError("읽으면 안 됨")):
             store.get_client(location=":memory:")
 
+    def test_server_client_gets_default_timeout(self):
+        """회귀: 서버 접속 client에 타임아웃이 없어(None) 응답 없는 서버에서 무한 대기하던 문제."""
+        if not QDRANT_CLIENT_AVAILABLE:
+            self.skipTest("qdrant-client 미설치")
+        captured = []
+
+        class FakeQdrantClient:
+            def __init__(self, **kwargs):
+                captured.append(kwargs)
+        with mock.patch("qdrant_client.QdrantClient", FakeQdrantClient):
+            store.get_client(FAKE_URL, FAKE_KEY)
+            store.get_client(FAKE_URL, FAKE_KEY, timeout=3)
+        self.assertEqual(store.QDRANT_TIMEOUT_SECONDS, 10)   # 값 그대로 (hybrid_search에서 옮김)
+        self.assertEqual(captured, [{"url": FAKE_URL, "api_key": FAKE_KEY, "timeout": 10},
+                                    {"url": FAKE_URL, "api_key": FAKE_KEY, "timeout": 3}])
+
 
 # ---------------------------------------------------------------------------
 # 5) B1/B2 결과 불변

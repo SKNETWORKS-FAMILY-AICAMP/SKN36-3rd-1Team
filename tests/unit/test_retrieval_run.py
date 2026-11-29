@@ -200,5 +200,30 @@ class TestModelsAndInstruction(unittest.TestCase):
             self._run("unknown_template")
 
 
+class TestMainClosesClient(unittest.TestCase):
+    """회귀: CLI가 만든 Qdrant client를 닫지 않고 끝내던 문제 (정상·예외 모두 close)."""
+
+    def _patches(self, client, run_effect):
+        return (mock.patch.object(rr.store, "get_client", return_value=client),
+                mock.patch.multiple(rr.fi, get_config=mock.DEFAULT, config_model=mock.Mock(return_value=("sample", 4))),
+                mock.patch.object(rr.em, "make_ollama_embedder", return_value=object()),
+                mock.patch.object(rr, "run", side_effect=run_effect),
+                mock.patch("builtins.print"))
+
+    def test_client_closed_on_success_and_error(self):
+        output = {"results": {}, "query": {}, "git": {}}
+        for label, effect in (("정상", lambda *a, **k: output), ("예외", RuntimeError("가상 실패 (sample_only)"))):
+            with self.subTest(label):
+                client = mock.Mock()
+                patches = self._patches(client, effect)
+                with patches[0], patches[1], patches[2], patches[3], patches[4]:
+                    if label == "정상":
+                        self.assertEqual(rr.main(["--config", "A_B2"]), 0)
+                    else:
+                        with self.assertRaises(RuntimeError):
+                            rr.main(["--config", "A_B2"])
+                client.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

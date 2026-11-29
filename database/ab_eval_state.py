@@ -42,7 +42,7 @@ def collect_context(client, plans, timeouts, environment):
     response = requests.get(endpoint + "/api/version", timeout=10)
     response.raise_for_status()
     models = {name: row["digest"] for name, row in context["models"].items()}
-    expected = {"qwen3-embedding:0.6b": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    expected = {er.BASELINE_MODEL: "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",   # Issue #41 고정 digest
                 "qwen3-embedding:4b": MODEL_DIGEST}
     if models != expected:
         raise ValueError("Evaluation model digest mismatch")

@@ -26,6 +26,7 @@ from collections import Counter
 from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import Any, Callable, Iterator
+from urllib.parse import quote, quote_plus
 
 import requests
 
@@ -44,7 +45,7 @@ from database.unknown_group_scope import income_only_unknown_under_and
 # 1. 설정값
 # ---------------------------------------------------------------------------
 # 기존 107 point 실험 컬렉션 (문서 5개). 호환용: collection을 직접 지정하는 호출·교차 검증 기본값에만 쓴다.
-LEGACY_EXPERIMENT_COLLECTION = "exp_b2_qwen3emb06b_v1"
+LEGACY_EXPERIMENT_COLLECTION = fi.LEGACY_EXPERIMENT_COLLECTION   # "exp_b2_qwen3emb06b_v1" (full_index 한 곳에서 관리)
 DEFAULT_COLLECTION = LEGACY_EXPERIMENT_COLLECTION   # 이름 호환용 별칭 (검색 기본값은 DEFAULT_PROFILE)
 
 # ---- 검색 프로필 (2026-11-06) ----
@@ -89,12 +90,14 @@ ELIGIBILITY_NOTE = ("자격 충족 여부는 판정하지 않았다. condition_t
 
 # 타임아웃 기본값 (초). 근거: 2026-11-05 데스크톱 실측 — Qdrant 검색 0.003~0.03초, Neo4j 정책 문맥 0.007~0.27초,
 # Ollama 질의 임베딩은 모델이 메모리에 없으면 첫 로딩 최대 약 21초. 실측보다 넉넉하게 두되 무한 대기는 막는다.
-QDRANT_TIMEOUT_SECONDS = 10                 # QdrantClient(timeout=) — REST 요청 1건 (qdrant-client 기본값은 None)
+QDRANT_TIMEOUT_SECONDS = store.QDRANT_TIMEOUT_SECONDS   # QdrantClient(timeout=) — 값은 store 한 곳에서 관리 (10초)
 NEO4J_CONNECTION_TIMEOUT_SECONDS = 5.0      # 드라이버 connection_timeout (라이브러리 기본 30초)
 NEO4J_ACQUISITION_TIMEOUT_SECONDS = 10.0    # 드라이버 connection_acquisition_timeout (라이브러리 기본 60초)
 NEO4J_QUERY_TIMEOUT_SECONDS = 10.0          # 조회 트랜잭션 시간 제한 neo4j.Query(timeout=) (라이브러리 기본 없음)
 QUERY_EMBED_TIMEOUT_SECONDS = em.DEFAULT_TIMEOUT_SECONDS   # Ollama 질의 임베딩 (기존 기본 60초 그대로)
 MAX_RUNNER_NOTIFICATIONS = 1000             # 내부 읽기 실행기가 보관하는 Neo4j 알림 최대 개수 (오래된 것부터 버림)
+# 세션이 컬렉션 벡터 차원을 다시 조회하기 전까지 재사용하는 시간(초). 값 그대로(30초) — 검색마다 컬렉션 정보를 다시 부르지 않는다.
+VECTOR_SIZE_CACHE_SECONDS = 30
 
 # ---- 데이터 품질 경고 (결과의 순위·내용은 바꾸지 않고 표시만 한다) ----
 # 2026-11-05 조사(인수인계서 §12)에서 확인한 "의심 패턴". 자격 조건이 틀렸다고 확정하는 규칙이 아니다.
@@ -204,13 +207,29 @@ _URL_USERINFO = re.compile(r"(?P<scheme>[a-z][a-z0-9+.-]*://)[^/@\s]+@", re.IGNO
 _SECRET_ENV_NAMES = ("NEO4J_PASSWORD", "QDRANT_API_KEY")
 
 
+_MIN_SECRET_CHARS = 4      # 이보다 짧은 값은 일반 글자와 겹쳐 오탐이 커서 가리지 않는다 (기존 값 그대로)
+
+
+def _secret_variants(value: str) -> list[str]:
+    """
+    비밀값의 원문·URL 인코딩(quote)·쿼리 인코딩(quote_plus) 형태. '/'를 그대로 두는 기본값(safe="/")과
+    모두 인코딩하는 safe="" 둘 다 넣는다. 긴 것부터 지워야 일부만 남지 않는다.
+    """
+    variants = {value, quote(value), quote(value, safe=""), quote_plus(value), quote_plus(value, safe="")}
+    return sorted(variants, key=len, reverse=True)
+
+
 def _safe_message(error: BaseException, limit: int = 300) -> str:
-    """예외 메시지에서 비밀값(.env의 비밀번호·API 키)과 URL 사용자 정보(user:pass@)를 지운다."""
+    """
+    예외 메시지에서 비밀값(.env의 비밀번호·API 키)과 URL 사용자 정보(user:pass@)를 지운다.
+    비밀값은 원문뿐 아니라 URL에 실려 인코딩된 형태(quote·quote_plus)도 함께 가린다 (CODING_STYLE §3).
+    """
     text = f"{type(error).__name__}: {error}"
     for name in _SECRET_ENV_NAMES:
         value = os.environ.get(name)
-        if value and len(value) >= 4:
-            text = text.replace(value, "***")
+        if value and len(value) >= _MIN_SECRET_CHARS:
+            for variant in _secret_variants(value):
+                text = text.replace(variant, "***")
     text = _URL_USERINFO.sub(r"\g<scheme>***@", text)
     return text if len(text) <= limit else text[:limit] + "…"
 
@@ -342,15 +361,11 @@ def make_qdrant_client(timeout: int = QDRANT_TIMEOUT_SECONDS):
     호출한 쪽이 close()해야 한다. 설정 누락은 HybridSearchBackendError(backend="qdrant", kind="config").
     """
     try:
-        from qdrant_client import QdrantClient
-    except ImportError as error:
-        raise HybridSearchBackendError("qdrant", "qdrant-client가 설치되어 있지 않음", "config") from error
-    try:
-        url, api_key = store.resolve_connection_settings()
+        return store.get_client(timeout=timeout)   # 생성 코드는 store.get_client 한 곳에만 둔다
     except store.ConnectionSettingsError as error:
         raise HybridSearchBackendError("qdrant", f"접속 설정 문제: {_safe_message(error)}", "config") from error
-    try:
-        return QdrantClient(url=url, api_key=api_key, timeout=timeout)
+    except ImportError as error:
+        raise HybridSearchBackendError("qdrant", "qdrant-client가 설치되어 있지 않음", "config") from error
     except Exception as error:
         converted = _qdrant_error(error)
         if converted is not None:
@@ -529,7 +544,7 @@ def search_policy_evidence(query: str, filters: dict[str, Any] | None = None, k:
       query          : 질문 문자열
       filters        : None 또는 {허용 필드: 값 | [값, ...]} (validate_filters 참고)
       k              : 돌려받을 청크 수 (1~MAX_K)
-      client         : QdrantClient (None이면 .env로 store.get_client())
+      client         : QdrantClient (None이면 .env로 make_qdrant_client() → store.get_client(timeout=…))
       profile        : 검색 프로필 이름 (기본 DEFAULT_PROFILE = 0.6B 전체 색인). resolve_search_settings 참고
       collection     : 직접 지정할 컬렉션 (주면 사용자 지정 방식, 기존 호출과 같음)
       embedder       : 문자열 목록 → 벡터 목록 함수 (None이면 프로필 모델 또는 Ollama qwen3-embedding:0.6b, batch 1)
@@ -1181,7 +1196,7 @@ class HybridSearchSession:
         cached = self._vector_size_cache
         def refresh_vector_size() -> int:
             size = _collection_vector_size(client, collection)
-            self._vector_size_cache = (collection, time.monotonic() + 30, size)
+            self._vector_size_cache = (collection, time.monotonic() + VECTOR_SIZE_CACHE_SECONDS, size)
             return size
 
         cache_hit = cached is not None and cached[0] == collection and now < cached[1]

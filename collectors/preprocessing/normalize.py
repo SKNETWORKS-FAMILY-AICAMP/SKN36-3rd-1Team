@@ -10,7 +10,6 @@ SSOK - 데이터 정제·정규화 및 중복 병합 모듈 (collectors/preproce
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path

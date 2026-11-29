@@ -16,10 +16,9 @@ SSOK - 데이터 정합성 및 품질 전수 검증 스크립트 (scripts/verify
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data" / "processed"
@@ -44,7 +43,7 @@ def run_verification() -> Dict[str, Any]:
     }
 
     print("=================================================================")
-    print("      LifePolicy AI 3차 데이터 정합성 및 품질 전수 검증        ")
+    print("      SSOK 3차 데이터 정합성 및 품질 전수 검증        ")
     print("=================================================================")
 
     # -------------------------------------------------------------
