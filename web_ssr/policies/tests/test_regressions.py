@@ -10,7 +10,7 @@ from django.test import Client, SimpleTestCase, override_settings
 
 from policies import services
 from policies.converters import is_policy_id
-from policies.tests.fixtures import make_item, make_page, patch_get, response, today
+from policies.tests.fixtures import make_item, make_page, patch_get, response
 
 
 def frozen_clock(moment: datetime):
