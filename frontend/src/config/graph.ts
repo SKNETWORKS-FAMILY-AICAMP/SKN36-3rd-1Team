@@ -40,7 +40,8 @@ export const LOGIC_LABEL: Record<string, string> = {
 
 /**
  * 관계의 review_status 표시. 뜻은 docs/data/data_quality_report.md, official_source_crosscheck_report.md 기준.
- * tone: 공식 원문과 대조된 것은 ok, 자동 정리(수동 대조 전)는 muted. 목록에 없는 값은 원래 값을 그대로 보여 준다.
+ * tone: 공식 원문과 대조된 것은 ok, 자동 정리(수동 대조 전)는 muted.
+ * 목록에 없는 값은 원래 값을 그대로 보여 주지 않고, PolicyMap이 '원문 확인 필요'(muted)로 바꿔 보여 준다.
  */
 export const REVIEW_STATUS: Record<string, { label: string; short: string; tone: 'ok' | 'muted' }> = {
   verified: { label: '공식 원문과 대조 확인', short: '원문 대조 확인', tone: 'ok' },

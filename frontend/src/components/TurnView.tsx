@@ -147,7 +147,7 @@ function Answer({ r, onFollowUp, onDemoApply, onAskPolicy }: {
     let active = true;
     import('../graph/loadGraph').then(({ loadGraphDataset }) => loadGraphDataset())
       .then(({ index }) => { if (active) setPolicyIndex(index); })
-      .catch(() => { /* 신청 기간을 확인할 수 없으면 카드에서 안내한다. */ });
+      .catch(() => { /* 그래프를 못 읽으면 정책 카드의 생애단계 칩(StageChips)만 그리지 않는다. 카드의 나머지 내용은 응답으로 그린다. */ });
     return () => { active = false; };
   }, [hasLivePolicies]);
   const view = answerView(r);
