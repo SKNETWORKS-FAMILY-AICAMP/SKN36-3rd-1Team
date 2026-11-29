@@ -866,13 +866,27 @@ def _selected_policy_checks(
     return checks, requirements
 
 
+def _checks_for_generator(checks: list[dict]) -> list[dict]:
+    """Generator(LLM)에 넘길 판정에서 화면 전용 `reason_code`를 뺀다(v1.18).
+
+    LLM은 사람이 읽는 `reason` 문장만으로 충분하다. `missing_age` 같은 내부 코드를 넘기면 답변에 그대로
+    옮겨 쓸 수 있고(CODING_STYLE §3 내부 코드 노출 금지), 내부 상태 검사(_INTERNAL_STATUS)는 이 코드를 모른다.
+    API 응답의 policy_checks에는 코드가 그대로 남는다. 원본 dict는 바꾸지 않는다.
+    """
+    return [
+        {**check, "conditions": [{key: value for key, value in condition.items() if key != "reason_code"}
+                                 for condition in check.get("conditions") or []]}
+        for check in checks
+    ]
+
+
 def _generate_output(
     request: AskRequest, generate_fn: Callable[..., dict], contexts: list[dict], checks: list[dict], profile: dict,
 ) -> GeneratorOutput:
     """Generator를 호출하고 실패를 API 오류 코드로 바꾼 뒤 출력 형식을 검증한다."""
     history = [turn.model_dump() for turn in request.history[-MAX_HISTORY_TURNS:]]
     try:
-        raw = generate_fn(request.question, contexts, checks, history, profile=dict(profile))
+        raw = generate_fn(request.question, contexts, _checks_for_generator(checks), history, profile=dict(profile))
     except JSONDecodeError as exc:
         raise AskError("LLM_OUTPUT_INVALID") from exc
     except (TimeoutError, TimeoutException) as exc:

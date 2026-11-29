@@ -48,12 +48,14 @@ class PipelineReasonCodeTests(unittest.TestCase):
         return run_ask_pipeline(request, search_fn=search, check_fn=check_eligibility,
                                 generate_fn=self.generate, **kwargs)
 
-    def test_checker_code_reaches_response_and_generator_input(self):
+    def test_checker_code_reaches_response_but_not_generator_input(self):
         response = self.ask(age_policy(), None)
         rows = response.policy_checks[0].conditions
         self.assertEqual([(row.field, row.reason_code) for row in rows], [("age", "missing_age"), ("eligibility", None)])
+        # LLM에는 사람이 읽는 사유 문장만 넘긴다. 내부 코드(missing_age 등)가 답변에 옮겨지지 않게 한다.
         generator_rows = self.generate.call_args.args[2][0]["conditions"]
-        self.assertEqual([row["reason_code"] for row in generator_rows], ["missing_age", None])
+        self.assertTrue(all("reason_code" not in row for row in generator_rows))
+        self.assertEqual([row["reason"] for row in generator_rows], [row.reason for row in rows])
 
     def test_unknown_group_code_survives_pipeline_hold(self):
         rows = self.ask(unknown_policy(), 25).policy_checks[0].conditions

@@ -2,7 +2,7 @@
 
 > **버전:** v1.18 · 2026-11-29 (v1.17 · 2026-11-29, v1.16 · 2026-11-29, v1.15 · 2026-11-29, v1.14 · 2026-11-29, v1.13 · 2026-11-28, v1.12 · 2026-11-28, v1.11 · 2026-11-28, v1.10 · 2026-11-28, v1.9 · 2026-11-27, v1.8 · 2026-11-26, v1.7 · 2026-11-26, v1.6 · 2026-11-26, v1.5 · 2026-11-22, v1.4 · 2026-11-17, v1.3 · 2026-11-17, v1.2 · 2026-11-17, v1.1 · 2026-11-10, v1.0 · 2026-11-07)
 > **상태:** **MVP 통합 개발 기준(지인 정리본)**. 이 문서로 개발을 시작하되, 팀 전원 승인·구현·테스트 완료를 의미하지 않는다. 구현 중 변경이 필요하면 변경 사유와 영향 범위를 공유하고 문서·타입·테스트를 함께 수정한다.
-> **v1.18 변경(2026-11-29 — 조건 사유 코드, 강민지, 팀 리뷰 대상):** 응답 `policy_checks[].conditions[]`에 선택 필드 `reason_code`를 더했다(§8.3). 기존 응답과 호환된다(없거나 `null`이면 예전과 같다). 화면은 Checker 사유 문장(`reason`)을 글자 그대로 비교해 '나이 미입력'·'UNKNOWN 그룹'·'구조 오류'·'데이터 품질 보류'를 알아봤는데, 백엔드 문구가 바뀌면 조용히 깨졌다. 이제 Checker가 이 다섯 사유에 `missing_age`·`unknown_group`·`invalid_group`·`quality_requirement`·`quality_hold` 중 하나를 붙이고(값 목록은 `backend/eligibility/checker.py` `REASON_CODES` 한 곳), 그 밖의 사유는 `null`이다. 화면은 코드가 있으면 코드로, 없으면 지금처럼 문장으로 판단한다(fallback, `frontend/src/config/checkerReasons.ts`). 요청 필드·판정(`status`)·사유 문구·오류 코드는 바뀌지 않는다. §4.3 「조건 항목의 추가 키」 문장도 이 필드에 맞춰 고쳤다.
+> **v1.18 변경(2026-11-29 — 조건 사유 코드, 강민지, 팀 리뷰 대상):** 응답 `policy_checks[].conditions[]`에 선택 필드 `reason_code`를 더했다(§8.3). 기존 응답과 호환된다(없거나 `null`이면 예전과 같다). 화면은 Checker 사유 문장(`reason`)을 글자 그대로 비교해 '나이 미입력'·'UNKNOWN 그룹'·'구조 오류'·'데이터 품질 보류'를 알아봤는데, 백엔드 문구가 바뀌면 조용히 깨졌다. 이제 Checker가 이 다섯 사유에 `missing_age`·`unknown_group`·`invalid_group`·`quality_requirement`·`quality_hold` 중 하나를 붙이고(값 목록은 `backend/eligibility/checker.py` `REASON_CODES` 한 곳), 그 밖의 사유는 `null`이다. 화면은 코드가 있으면 코드로, 없으면 지금처럼 문장으로 판단한다(fallback, `frontend/src/config/checkerReasons.ts`). 요청 필드·판정(`status`)·사유 문구·오류 코드는 바뀌지 않는다. §4.3 「조건 항목의 추가 키」 문장도 이 필드에 맞춰 고쳤다. `reason_code`는 화면 전용이며 Generator(LLM) 입력에서는 뺀다(내부 코드가 답변에 옮겨지지 않게).
 >
 > **v1.17 변경(2026-11-29 — 문서 정합 정리, 강민지, 팀 리뷰 대상):** 요청·응답 필드와 오류 코드는 바뀌지 않는다. 지금 코드와 맞지 않던 문장을 고쳤다: §8 실행 표의 백엔드 명령을 README와 같게(`--reload` 제거), 60초 제한 설명에 v1.16 요청 전체 마감(55초)을 반영, React `client.ts`가 오류 응답의 `detail.code`를 읽는다는 사실 반영, §11 제목을 실제 표 범위(T01~T26)로 맞춤. v1.9 변경 블록에 날짜를 적었다.
 >
@@ -565,7 +565,7 @@ React는 답변 본문 `[1]`을 **`citations[0]`**에 대응시킨다.
   - 우선순위: 품질 보류 문구가 덧붙은 행은 `quality_hold`다. 단, `unknown_group`·`invalid_group`·`quality_requirement` 행은 행의 첫 사유라 그 코드를 유지한다. 나이 미입력 행에 품질 보류 문구가 붙으면 `quality_hold`로 바뀐다(입력만으로 해결되지 않음).
   - `null`(또는 생략): 위 다섯 사유가 아니다. 판정 결과나 사유의 심각도를 뜻하지 않으며, 그룹 종합 결과 행·조건 구조 없음·소득·가구 원문 확인·Pipeline이 만든 행(선택 정책 지역 불일치 등)은 모두 `null`이다. v1.17 이전 서버 응답과 React 예시 응답에는 이 필드가 없을 수 있다.
   - 화면 fallback: React는 `reason_code`가 있으면 그 값으로 판단하고, `null`·생략이면 예전처럼 `frontend/src/config/checkerReasons.ts`의 문장과 비교한다. 모르는 코드는 다섯 종류 어디에도 해당하지 않는 것으로 본다. 내부 보류 문장을 화면에서 지울 때는 코드가 있어도 같은 파일의 문장을 쓴다(못 지우면 원래 사유를 그대로 두고 '공식 공고 확인' 안내만 붙인다).
-  - 화면용 조건 요약(위)으로 사유를 합친 행은 이은 원본 행들의 `reason_code`가 모두 같을 때만 그 값을 갖고, 다르면 `null`이다. Generator 입력의 같은 정책 `conditions`에도 같은 값이 들어간다.
+  - 화면용 조건 요약(위)으로 사유를 합친 행은 이은 원본 행들의 `reason_code`가 모두 같을 때만 그 값을 갖고, 다르면 `null`이다. `reason_code`는 화면 전용이라 Generator(LLM) 입력에서는 뺀다. LLM은 `reason` 문장만 받는다(내부 코드가 답변에 옮겨지지 않게).
   - 대조 테스트: `tests/unit/test_checker_reason_code.py`(Checker·스키마), `tests/integration/test_reason_code_api.py`(Pipeline·HTTP), `tests/unit/test_shared_constants.py`(백엔드 ↔ 프런트 코드 값·문장).
 - `policy_name`: 검색 결과의 `policy_name`.
 - `agency`: `graph.policy.agency` 또는 `graph.policy.organization` → `graph.organizations[]`의 실제 기관명 속성 → 없으면 `""`. **없는 기관명 생성 금지**.
