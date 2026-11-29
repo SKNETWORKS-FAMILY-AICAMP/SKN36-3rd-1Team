@@ -71,7 +71,8 @@ class TestFrontendCheckerWording(unittest.TestCase):
                 self.assertTrue(any(reason.startswith(prefix) for prefix in prefixes), reason)
 
     def test_missing_age_reason_matches_checker(self):
-        frontend = ts_string(ts_source("src/components/TurnView.tsx"), r"MISSING_INPUT_REASON[^=]*= \{ age: '([^']+)'")
+        # 화면이 비교하는 Checker 사유 문장은 config/checkerReasons.ts 한 곳에 모여 있다(TurnView는 그 상수를 쓴다).
+        frontend = ts_string(ts_source("src/config/checkerReasons.ts"), r"missingAge: '([^']+)'")
         result = checker.check_eligibility({"age": None, "region": None, "income": None}, group_policy("AND"))
         self.assertEqual(result["conditions"][0]["reason"], frontend)
 
