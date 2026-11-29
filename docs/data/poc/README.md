@@ -1,6 +1,6 @@
 # docs/data/poc — 기술 PoC, 아키텍처 설계 및 검색 평가 보고서
 
-> **위치**: `LifePolicy AI/docs/data/poc/`  
+> **위치**: `docs/data/poc/`  
 > **상위 가이드**: [docs/data 허브](../README.md) | [docs 전체 인덱스](../../README.md) | [시스템 아키텍처](../../architecture/README.md)
 
 ---

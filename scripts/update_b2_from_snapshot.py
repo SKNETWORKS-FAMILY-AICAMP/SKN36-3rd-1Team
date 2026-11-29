@@ -61,6 +61,7 @@ FINAL_POINTS = 1139
 # 호스트 포트 하나만 허용한다.
 SHARED_QDRANT_PORTS = frozenset({6333, 6334})
 ISOLATED_QDRANT_PORT = 56446
+CLIENT_TIMEOUT_SECONDS = 30  # Qdrant 클라이언트 요청 시간 제한
 # pr29 snapshot(b2-v1.12.4.snapshot)을 만든 서버 버전. 다른 버전 서버에는 쓰지 않는다.
 EXPECTED_QDRANT_VERSION = "1.12.4"
 API_KEY_ENV = "QDRANT_API_KEY"
@@ -126,7 +127,7 @@ def make_isolated_client(url: str, environ=None):
     require_isolated_url(url)
     api_key = read_api_key(environ)
     from qdrant_client import QdrantClient
-    return QdrantClient(url=url, api_key=api_key, timeout=30)
+    return QdrantClient(url=url, api_key=api_key, timeout=CLIENT_TIMEOUT_SECONDS)
 
 
 def server_collections(client) -> list[str]:

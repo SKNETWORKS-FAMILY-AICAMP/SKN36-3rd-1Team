@@ -38,6 +38,7 @@ from scripts import update_r3_collections as qdrant_r3  # noqa: E402
 ENV = profiles.environment("build")
 ISOLATED_BOLT_PORT = ENV["bolt_port"]
 PASSWORD_ENV = ENV["neo4j_password_env"]
+NEO4J_CONNECTION_TIMEOUT_SECONDS = 5  # 격리 Neo4j 연결 시간 제한
 NEO4J_USER = lnr.NEO4J_USER
 NEO4J_DATABASE = lnr.NEO4J_DATABASE
 
@@ -62,7 +63,7 @@ def make_isolated_driver(url: str, environ=None):
     require_isolated_bolt_url(url)
     password = qdrant_r3.read_secret(PASSWORD_ENV, environ)
     from neo4j import GraphDatabase
-    driver = GraphDatabase.driver(url, auth=(NEO4J_USER, password), connection_timeout=5)
+    driver = GraphDatabase.driver(url, auth=(NEO4J_USER, password), connection_timeout=NEO4J_CONNECTION_TIMEOUT_SECONDS)
     try:
         driver.verify_connectivity()
     except Exception:
@@ -75,7 +76,7 @@ def check_auth_enforced(url: str) -> bool:
     require_isolated_bolt_url(url)
     from neo4j import GraphDatabase
     from neo4j.exceptions import AuthError
-    driver = GraphDatabase.driver(url, auth=(NEO4J_USER, secrets.token_hex(16)), connection_timeout=5)
+    driver = GraphDatabase.driver(url, auth=(NEO4J_USER, secrets.token_hex(16)), connection_timeout=NEO4J_CONNECTION_TIMEOUT_SECONDS)
     try:
         driver.verify_connectivity()
     except AuthError:

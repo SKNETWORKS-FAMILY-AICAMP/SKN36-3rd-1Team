@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import requests
 
 BASE_DIR = Path(__file__).resolve().parents[1]
+REQUEST_TIMEOUT_SECONDS = 30  # Qdrant REST 요청 1건 시간 제한
 sys.path.insert(0, str(BASE_DIR))
 from scripts.load_candidate_neo4j import KST, load_db_settings, validate_package
 
@@ -41,7 +42,7 @@ class QdrantHttp:
 
     def request(self, method: str, suffix: str = "", payload: dict | None = None, missing_ok: bool = False) -> dict | None:
         try:
-            response = self.session.request(method, self.base + suffix, json=payload, timeout=30)
+            response = self.session.request(method, self.base + suffix, json=payload, timeout=REQUEST_TIMEOUT_SECONDS)
             if missing_ok and response.status_code == 404:
                 return None
             response.raise_for_status()

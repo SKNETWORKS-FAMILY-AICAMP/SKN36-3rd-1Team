@@ -1,6 +1,6 @@
 # docs/architecture — 시스템 아키텍처 및 데이터 흐름 명세
 
-> **위치**: `LifePolicy AI/docs/architecture/`  
+> **위치**: `docs/architecture/`  
 > **역할**: SSOK 서비스의 전체 시스템 구조, 계층별 설계, GraphRAG 하이브리드 검색 및 데이터 파이프라인 아키텍처 관리  
 > **상위 가이드**: [docs 전체 인덱스](../README.md) | [PRD](../product/PRD.md) | [CODING_STYLE](../development/CODING_STYLE.md)
 

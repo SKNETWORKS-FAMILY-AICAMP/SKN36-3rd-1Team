@@ -1,6 +1,6 @@
 # docs/development/experiments — 모델 및 청킹 실험 데이터 아카이브
 
-> **위치**: `LifePolicy AI/docs/development/experiments/`  
+> **위치**: `docs/development/experiments/`  
 > **역할**: 시맨틱 청킹(Semantic Chunking) 및 대규모 임베딩 모델 A/B 테스트의 세부 실행 결과 로그 보관  
 > **상위 가이드**: [docs/development 인덱스](../README.md) | [docs 전체 인덱스](../../README.md)
 

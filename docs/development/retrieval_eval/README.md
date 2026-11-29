@@ -1,6 +1,6 @@
 # docs/development/retrieval_eval — 검색 성능 벤치마크 평가 데이터셋
 
-> **위치**: `LifePolicy AI/docs/development/retrieval_eval/`  
+> **위치**: `docs/development/retrieval_eval/`  
 > **역할**: 하이브리드 RAG 검색 엔진 및 임베딩 모델의 품질 회귀(Regression)를 방지하기 위한 벤치마크 평가셋 관리  
 > **상위 가이드**: [docs/development 인덱스](../README.md) | [docs 전체 인덱스](../../README.md)
 

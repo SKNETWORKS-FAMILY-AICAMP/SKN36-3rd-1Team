@@ -40,12 +40,18 @@ BOKJIRO_2026_DIR = STAGING_DIR / "bokjiro_2026"
 CANDIDATE_DIR = BASE_DIR / "data" / "releases" / "v1.4.0-candidate"
 KST = timezone(timedelta(hours=9))
 
+def read_jsonl(path: Path) -> list[dict]:
+    """JSONL을 줄 단위로 읽고 파일을 바로 닫는다(빈 줄은 건너뜀)."""
+    with path.open(encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream if line.strip()]
+
+
 def read_batch_jsonl(name: str) -> list[dict]:
     """복지로 2026 묶음 파일을 읽는다. 묶음이 없으면 빈 목록이다."""
     path = BOKJIRO_2026_DIR / name
     if not path.is_file():
         return []
-    return [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
+    return read_jsonl(path)
 
 
 def get_file_sha256(path: Path) -> str:
@@ -261,8 +267,7 @@ def build_candidate_release():
     existing_oids = {p["official_id"] for p in policies}
 
     new_policies = []
-    staged_policies = [json.loads(line) for line in
-                       (STAGING_DIR / "policies.jsonl").open(encoding="utf-8") if line.strip()]
+    staged_policies = read_jsonl(STAGING_DIR / "policies.jsonl")
     # 복지로 2026 묶음은 레코드의 생애단계·대상집단·분류를 표준 매핑에 등록한다.
     for sp in read_batch_jsonl("policies.jsonl"):
         POLICY_LIFESTAGES_MAP[sp["policy_id"]] = [f"LIFESTAGE_{stage}" for stage in sp["life_stages"]]
@@ -345,8 +350,7 @@ def build_candidate_release():
 
     existing_dids = {d["document_id"] for d in documents}
     new_docs = []
-    staged_documents = [json.loads(line) for line in
-                        (STAGING_DIR / "documents.jsonl").open(encoding="utf-8") if line.strip()]
+    staged_documents = read_jsonl(STAGING_DIR / "documents.jsonl")
     for sd in staged_documents + read_batch_jsonl("documents.jsonl"):
         assert sd["document_id"] not in existing_dids, f"Document ID 충돌 감지: {sd['document_id']}"
         assert sd.get("verification_status"), f"검증 상태 누락: {sd['document_id']}"
@@ -590,8 +594,7 @@ def build_candidate_release():
     existing_cids = {c["chunk_id"] for c in chunks}
     doc_status = {d["document_id"]: d["verification_status"] for d in new_docs}
     new_chunks = []
-    staged_chunks = [json.loads(line) for line in
-                     (STAGING_DIR / "payload_chunks.jsonl").open(encoding="utf-8") if line.strip()]
+    staged_chunks = read_jsonl(STAGING_DIR / "payload_chunks.jsonl")
     for sc in staged_chunks + read_batch_jsonl("payload_chunks.jsonl"):
         assert sc["chunk_id"] not in existing_cids, f"Chunk ID 충돌 감지: {sc['chunk_id']}"
         existing_cids.add(sc["chunk_id"])

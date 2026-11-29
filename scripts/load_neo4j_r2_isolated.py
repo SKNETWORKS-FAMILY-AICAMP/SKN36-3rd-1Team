@@ -54,6 +54,7 @@ EXPECTED_NEO4J_EDITION = "community"
 # restore_final_v140와 같은 기준: (정책, 문서, 릴리스 청크, B2 청크, 노드, 관계, REQUIRES_CONDITION)
 EXPECTED_COUNTS = restore.EXPECTED
 LOAD_BATCH_SIZE = 128                 # restore_final_v140 적재와 같은 값
+NEO4J_CONNECTION_TIMEOUT_SECONDS = 5  # 격리 Neo4j 연결 시간 제한
 # #91 Qdrant 최종(1,139 Point) 전체 벡터 digest — 10단계 기록(10-dry-complete.json)
 QDRANT_R2_POINTS = 1139
 QDRANT_R2_VECTOR_DIGEST = "8577c3c8698fcb891fb35544eac01ec02066fb5c2ef0313d15b6a26e576da3d3"
@@ -93,7 +94,7 @@ def make_isolated_driver(url: str, environ=None):
     require_isolated_bolt_url(url)
     password = read_password(environ)
     from neo4j import GraphDatabase
-    driver = GraphDatabase.driver(url, auth=(NEO4J_USER, password), connection_timeout=5)
+    driver = GraphDatabase.driver(url, auth=(NEO4J_USER, password), connection_timeout=NEO4J_CONNECTION_TIMEOUT_SECONDS)
     try:
         driver.verify_connectivity()
     except Exception:
@@ -107,7 +108,7 @@ def check_auth_enforced(url: str) -> bool:
     require_isolated_bolt_url(url)
     from neo4j import GraphDatabase
     from neo4j.exceptions import AuthError
-    driver = GraphDatabase.driver(url, auth=(NEO4J_USER, secrets.token_hex(16)), connection_timeout=5)
+    driver = GraphDatabase.driver(url, auth=(NEO4J_USER, secrets.token_hex(16)), connection_timeout=NEO4J_CONNECTION_TIMEOUT_SECONDS)
     try:
         driver.verify_connectivity()
     except AuthError:

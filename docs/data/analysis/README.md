@@ -1,6 +1,6 @@
 # docs/data/analysis — 정책 데이터셋 분포 및 통계 분석 보고서
 
-> **위치**: `LifePolicy AI/docs/data/analysis/`  
+> **위치**: `docs/data/analysis/`  
 > **상위 가이드**: [docs/data 허브](../README.md) | [docs 전체 인덱스](../../README.md) | [PRD](../../product/PRD.md)
 
 ---

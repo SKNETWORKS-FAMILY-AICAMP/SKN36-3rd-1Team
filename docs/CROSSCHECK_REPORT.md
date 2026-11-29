@@ -3,7 +3,7 @@
 > **문서 버전:** 1.0  
 > **작성 기준일:** 2026-11-04 (KST)  
 > **담당자:** 데이터 / API / README 담당 (장반석)  
-> **비교 대상:** `LifePolicy AI/data/processed/policies_verified_sample.jsonl` (기존 GPT 수집 샘플 6건)  
+> **비교 대상:** `data/processed/policies_verified_sample.jsonl` (기존 GPT 수집 샘플 6건)  
 > **검증 대상:** 본 에이전트가 직접 수집·검증한 공식 원형 파일 15건 및 정제 레코드 10건
 
 ---

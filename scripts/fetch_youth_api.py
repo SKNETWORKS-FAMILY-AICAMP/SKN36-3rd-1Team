@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 from collectors.api._common import USER_AGENT  # noqa: E402
 
 URL = 'https://www.youthcenter.go.kr/opi/youthPlcyList.do'
+REQUEST_TIMEOUT_SECONDS = 30  # 온통청년 API 요청 1건 시간 제한
 
 def main():
     parser=argparse.ArgumentParser()
@@ -24,7 +25,7 @@ def main():
     if not key:
         raise SystemExit('YOUTH_CENTER_API_KEY 환경변수에 발급받은 인증키를 설정하세요.')
     params={'openApiVlak':key,'pageIndex':args.page,'display':args.display,'query':args.query}
-    r=requests.get(URL,params=params,timeout=30,headers={'User-Agent':USER_AGENT})
+    r=requests.get(URL,params=params,timeout=REQUEST_TIMEOUT_SECONDS,headers={'User-Agent':USER_AGENT})
     r.raise_for_status()
     content_type=r.headers.get('content-type','')
     if '<html' in r.text[:500].lower() or 'text/html' in content_type:
