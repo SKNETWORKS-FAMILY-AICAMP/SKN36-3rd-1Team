@@ -49,6 +49,8 @@ BUILD_PROJECT = ENV["project"]
 BUILD_SERVICES = profiles.services_for("build")
 ISOLATED_QDRANT_PORT = ENV["qdrant_port"]
 API_KEY_ENV = ENV["qdrant_key_env"]
+CLIENT_TIMEOUT_SECONDS = 30  # Qdrant 클라이언트 요청 시간 제한
+SCROLL_PAGE_SIZE = 128      # 컬렉션 대조 시 한 번에 읽는 point 수
 R3_COLLECTION_NAMES = frozenset(spec["collection"] for spec in profiles.R3_COLLECTIONS.values())
 UPLOAD_TIMEOUT_SECONDS = 300
 WRITABLE_STATES = frozenset({"payload_pending", "delete_pending"})
@@ -105,7 +107,7 @@ def make_isolated_client(url: str, environ=None):
     require_isolated_url(url)
     api_key = read_secret(API_KEY_ENV, environ)
     from qdrant_client import QdrantClient
-    return QdrantClient(url=url, api_key=api_key, timeout=30)
+    return QdrantClient(url=url, api_key=api_key, timeout=CLIENT_TIMEOUT_SECONDS)
 
 
 def server_collections(client) -> list[str]:
@@ -134,7 +136,7 @@ def require_isolated_server(client) -> list[str]:
 def scan_collection(client, collection: str) -> dict[str, dict[str, Any]]:
     records, offset = {}, None
     while True:
-        points, offset = client.scroll(collection, offset=offset, limit=128, with_payload=True, with_vectors=True)
+        points, offset = client.scroll(collection, offset=offset, limit=SCROLL_PAGE_SIZE, with_payload=True, with_vectors=True)
         records.update({str(p.id): {"payload": p.payload or {}, "vector": p.vector} for p in points})
         if offset is None:
             return records

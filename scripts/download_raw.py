@@ -163,6 +163,7 @@ DOWNLOAD_TARGETS = [
 ]
 
 REQUEST_DELAY_SECONDS = 1.0
+DOWNLOAD_TIMEOUT_SECONDS = 15        # 원문 1건 다운로드 요청 시간 제한
 
 
 def looks_like(item_type: str, content_type: str, content: bytes) -> bool:
@@ -207,7 +208,7 @@ def download(item: dict, session: requests.Session, force: bool) -> dict:
         return entry
 
     try:
-        r = session.get(item["url"], headers=req_headers, timeout=15)
+        r = session.get(item["url"], headers=req_headers, timeout=DOWNLOAD_TIMEOUT_SECONDS)
         entry["http_status"] = r.status_code
         if r.status_code != 200:
             entry["error_message"] = f"HTTP {r.status_code}"

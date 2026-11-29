@@ -14,6 +14,7 @@ from database.qdrant import store
 from scripts import runpod_embed as worker
 
 RUN_ID = "RUN_ISSUE41_RUNPOD"
+CLIENT_TIMEOUT_SECONDS = 30  # Qdrant 클라이언트 요청 시간 제한
 
 
 def source_data():
@@ -186,7 +187,7 @@ def main():
     if args.mode == "export" and args.execute: parser.error("Export never writes DB")
     if args.mode == "import" and args.results is None: parser.error("--results is required")
     from qdrant_client import QdrantClient
-    client = QdrantClient(url=args.url, timeout=30)
+    client = QdrantClient(url=args.url, timeout=CLIENT_TIMEOUT_SECONDS)
     try:
         if args.mode == "export": result = export_package(client, args.package)
         elif args.execute:

@@ -50,6 +50,9 @@ NEO4J_URI = "bolt://127.0.0.1:56587"
 NEO4J_USER = "neo4j"
 NEO4J_DATABASE = "neo4j"
 QDRANT_KEY_ENV = "ISSUE91_VERIFY_QDRANT_API_KEY"
+CLIENT_TIMEOUT_SECONDS = 30            # Qdrant 클라이언트 요청 시간 제한
+NEO4J_CONNECTION_TIMEOUT_SECONDS = 5   # Neo4j 연결 시간 제한
+HEALTH_CHECK_TIMEOUT_SECONDS = 5       # Qdrant 상태 확인 요청 시간 제한
 NEO4J_PASSWORD_ENV = "ISSUE91_VERIFY_NEO4J_PASSWORD"
 # 이 값과 같은 검증용 비밀값은 거부한다 (#91 원본·공유 DB 인증값 재사용 금지)
 FOREIGN_SECRET_ENVS = ("QDRANT_API_KEY", "ISSUE91_NEO4J_PASSWORD", "NEO4J_PASSWORD")
@@ -184,12 +187,12 @@ def verify_docker_ownership(docker: Callable[[list[str]], str] = run_docker, *, 
 # ---------------------------------------------------------------------------
 def make_qdrant_client(values: dict[str, str]):
     from qdrant_client import QdrantClient
-    return QdrantClient(url=QDRANT_URL, api_key=values["qdrant"], timeout=30)
+    return QdrantClient(url=QDRANT_URL, api_key=values["qdrant"], timeout=CLIENT_TIMEOUT_SECONDS)
 
 
 def make_neo4j_driver(password: str):
     from neo4j import GraphDatabase
-    driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, password), connection_timeout=5)
+    driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, password), connection_timeout=NEO4J_CONNECTION_TIMEOUT_SECONDS)
     try:
         driver.verify_connectivity()
     except Exception:
@@ -202,7 +205,7 @@ def check_qdrant_auth(http_get=None, *, url: str = QDRANT_URL) -> int:
     if http_get is None:
         import requests
         http_get = requests.get
-    status = getattr(http_get(f"{url}/collections", timeout=5), "status_code", None)
+    status = getattr(http_get(f"{url}/collections", timeout=HEALTH_CHECK_TIMEOUT_SECONDS), "status_code", None)
     if status != 401:
         raise IsolationError(f"키 없는 Qdrant 요청이 401이 아닙니다 (HTTP {status})")
     return status
