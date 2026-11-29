@@ -17,6 +17,8 @@
 
 팀원 로컬 실행은 아래 최종 DB 복원 가이드를 따릅니다.
 
+`build_handoff_package.py`는 `python scripts/build_handoff_package.py`로 실행할 때만 `data/handoff/`(neo4j·qdrant 파일 15개)를 다시 쓴다. import만 해서는 아무것도 쓰지 않는다(`main()`과 `__main__` 가드). 인자·출력 경로·출력 내용은 이전과 같다.
+
 `build_handoff_package.py`가 생성한 `load_neo4j.py`를 실행하기 전에 현재 셸에 `NEO4J_PASSWORD` 환경 변수를 설정하세요. 이 적재 스크립트는 `.env`를 자동으로 읽지 않습니다.
 
 ## 관련 문서
