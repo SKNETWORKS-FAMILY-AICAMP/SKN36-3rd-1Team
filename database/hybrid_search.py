@@ -122,6 +122,10 @@ QUALITY_REGION_GRANULARITY = "SUSPECTED_REGION_GRANULARITY_LOST"
 QUALITY_REGION_DETAIL = "REGION_LIMITED_TO_MUNICIPALITY"
 QUALITY_SEARCH_REGION = "SEARCH_REGION_REQUIRES_REVIEW"
 QUALITY_REVIEW_STATUS_OVERCLAIM = "SUSPECTED_REVIEW_STATUS_OVERCLAIM"
+# 정적 품질 목록(data_quality_flags)을 적용하지 못함. 정책별 보류 신호가 빠졌으므로 전체 보류한다.
+QUALITY_STATIC_FLAGS_UNAVAILABLE = "STATIC_QUALITY_FLAGS_UNAVAILABLE"
+# 이 상태면 목록을 적용하지 못한 것. not_applicable(목록이 없는 데이터 버전)은 기존 동작 그대로 둔다.
+STATIC_FLAGS_UNAVAILABLE_STATUSES = ("stale", "missing")
 # 경고 코드별 메타: severity / evidence_level(근거 종류) / verification(검증 상태) / affects(판정 영향 항목)
 #   / blocks_auto_eligibility(자동 판정 보류 필요). 공식 원문 검증은 모두 하지 않았다.
 QUALITY_CODE_META: dict[str, dict[str, Any]] = {
@@ -153,6 +157,9 @@ QUALITY_CODE_META: dict[str, dict[str, Any]] = {
                             "affects": ["region"], "blocks_auto_eligibility": True},
     QUALITY_REVIEW_STATUS_OVERCLAIM: {"severity": "low", "evidence_level": "graph_metadata", "verification": "suspected",
                                       "affects": [], "blocks_auto_eligibility": False},
+    QUALITY_STATIC_FLAGS_UNAVAILABLE: {"severity": "high", "evidence_level": "static_flags_status",
+                                       "verification": "not_applied", "affects": ["all"],
+                                       "blocks_auto_eligibility": True},
     # 정적 목록(data_quality_flags) 코드: 심각도·근거 수준은 목록 값을 그대로 쓴다
     "EMPLOYMENT_NOT_MODELED": {"affects": ["employment"], "blocks_auto_eligibility": True},
     "AGE_SOURCE_GRAPH_MISMATCH": {"affects": ["age"], "blocks_auto_eligibility": True},
@@ -1008,6 +1015,9 @@ def combine_policy_evidence(search_result: dict[str, Any], graph_context: dict[s
     contexts = graph_context.get("policies", {})
     static = dqf.load_flags()                     # manifest가 다르면 적용하지 않는다 (status=stale)
     static_status = dqf.status_summary(static)
+    # 목록을 적용하지 못하면 flags_by_policy가 비어 정책별 보류(연령 표기 오류 등)가 사라진다.
+    # 최상위 warnings 문자열만으로는 판정이 막히지 않으므로 정책마다 전체 보류 경고를 붙인다.
+    static_unavailable = static_status["status"] in STATIC_FLAGS_UNAVAILABLE_STATUSES
     grouped: dict[str, dict[str, Any]] = {}
     unlinked: list[dict[str, Any]] = []
     for hit in sorted(search_result.get("hits", []), key=lambda item: item["rank"]):
@@ -1036,6 +1046,14 @@ def combine_policy_evidence(search_result: dict[str, Any], graph_context: dict[s
             for hit in entry["evidence"]}
         entry["data_quality"] = assess_policy_data_quality(        # 추가 키 (기존 키·순서는 그대로)
             context, static["flags_by_policy"].get(entry["policy_id"]) if context is not None else None)
+        if static_unavailable and context is not None:
+            entry["data_quality"]["warnings"].append(_annotate({
+                "code": QUALITY_STATIC_FLAGS_UNAVAILABLE, "level": "caution",
+                "static_flags_status": static_status["status"],
+                "message": (f"정적 데이터 품질 목록 미적용({static_status['status']}): 이 정책의 원문·인계 대조 경고를 "
+                            "확인하지 못해 자동 판정 보류"),
+            }))
+            entry["data_quality"].update(_hold_summary(entry["data_quality"]["warnings"]))
         if search_result.get("region_search") is not None:
             matches = [hit["region_match"] for hit in entry["evidence"] if "region_match" in hit]
             entry["region_search"] = {

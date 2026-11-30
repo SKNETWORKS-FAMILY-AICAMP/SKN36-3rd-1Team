@@ -19,6 +19,7 @@
   있는 항목은 내보내지 않는다. 단서까지 이어 붙인 값 전체에 같은 규칙을 적용하고, 걸리면 항목 전체를 뺀다.
   기준이 없다는 뜻의 값으로 null을 대신 채우지 않는다.
 - 데이터 품질 경고 중 원문 자체의 표기 오류(SOURCE_AGE_ERROR_MARK)가 있는 항목은 검수 기록이 있어도 내보내지 않는다.
+  정적 품질 목록을 적용하지 못한 응답(STATIC_QUALITY_FLAGS_UNAVAILABLE)은 그 경고 여부를 알 수 없으므로 같은 항목을 내보내지 않는다.
   그래프·Checker 쪽 경고(자동 판정 보류)는 원문 기준의 부재가 아니므로 원문 발췌를 막지 않는다.
 - 검색 계층의 evidence_document_check가 MISMATCH인 문서(그래프상 그 정책의 근거 문서가 아님)의 청크는 쓰지 않는다.
 - 검수 값은 숫자 경계까지 맞아야 한다(원문 '150만원'에 검수 값 '50만원'은 불일치). 형식이 잘못된 기록은 건너뛴다.
@@ -82,6 +83,9 @@ _PLACEHOLDER_VALUES = frozenset({"제한없음", "무관", "해당없음", "없�
 _COLLECTOR_MARK = re.compile(r"미상|표기\s*오류|0\s*[~∼〜]\s*0\s*세|0원\s*[~∼〜]\s*0원|제한여부\s*[:：]")
 # 원문 자체의 표기 오류를 뜻하는 품질 경고 → 그 항목은 원문 발췌도 내보내지 않는다.
 SOURCE_TEXT_ERROR_CODES = {"SOURCE_AGE_ERROR_MARK": "age"}
+# 정적 품질 목록을 적용하지 못했다는 경고(database.hybrid_search.QUALITY_STATIC_FLAGS_UNAVAILABLE).
+# 이때는 위 원문 표기 오류 경고가 있는지 알 수 없으므로, 그 경고가 막는 분류를 모든 정책에서 막는다(#197).
+STATIC_FLAGS_UNAVAILABLE_CODE = "STATIC_QUALITY_FLAGS_UNAVAILABLE"
 # 검수 기록의 label(자유 표기)을 분류할 때 REQUIREMENT_KEYS에 없으면 쓰는 보조 규칙.
 _LABEL_CATEGORY = ((re.compile(r"연령|나이"), "age"), (re.compile(r"소득"), "income"))
 DOCUMENT_CHECK_MISMATCH = "MISMATCH"
@@ -247,9 +251,11 @@ def _blocked_categories(data_quality: dict | None) -> set[str]:
     warnings = data_quality.get("warnings") if isinstance(data_quality, dict) else None
     if not isinstance(warnings, list):
         return set()
-    return {SOURCE_TEXT_ERROR_CODES[warning["code"]] for warning in warnings
-            if isinstance(warning, dict) and isinstance(warning.get("code"), str)
-            and warning["code"] in SOURCE_TEXT_ERROR_CODES}
+    codes = {warning["code"] for warning in warnings
+             if isinstance(warning, dict) and isinstance(warning.get("code"), str)}
+    if STATIC_FLAGS_UNAVAILABLE_CODE in codes:
+        return set(SOURCE_TEXT_ERROR_CODES.values())
+    return {SOURCE_TEXT_ERROR_CODES[code] for code in codes if code in SOURCE_TEXT_ERROR_CODES}
 
 
 def official_requirements(
