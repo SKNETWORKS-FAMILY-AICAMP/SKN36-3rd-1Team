@@ -38,7 +38,7 @@ from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import BASE_DIR, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
+from _common import BASE_DIR, ERROR_TEXT_MAX_CHARS, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import application_url_or_none
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -52,7 +52,6 @@ DEFAULT_DETAIL_URL = "https://api.odcloud.kr/api/gov24/v3/serviceDetail"
 DEFAULT_COND_URL = "https://api.odcloud.kr/api/gov24/v3/supportConditions"
 REQUEST_TIMEOUT_SECONDS = 45    # 응답 대기 시간 (접속 시간은 _common.CONNECT_TIMEOUT_SECONDS)
 PAGE_INTERVAL_SECONDS = 0.3     # 페이지 요청 사이 대기
-ERROR_TEXT_MAX_CHARS = 200      # summary["errors"]에 남기는 오류 문장 길이
 
 # Swagger supportConditions_model 정의에 따른 JA 코드 한글 명칭
 JA_CODE_DEFINITIONS: Dict[str, Tuple[str, str, str]] = {
@@ -155,7 +154,7 @@ def fetch_api_json(url: str, params: Dict[str, Any], logger: logging.Logger,
     try:
         data = r.json()
     except Exception as e:
-        raise RuntimeError(f"Non-JSON response from {url}: {r.text[:200]}") from e
+        raise RuntimeError(f"Non-JSON response from {url}: {r.text[:ERROR_TEXT_MAX_CHARS]}") from e
 
     return data
 

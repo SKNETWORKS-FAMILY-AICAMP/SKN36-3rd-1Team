@@ -23,6 +23,8 @@ RAW_ROOT = BASE_DIR / "data" / "raw"
 KST = timezone(timedelta(hours=9))
 # 모든 수집기·수집 스크립트가 이 값 하나를 쓴다. 브라우저로 위장하지 않고 학습용 프로젝트임을 밝힌다.
 USER_AGENT = "SSOK-academic-project/0.4 (SKN36 bootcamp)"
+# 실행 기록(summary["errors"])·로그에 남기는 오류 문장 길이. 모든 수집기가 이 값 하나를 쓴다.
+ERROR_TEXT_MAX_CHARS = 200
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
@@ -125,7 +127,7 @@ def http_get(url: str, params: dict[str, Any], *, logger: logging.Logger, timeou
                 return r
             last_error = f"HTTP {r.status_code}" + ("" if retriable else f": {r.text[:300]}")
         last_error = mask_secrets(last_error, *secrets)
-        logger.warning("request failed (attempt %d/%d): %s", attempt, max_retries, last_error[:200])
+        logger.warning("request failed (attempt %d/%d): %s", attempt, max_retries, last_error[:ERROR_TEXT_MAX_CHARS])
         if not retriable or attempt == max_retries:
             break
         time.sleep(backoff * 2 ** (attempt - 1))
