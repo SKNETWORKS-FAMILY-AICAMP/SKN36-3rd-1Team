@@ -164,16 +164,27 @@ DOWNLOAD_TARGETS = [
 
 REQUEST_DELAY_SECONDS = 1.0
 DOWNLOAD_TIMEOUT_SECONDS = 15        # 원문 1건 다운로드 요청 시간 제한
+PDF_SIGNATURE = b"%PDF"
+PDF_SIGNATURE_SEARCH_BYTES = 1024    # PDF 규격상 %PDF 머리글은 처음 1024바이트 안에 있으면 된다
+HWP5_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")   # HWP 5.0(OLE 복합 문서)
+HWPX_SIGNATURE = b"PK"                       # HWPX(zip)
 
 
 def looks_like(item_type: str, content_type: str, content: bytes) -> bool:
-    """응답이 기대한 형식인지. 서버가 200으로 오류 페이지를 돌려주는 경우를 거른다."""
+    """응답이 기대한 형식인지. 서버가 200으로 오류 페이지를 돌려주는 경우를 거른다.
+
+    pdf·hwp는 Content-Type이 아니라 파일 내용의 시그니처로 본다. 오류 HTML도 Content-Type은
+    application/pdf로 올 수 있어서, 헤더만 믿으면 오류 페이지가 원본을 덮는다.
+    모르는 형식은 저장하지 않는다(검사 없이 통과시키지 않음).
+    """
     content_type = (content_type or "").lower()
     if item_type == "pdf":
-        return content.startswith(b"%PDF") or "application/pdf" in content_type
+        return PDF_SIGNATURE in content[:PDF_SIGNATURE_SEARCH_BYTES]
+    if item_type == "hwp":
+        return content.startswith((HWP5_SIGNATURE, HWPX_SIGNATURE))
     if item_type == "html":
         return "html" in content_type or content.lstrip()[:15].lower().startswith((b"<!doctype", b"<html"))
-    return True
+    return False
 
 
 def download(item: dict, session: requests.Session, force: bool) -> dict:
@@ -231,7 +242,7 @@ def download(item: dict, session: requests.Session, force: bool) -> dict:
     return entry
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description="공식 원문 원본 다운로드")
     parser.add_argument("--force", action="store_true", help="이미 있는 원본 파일도 다시 받아 덮어쓴다")
     parser.add_argument("--update-manifest", action="store_true",
@@ -254,9 +265,11 @@ def main() -> None:
 
     print()
     print(f"Manifest written to {manifest_path}")
-    print(f"Total targets: {len(manifest)}, Succeeded: {sum(1 for m in manifest if m['success'])}, "
-          f"Failed: {sum(1 for m in manifest if not m['success'])}")
+    failed = sum(1 for m in manifest if not m["success"])
+    print(f"Total targets: {len(manifest)}, Succeeded: {len(manifest) - failed}, Failed: {failed}")
+    # 실패가 있으면 종료 코드 1. 0으로 끝내면 자동화에서 원본을 다 받은 것으로 본다.
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
