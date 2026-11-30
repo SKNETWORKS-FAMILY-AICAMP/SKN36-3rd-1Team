@@ -82,6 +82,9 @@ SENTENCE_END = re.compile(r"[.!?。！？](?:\s*\[\d+\])*\s*$")
 # 이미 밝힌 미확인 안내 안의 주소 명사('확인된 신청 주소는 … 비어 있어 직접 신청 링크는 확인되지 않았어요').
 # 신청 행위나 홈페이지·URL 없이 명사만 있으면 웹 신청 단정이 아니다(#122 후속 실 LLM 재현).
 ADDRESS_NOUN = re.compile(r"신청\s*(?:URL|url|주소|링크)(?:은|는|이|가|도)?")
+# 본문에 쓰인 URL 하나. Markdown 링크 괄호·따옴표·꺾쇠에서 끊고, 문장 끝 문장부호는 뒤에서 뗀다.
+URL_TOKEN = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]{}\"'`]+", re.IGNORECASE)
+URL_TRAILING = ".,;:!?。！？"
 
 
 def _verified_visit(clause: str, pid: str, contexts: list[dict]) -> str | None:
@@ -378,6 +381,34 @@ def _tidy_aligned_answer(fixed: str) -> str:
     return fixed
 
 
+def _url_key(url: str) -> str:
+    """URL 비교용 키. 스킴·앞의 www.·끝 '/' 차이만 무시하고 경로·쿼리는 그대로 비교한다."""
+    text = re.sub(r"^https?://", "", url.strip(), flags=re.IGNORECASE)
+    text = re.sub(r"^www\.", "", text, flags=re.IGNORECASE)
+    host, _, rest = text.partition("/")
+    return f"{host.lower()}/{rest}".rstrip("/")
+
+
+def _replace_unverified_urls(clause: str, pid: str, check: dict, contexts: list[dict]) -> str:
+    """정책의 공식 신청 주소·출처·근거 원문 URL이 아닌 URL을 공식 신청 주소로 바꾼다(#204).
+
+    LLM이 신청 주소를 지어내거나 다른 사이트를 적으면 그대로 나가던 문제를 막는다. 문장은 그대로 두고 URL만 바꾼다.
+    """
+    official = check["official_apply_url"]
+    allowed = {_url_key(url) for url in (official, check.get("source_url"),
+                                         *(ctx.get("url") for ctx in contexts if ctx.get("policy_id") == pid))
+               if valid_source_url(url)}
+
+    def replace(match: re.Match) -> str:
+        url = match.group(0)
+        trimmed = url.rstrip(URL_TRAILING)
+        if _url_key(trimmed) in allowed:
+            return url
+        return official + url[len(trimmed):]
+
+    return URL_TOKEN.sub(replace, clause)
+
+
 def align_application_links(answer: str, contexts: list[dict], checks: list[dict]) -> tuple[str, bool]:
     """같은 정책의 구조화 신청 주소가 없는 경우에만 웹 신청 단정을 보정한다.
 
@@ -447,7 +478,17 @@ def align_application_links(answer: str, contexts: list[dict], checks: list[dict
             unverified = {pid for pid in targets if not valid_source_url(by_id[pid].get("official_apply_url"))}
             if len(unverified) == 1:
                 targets = unverified
-        if not targets or all(valid_source_url(by_id[pid].get("official_apply_url")) for pid in targets):
+        if not targets:
+            continue
+        if all(valid_source_url(by_id[pid].get("official_apply_url")) for pid in targets):
+            # 공식 신청 주소가 있는 정책이면 본문의 다른 URL만 그 주소로 바꾼다(#204).
+            # 여러 정책을 함께 가리키면 어느 주소로 바꿀지 정할 수 없어 그대로 둔다.
+            if len(targets) == 1:
+                pid = next(iter(targets))
+                fixed_clause = _replace_unverified_urls(clause, pid, by_id[pid], contexts)
+                if fixed_clause != clause:
+                    parts[index] = head + fixed_clause
+                    changed = True
             continue
         if len(targets) != 1:
             # 어느 정책의 주소인지 모르는 URL을 직접 제시하면 출처 혼입이므로 거절한다.
