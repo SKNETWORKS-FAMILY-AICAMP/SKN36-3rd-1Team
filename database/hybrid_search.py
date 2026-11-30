@@ -114,6 +114,8 @@ QUALITY_HOMELESS_PROMOTED = "SUSPECTED_HOMELESS_REQUIRED_WITH_HOUSEHOLD_OR"
 QUALITY_INCOME_ALL_BANDS = "SUSPECTED_INCOME_ALL_BANDS_OR"
 QUALITY_GRAPH_MISSING = "GRAPH_CONTEXT_MISSING"
 QUALITY_STRUCTURE_ISSUE = "CONDITION_STRUCTURE_ISSUE"
+# REQUIRES_CONDITION(평탄화 목록)에는 있는데 조건 트리에는 없는 조건. 트리만 평가하면 그 조건이 빠진 채 판정된다(#204).
+QUALITY_TREE_MISSING_REQUIRED = "CONDITION_TREE_MISSING_REQUIRED"
 # 2026-11-06 Neo4j 의미 점검 결과로 추가한 그래프 계산 경고 (모두 의심 후보, 확정 아님)
 QUALITY_EMPTY_NOT_GROUP = "EMPTY_NOT_GROUP"
 QUALITY_EMPTY_AND_GROUP = "EMPTY_AND_GROUP"
@@ -143,6 +145,8 @@ QUALITY_CODE_META: dict[str, dict[str, Any]] = {
                                 "affects": ["all"], "blocks_auto_eligibility": True},
     "CONDITION_STRUCTURE_ISSUE": {"severity": "high", "evidence_level": "graph_structure", "verification": "suspected",
                                   "affects": ["all"], "blocks_auto_eligibility": True},
+    QUALITY_TREE_MISSING_REQUIRED: {"severity": "high", "evidence_level": "graph_structure", "verification": "suspected",
+                                    "affects": ["all"], "blocks_auto_eligibility": True},
     "EXTRACTED_NOT_VERIFIED": {"severity": "low", "evidence_level": "graph_metadata", "verification": "not_officially_checked",
                                "affects": [], "blocks_auto_eligibility": False},
     "SUSPECTED_HOMELESS_REQUIRED_WITH_HOUSEHOLD_OR": {"severity": "high", "evidence_level": "graph_pattern",
@@ -952,6 +956,13 @@ def assess_policy_data_quality(context: dict[str, Any] | None,
         warnings.append({"code": QUALITY_STRUCTURE_ISSUE, "level": "caution",
                          "issues": [issue.get("issue") for issue in eligibility["structure_issues"]],
                          "message": "조건 트리 구조 이상(순환·미조회 하위 그룹·소속 불일치 등) — 그래프 인계 데이터 확인 필요"})
+    # 트리에 없는 필수 조건이 있으면(관계 일부만 적재된 DB 등) 트리만으로 판정하지 않는다.
+    # 트리 쪽에만 조건이 더 있는 반대 방향(예: POL_005)은 판정을 빠뜨리지 않으므로 보류하지 않는다.
+    not_in_tree = sorted(set(eligibility.get("requires_condition_ids") or [])
+                         - set(eligibility.get("tree_condition_ids") or []))
+    if not_in_tree:
+        warnings.append({"code": QUALITY_TREE_MISSING_REQUIRED, "level": "caution", "condition_ids": not_in_tree,
+                         "message": "필수 조건(REQUIRES_CONDITION) 일부가 조건 트리에 없음 — 그래프 인계 데이터 확인 필요, 자동 판정 보류"})
 
     relationships = [rel for tree in trees for rel in _walk_relationships(tree)]
     for key, _relation in POLICY_NEIGHBOR_SPECS:

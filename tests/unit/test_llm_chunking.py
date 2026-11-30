@@ -403,6 +403,45 @@ class TestOpenAIProposer(unittest.TestCase):
             tight("가상")
         self.assertEqual(sent2, [])
 
+    def test_unknown_usage_is_reserved_at_worst_case(self):
+        # #204: usage가 없거나 본문을 해석하지 못하거나 응답을 읽다 끊기면 비용을 0으로 세지 않고 최악 비용을 예약한다.
+        import requests
+
+        class NotJson(FakeHttpResponse):
+            def json(self):
+                raise ValueError("sample_only")
+
+        no_usage = FakeHttpResponse(200, {"id": "r", "status": "completed", "output": [
+            {"type": "message", "content": [{"type": "output_text", "text": '{"sections": []}'}]}]})
+        worst = None
+        for response, reason in ((no_usage, "usage_missing"), (NotJson(200, None), "invalid_json"),
+                                 (requests.exceptions.ChunkedEncodingError("sample_only"), "ChunkedEncodingError")):
+            with self.subTest(reason=reason):
+                propose, _sent, log = self._proposer([response], max_output_tokens=1000)
+                worst = propose.tracker.worst_case_usd(lc.estimate_input_tokens("가상"), 1000)
+                if reason == "usage_missing":
+                    propose("가상")
+                else:
+                    with self.assertRaises(lc.OpenAIRequestError):
+                        propose("가상")
+                self.assertEqual(propose.tracker.unmeasured, [{"worst_case_usd": round(worst, 6), "reason": reason}])
+                self.assertAlmostEqual(propose.tracker.committed_usd, worst, places=6)
+                self.assertEqual(len(log), 1)
+
+    def test_unknown_usage_reservation_blocks_budget(self):
+        # usage 없는 응답이 반복돼도 예산 안에서 멈춘다(예전에는 비용 0으로 세어 예산을 넘겨도 계속 호출했다).
+        no_usage = FakeHttpResponse(200, {"id": "r", "status": "completed", "output": [
+            {"type": "message", "content": [{"type": "output_text", "text": '{"sections": []}'}]}]})
+        probe, _s, _l = self._proposer([], max_output_tokens=1000)
+        worst = probe.tracker.worst_case_usd(lc.estimate_input_tokens("가상"), 1000)
+        propose, sent, _log = self._proposer([no_usage] * 10, max_calls=10, max_output_tokens=1000,
+                                             budget_usd=worst * 2.5)
+        propose("가상")
+        propose("가상")
+        with self.assertRaises(lc.BudgetExceededError):
+            propose("가상")
+        self.assertEqual(len(sent), 2)
+
     def test_incomplete_refusal_and_empty_outputs_are_failures(self):
         incomplete = FakeHttpResponse(200, {"id": "r", "status": "incomplete", "output": [],
                                             "incomplete_details": {"reason": "max_output_tokens"},
