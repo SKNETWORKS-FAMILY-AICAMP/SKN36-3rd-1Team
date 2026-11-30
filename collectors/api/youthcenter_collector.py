@@ -36,7 +36,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import BASE_DIR, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
+from _common import BASE_DIR, ERROR_TEXT_MAX_CHARS, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import application_url_or_none
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -50,7 +50,6 @@ REQUEST_TIMEOUT_SECONDS = 45        # 응답 대기 시간 (접속 시간은 _co
 LIST_PAGE_INTERVAL_SECONDS = 0.3    # 목록 페이지 요청 사이 대기
 DETAIL_INTERVAL_SECONDS = 0.2       # 상세 조회 요청 사이 대기
 LIST_SUCCESS_CODE = "200"           # 목록 응답의 정상 resultCode (실제 응답은 숫자 200)
-ERROR_TEXT_MAX_CHARS = 200          # summary["errors"]에 남기는 오류 문장 길이
 
 # 대표 정책(POL_004·005·009·010)과 같은 건으로 병합·연계한 온통청년 정책번호.
 # 근거: data/metadata/id_mapping.csv (중복 병합·근거 문서 연계 기록). 수집기는 이 4건에 verified를 주고

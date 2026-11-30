@@ -46,7 +46,7 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import BASE_DIR, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
+from _common import BASE_DIR, ERROR_TEXT_MAX_CHARS, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import first_application_url
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -139,13 +139,13 @@ def make_api_request(url: str, params: Dict[str, Any], logger: logging.Logger,
         check_xml_response(root, context=url.split("/")[-1])
     except ET.ParseError:
         if r.status_code != 200:
-            raise BokjiroApiError(f"HTTP {r.status_code} 비XML 오류 응답: {r.text[:200]}", code=str(r.status_code),
+            raise BokjiroApiError(f"HTTP {r.status_code} 비XML 오류 응답: {r.text[:ERROR_TEXT_MAX_CHARS]}", code=str(r.status_code),
                                   is_quota_exceeded=(r.status_code == QUOTA_HTTP_STATUS))
         raise BokjiroApiError("응답 XML 파싱 실패")
 
     if r.status_code != 200:
         # http_get이 429 재시도를 다 쓰고 돌려준 응답이면 22번 코드와 같이 한도 초과로 본다.
-        raise BokjiroApiError(f"HTTP {r.status_code}: {r.text[:200]}", code=str(r.status_code),
+        raise BokjiroApiError(f"HTTP {r.status_code}: {r.text[:ERROR_TEXT_MAX_CHARS]}", code=str(r.status_code),
                               is_quota_exceeded=(r.status_code == QUOTA_HTTP_STATUS))
 
     return r.content
@@ -482,7 +482,7 @@ def run_collection(
                     break
             except Exception as e:
                 summary["detail_failed"] += 1
-                summary["errors"].append(mask_secrets(f"Detail {serv_id} unexpected: {e}", key, raw_key)[:200])
+                summary["errors"].append(mask_secrets(f"Detail {serv_id} unexpected: {e}", key, raw_key)[:ERROR_TEXT_MAX_CHARS])
 
     # -------------------------------------------------------------------------
     # 3. 원본 XML 파싱 -> 정제 JSONL (bokjiro_welfare_services.jsonl) 생성
@@ -506,7 +506,7 @@ def run_collection(
             rec = parse_detail_to_refined_record(raw_bytes, policy_id=pol_id, document_id=doc_id, list_meta=meta)
             refined_records.append(rec)
         except Exception as e:
-            error = mask_secrets(f"Failed to parse detail XML {xml_file.name}: {e}", key, raw_key)[:200]
+            error = mask_secrets(f"Failed to parse detail XML {xml_file.name}: {e}", key, raw_key)[:ERROR_TEXT_MAX_CHARS]
             summary["errors"].append(error)
             logger.warning("%s", error)
 
