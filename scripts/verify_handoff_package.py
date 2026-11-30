@@ -8,6 +8,7 @@ data/handoff/ 내의 모든 노드, 관계, 청크, 메타데이터, 보안, 참
 - 실서버 미기동 시 NOT_TESTED 명시
 """
 import json
+import sys
 import uuid
 import hashlib
 import re
@@ -278,5 +279,10 @@ def run_handoff_verification():
     
     return passed
 
+def main() -> int:
+    """검증 결과를 종료 코드로 돌려준다. 실패를 0으로 끝내면 자동화(CI·복원 스크립트)가 통과로 본다."""
+    return 0 if run_handoff_verification() else 1
+
+
 if __name__ == "__main__":
-    run_handoff_verification()
+    sys.exit(main())
