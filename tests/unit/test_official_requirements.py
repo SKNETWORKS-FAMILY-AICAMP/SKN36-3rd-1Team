@@ -289,6 +289,16 @@ class SourceRequirementTests(unittest.TestCase):
         flagged = {"warnings": [{"code": "SOURCE_AGE_ERROR_MARK", "affects": ["age"]}], "hold_auto_eligibility": True}
         self.assertEqual([r["label"] for r in rows_of(text, data_quality=flagged)], ["소득"])
 
+    def test_static_flags_unavailable_blocks_only_age(self):
+        # #197: 정적 품질 목록을 적용하지 못하면 원문 연령 표기 오류 경고가 있는지 알 수 없으므로 연령 항목을 내보내지 않는다.
+        text = "[지원대상]\n- 연령: 만 19세 ~ 34세(가상)\n- 소득: 중위소득 150% 이하(가상)\n"
+        unavailable = {"warnings": [{"code": "STATIC_QUALITY_FLAGS_UNAVAILABLE", "affects": ["all"],
+                                     "blocks_auto_eligibility": True}], "hold_auto_eligibility": True}
+        self.assertEqual([r["label"] for r in rows_of(text, data_quality=unavailable)], ["소득"])
+        records = [review(label="연령 기준", value="만 19세 이상 34세 이하 가상 청년"), review()]
+        rows = official_requirements("POL_A", [context()], records, data_quality=unavailable)
+        self.assertEqual([row["label"] for row in rows], ["소득 기준"])
+
     def test_auto_judgement_hold_does_not_erase_source_criteria(self):
         # 자동 판정 보류(그래프·Checker 쪽 경고)는 원문 기준이 없다는 뜻이 아니다.
         text = "[지원대상]\n- 연령: 만 19세 ~ 34세(가상)\n"
