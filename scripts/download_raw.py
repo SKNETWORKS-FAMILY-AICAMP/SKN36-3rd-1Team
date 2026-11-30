@@ -167,7 +167,7 @@ DOWNLOAD_TIMEOUT_SECONDS = 15        # 원문 1건 다운로드 요청 시간 �
 PDF_SIGNATURE = b"%PDF"
 PDF_SIGNATURE_SEARCH_BYTES = 1024    # PDF 규격상 %PDF 머리글은 처음 1024바이트 안에 있으면 된다
 HWP5_SIGNATURE = bytes.fromhex("d0cf11e0a1b11ae1")   # HWP 5.0(OLE 복합 문서)
-HWPX_SIGNATURE = b"PK"                       # HWPX(zip)
+HWPX_SIGNATURE = b"PK\x03\x04"                       # HWPX(zip)
 
 
 def looks_like(item_type: str, content_type: str, content: bytes) -> bool:
