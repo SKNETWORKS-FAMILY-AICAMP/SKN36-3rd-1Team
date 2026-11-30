@@ -7,6 +7,22 @@
 > **버전:** `v1.3.0-final-schema`  
 > **설계 특징:** 데이터 파트 주도로 확정된 최종 DB 스키마로, `LifeStage` 레이블 단일화 및 중첩 `ConditionGroup` DAG(비순환 방향 그래프)를 통한 완벽한 복합 자격 조건(AND/OR/NOT) 모델링 완비
 
+
+> **현재 구현과 다른 점 (2026-11-30 정리, v1.4.0-candidate·R3D 기준):** 이 문서의 §1~§3은 2026-11-05 **v1.3.0 설계 기록**이다. 현재 DB는 아래 표가 기준이고, 필드·ID 규칙의 정본은 [데이터 계약](data_contract.md), 적재 코드는 `database/neo4j/load_graph.py`·`database/qdrant/store.py`, 기준 건수는 `scripts/restore_profiles_v140.py`의 `R3_PINS`다. 아래 §3.3 스크립트는 실행하지 않는다(`lifepolicy_chunks`는 보호 컬렉션이라 r3 도구가 읽기·쓰기를 모두 거부한다).
+>
+> | 항목 | 현재 값 |
+> |---|---|
+> | Neo4j 노드 (9종, 1,147개) | Policy 249 · ConditionGroup 354 · Document 273 · Organization 126 · EligibilityCondition 105 · Region 18 · **TargetGroup 11** · LifeStage 6 · Category 5 |
+> | Neo4j 관계 (11종, 2,702개) | TARGETS 450 · APPLIES_TO_LIFESTAGE 441 · SUPPORTED_BY 273 · AVAILABLE_IN 250 · ADMINISTERED_BY 249 · HAS_CATEGORY 249 · HAS_ROOT_CONDITION_GROUP 249 · CONTAINS_CONDITION 224 · REQUIRES_CONDITION 211 · CONTAINS_GROUP 105 · MODIFIES_CONDITION_OF 1 |
+> | 조건 유형 (`EligibilityCondition.type`) | AGE 36 · SPECIAL_TARGET 36 · EMPLOYMENT 11 · HOUSING_HOUSEHOLD 9 · EDUCATION 8 · INCOME 5 |
+> | 연산자 (`operator`) | BETWEEN · IN · EQUAL · LT · LTE · GTE · IN_RANGE |
+> | 그룹 논리 (`logic`) | AND 139 · OR 18 · NOT 1 · UNKNOWN 196 (루트는 AND 137 · UNKNOWN 112) |
+> | 유니크 제약 (`cypher_ddl.cypher`) | Policy `policy_id` · Document `document_id` · Organization `agency_id` · Region `region_id` · Category `category_id` · LifeStage `stage_id` · TargetGroup `group_id` · ConditionGroup `group_id` · EligibilityCondition `condition_id` |
+> | Qdrant 컬렉션 | `exp_b2_qwen3emb06b_v140_v1`(B2, 서비스 검색, 1,249 Point) · `exp_b3_qwen3emb06b_v140_v1`(B3, 1,338 Point) |
+> | 임베딩 | Ollama `qwen3-embedding:0.6b`, 1,024차원, Cosine |
+> | Qdrant payload 주요 키 | `point_id`·`chunk_id`·`document_id`·`policy_id`·`policy_name`·`text`·`source_url`·`content_hash`·`category`·`region`·`life_stages`·`target_groups`·`eligibility_attributes`·`verification_status`·`section_title`·`chunking_version`·`embedding_model`·`embedding_dim`·`index_run_id` 등 (`database/qdrant/store.py` `build_points`) |
+> | 답변 생성 LLM | OpenAI `gpt-5.4-mini` (`LLM_MODEL`로 변경 가능) |
+
 ---
 
 ## 1. 데이터베이스 아키텍처 개요
@@ -16,11 +32,11 @@ SSOK은 사용자의 자연어 질문과 프로필(나이, 지역, 소득, 혼�
 ```mermaid
 graph TD
     User["사용자 프로필 및 자연어 질의"] --> Gateway["API Gateway / 추천 파이프라인"]
-    Gateway -->|1. 의미 유사도 검색| Qdrant[("Qdrant Vector DB<br>(lifepolicy_chunks)")]
+    Gateway -->|1. 의미 유사도 검색| Qdrant[("Qdrant Vector DB<br>(v1.3.0 설계: lifepolicy_chunks → 현재 exp_b2_qwen3emb06b_v140_v1)")]
     Gateway -->|2. 자격 조건 및 연계망 탐색| Neo4j[("Neo4j Graph DB<br>(Knowledge Graph)")]
     Qdrant -->|Top-K chunk_id / policy_id| Matcher["결합 매칭 및 3값 논리 평가"]
     Neo4j -->|자격 검증 노드 & 원천 공고문| Matcher
-    Matcher --> Generator["LLM 답변 생성기 (Gemini / Claude)"]
+    Matcher --> Generator["LLM 답변 생성기 (현재 OpenAI gpt-5.4-mini)"]
     Generator --> Response["공식 근거 기반 추천 답변"]
 ```
 
@@ -28,7 +44,7 @@ graph TD
 
 ## 2. Neo4j Graph DB 스키마 최종 명세
 
-### 2.1 8대 노드 레이블 (Node Labels)
+### 2.1 8대 노드 레이블 (Node Labels) — v1.3.0 설계. 현재는 TargetGroup을 더한 9종(머리말 표)
 
 | 노드 레이블 | 주요 프로퍼티 (타입) | 식별자 (PK) | 역할 및 설명 |
 |---|---|---|---|
@@ -72,7 +88,7 @@ graph TD
     end
 ```
 
-#### 관계 유형 명세:
+#### 관계 유형 명세 (v1.3.0 설계. 현재는 TARGETS·REQUIRES_CONDITION·MODIFIES_CONDITION_OF를 더한 11종, 머리말 표):
 1. `(:Policy)-[:HAS_ROOT_CONDITION_GROUP]->(:ConditionGroup {is_root: true})`
    - 각 정책의 자격 요건 평가 진입점 (1 정책당 1 루트 그룹)
 2. `(:ConditionGroup)-[:CONTAINS_GROUP]->(:ConditionGroup)`
@@ -95,7 +111,7 @@ graph TD
 
 ### 2.3 제약조건 및 인덱스 생성 Cypher DDL
 
-주민혁 님이 DB 초기화 시 실행할 공식 DDL입니다:
+v1.3.0 설계 당시의 DDL이다. 현재 적재에 쓰는 DDL은 `data/releases/v1.4.0-candidate/neo4j/cypher_ddl.cypher`다(제약 키가 `agency_id`·`region_id`·`category_id`·`stage_id` 등으로 다름):
 
 ```cypher
 // 1. 유니크 제약조건 (Unique Constraints)
@@ -166,7 +182,7 @@ RETURN count(p) AS PoliciesWithoutDocument;
 
 ## 3. Qdrant Vector DB 스키마 최종 명세
 
-### 3.1 Collection 구성 및 파라미터화 규칙
+### 3.1 Collection 구성 및 파라미터화 규칙 (v1.3.0 설계 — 현재 컬렉션·차원은 머리말 표)
 - **컬렉션 명칭:** `lifepolicy_chunks`
 - **임베딩 파라미터화 (설정값 분리):**
   - 임베딩 모델과 벡터 차원은 확정하지 않고 파라미터화하여 전달:
@@ -199,7 +215,7 @@ RETURN count(p) AS PoliciesWithoutDocument;
 }
 ```
 
-### 3.3 Payload 필터 인덱스 생성 스크립트 예제
+### 3.3 Payload 필터 인덱스 생성 스크립트 예제 (v1.3.0 설계 예시 — 실행하지 않는다)
 ```python
 from qdrant_client import QdrantClient
 from qdrant_client.http import models
