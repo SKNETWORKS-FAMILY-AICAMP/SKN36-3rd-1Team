@@ -415,7 +415,7 @@ def _replace_unverified_urls(clause: str, pid: str, check: dict, contexts: list[
 
     LLM이 신청 주소를 지어내거나 다른 사이트를 적으면 그대로 나가던 문제를 막는다. 문장은 그대로 두고 URL만 바꾼다.
     허용 주소는 먼저 그대로 찾아 건너뛴다. 법령 주소처럼 경로에 한글이 든 근거 URL도 끊지 않고, 스킴·www.·
-    끝 '/'·'#' 조각·호스트 대소문자·퍼센트 인코딩 차이는 같은 주소로 본다(#210).
+    끝 '/'·'#' 조각·호스트 대소문자 차이와 한글 원문·퍼센트 인코딩(대문자 16진수) 차이는 같은 주소로 본다(#210).
     """
     official = check["official_apply_url"]
     cores = {_url_core(url) for url in (official, check.get("source_url"),

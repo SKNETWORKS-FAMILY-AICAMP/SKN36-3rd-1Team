@@ -51,3 +51,9 @@ def test_existing_claims_are_still_corrected_for_ineligible_policy(text):
     fixed, changed = align(text, "ineligible")
     assert changed
     assert INELIGIBLE_NOTICE.split(".")[0] in fixed
+
+
+@pytest.mark.parametrize("clause", ["혹시 신청 대상에 해당하세요? [1]", "고객님은 지원 자격이 있으십니다 [1]."])
+def test_existing_expressions_are_claims_even_in_honorific_or_question(clause):
+    # 기존 표현('신청 대상에 해당'·'지원 자격이 있')은 높임말·질문이어도 단정으로 본다(계약 v1.20 §7 8번).
+    assert "eligible" in _claims(clause)
