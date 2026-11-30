@@ -84,3 +84,29 @@ def test_all_success_exit_code_is_0(tmp_path, monkeypatch):
 
     assert download_raw.main() == 0
     assert (tmp_path / "raw" / "sample" / "b.pdf").read_bytes().startswith(b"%PDF")
+
+
+def test_failed_update_manifest_run_keeps_tracked_manifest(tmp_path, monkeypatch):
+    # #204: --update-manifest여도 실패가 있으면 추적 기록(sha256)을 null로 덮지 않고 Git 제외 위치에 쓴다.
+    from scripts import download_raw
+
+    target = {"provider": "sample", "doc_id": "RAW_SAMPLE_003", "title": "sample_only", "url": "https://example.invalid/c.pdf",
+              "file_name": "c.pdf", "type": "pdf"}
+    tracked = tmp_path / "metadata" / "download_manifest.json"
+    tracked.parent.mkdir(parents=True)
+    tracked.write_bytes(b'[{"raw_id": "RAW_SAMPLE_003", "sha256": "baseline"}]\n')
+    monkeypatch.setattr(download_raw, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(download_raw, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(download_raw, "METADATA_DIR", tmp_path / "metadata")
+    monkeypatch.setattr(download_raw, "DOWNLOAD_TARGETS", [target])
+
+    def fail(self, url, **kw):
+        raise download_raw.requests.ConnectionError("sample_only")
+
+    monkeypatch.setattr(download_raw.requests.Session, "get", fail)
+    monkeypatch.setattr("sys.argv", ["download_raw.py", "--force", "--update-manifest"])
+
+    assert download_raw.main() == 1
+    assert tracked.read_bytes() == b'[{"raw_id": "RAW_SAMPLE_003", "sha256": "baseline"}]\n'
+    latest = (tmp_path / "raw" / "download_manifest.latest.json").read_text(encoding="utf-8")
+    assert '"sha256": null' in latest

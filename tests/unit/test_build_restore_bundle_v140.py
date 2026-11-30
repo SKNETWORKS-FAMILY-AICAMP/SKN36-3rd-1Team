@@ -348,6 +348,13 @@ class CreateSnapshotTests(unittest.TestCase):
             self.create(http_get=self.http(status=500))
         self.assertEqual(list(self.out.iterdir()), [])
 
+    def test_missing_server_checksum_is_refused(self):
+        # #204: 서버가 checksum·size를 주지 않으면 잘린 파일도 통과했다. 검증할 수 없으면 멈춘다.
+        self.client.checksum = None
+        with self.assertRaisesRegex(bundle.BundleError, "checksum을 주지 않아"):
+            self.create(http_get=self.http(data=SNAPSHOT_BYTES[:7]))
+        self.assertEqual(list(self.out.iterdir()), [])
+
     def test_existing_snapshot_file_is_not_overwritten(self):
         self.out.mkdir(parents=True)
         (self.out / bundle.SNAPSHOT_MEMBER).write_bytes(b"sample_only existing")

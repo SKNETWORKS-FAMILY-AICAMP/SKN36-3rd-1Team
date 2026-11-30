@@ -76,6 +76,9 @@ def run_verification() -> Dict[str, Any]:
                     parse_errors.append(f"{name} line {idx}: {e}")
         loaded_data[name] = items
         print(f"  - {name:15s}: {len(items):5d} records successfully loaded")
+        if not items:
+            # 빈 파일이면 아래 검사(5·6·9번 등)가 빈 목록에서 무조건 통과한다. 0건은 불러오기 실패로 본다(#204).
+            parse_errors.append(f"{name}: 0 records")
 
     check_1_passed = len(parse_errors) == 0
     report["details"]["1_jsonl_parsing"] = {"passed": check_1_passed, "errors": parse_errors}

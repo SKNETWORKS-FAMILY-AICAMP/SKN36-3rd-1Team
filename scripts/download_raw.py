@@ -257,15 +257,19 @@ def main() -> int:
             time.sleep(REQUEST_DELAY_SECONDS)
         manifest.append(download(item, session, args.force))
 
-    manifest_path = (METADATA_DIR / "download_manifest.json" if args.update_manifest
-                     else RAW_DIR / "download_manifest.latest.json")
+    failed = sum(1 for m in manifest if not m["success"])
+    # --update-manifest여도 실패가 있으면 추적 기록을 바꾸지 않는다. 실패한 항목은 sha256이 null이라
+    # 원본이 디스크에 그대로 있어도 추적 기록의 해시를 지우게 된다(#204).
+    tracked = METADATA_DIR / "download_manifest.json"
+    manifest_path = tracked if args.update_manifest and not failed else RAW_DIR / "download_manifest.latest.json"
+    if args.update_manifest and failed:
+        print(f"[WARN] 실패 {failed}건이 있어 {tracked.name}를 바꾸지 않고 {manifest_path.name}에 씁니다.")
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
 
     print()
     print(f"Manifest written to {manifest_path}")
-    failed = sum(1 for m in manifest if not m["success"])
     print(f"Total targets: {len(manifest)}, Succeeded: {len(manifest) - failed}, Failed: {failed}")
     # 실패가 있으면 종료 코드 1. 0으로 끝내면 자동화에서 원본을 다 받은 것으로 본다.
     return 1 if failed else 0

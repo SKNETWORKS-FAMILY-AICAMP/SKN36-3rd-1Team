@@ -198,7 +198,10 @@ def create_snapshot(client, url: str, ref: dict[str, Any], out_dir: Path, *, con
             for block in response.iter_content(chunk_size=1024 * 1024):
                 stream.write(block)
         sha, size = restore.file_sha(partial), partial.stat().st_size
-        if (description.checksum and description.checksum != sha) or (description.size and description.size != size):
+        # 서버 checksum이 없으면 잘린 파일도 통과하므로 검증 불가로 멈춘다(#204, r3 verify_snapshot_integrity와 같은 기준).
+        if not description.checksum:
+            raise BundleError("서버가 snapshot checksum을 주지 않아 내려받은 파일을 검증할 수 없습니다")
+        if description.checksum != sha or (description.size and description.size != size):
             raise BundleError("내려받은 snapshot의 SHA-256·크기가 서버 값과 다릅니다")
         after = qdrant_r2.inspect_state(client, ref)
         if qdrant_r2.server_fingerprint(client, after) != expected_fingerprint:
