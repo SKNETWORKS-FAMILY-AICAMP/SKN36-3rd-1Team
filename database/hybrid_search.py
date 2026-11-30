@@ -39,6 +39,7 @@ from database import region_search as rs
 from database.chunking import make_point_id
 from database.neo4j import load_graph as lg
 from database.qdrant import store
+from database.eligibility_fields import STATIC_QUALITY_FLAGS_UNAVAILABLE
 from database.unknown_group_scope import income_only_unknown_under_and
 
 # ---------------------------------------------------------------------------
@@ -123,7 +124,7 @@ QUALITY_REGION_DETAIL = "REGION_LIMITED_TO_MUNICIPALITY"
 QUALITY_SEARCH_REGION = "SEARCH_REGION_REQUIRES_REVIEW"
 QUALITY_REVIEW_STATUS_OVERCLAIM = "SUSPECTED_REVIEW_STATUS_OVERCLAIM"
 # 정적 품질 목록(data_quality_flags)을 적용하지 못함. 정책별 보류 신호가 빠졌으므로 전체 보류한다.
-QUALITY_STATIC_FLAGS_UNAVAILABLE = "STATIC_QUALITY_FLAGS_UNAVAILABLE"
+QUALITY_STATIC_FLAGS_UNAVAILABLE = STATIC_QUALITY_FLAGS_UNAVAILABLE
 # 이 상태면 목록을 적용하지 못한 것. not_applicable(목록이 없는 데이터 버전)은 기존 동작 그대로 둔다.
 STATIC_FLAGS_UNAVAILABLE_STATUSES = ("stale", "missing")
 # 경고 코드별 메타: severity / evidence_level(근거 종류) / verification(검증 상태) / affects(판정 영향 항목)

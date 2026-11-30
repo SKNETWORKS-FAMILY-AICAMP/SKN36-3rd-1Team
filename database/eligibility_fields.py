@@ -9,3 +9,6 @@ SCOPED_ELIGIBILITY_FIELDS = frozenset({
     "age", "region", "income", "housing", "employment", "exclusion", "marriage", "children",
 })
 ALL_ELIGIBILITY_FIELDS = "all"
+# 정적 품질 목록(data_quality_flags)을 적용하지 못했다는 경고 코드(#197). 검색 결합(hybrid_search)이 붙이고
+# 원문 요건 발췌(backend/rag/official_requirements.py)가 읽는다.
+STATIC_QUALITY_FLAGS_UNAVAILABLE = "STATIC_QUALITY_FLAGS_UNAVAILABLE"

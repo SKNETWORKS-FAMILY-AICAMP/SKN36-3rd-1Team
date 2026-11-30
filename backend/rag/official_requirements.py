@@ -37,6 +37,7 @@ import logging
 import re
 
 from backend.rag.source_sections import BLOCK
+from database.eligibility_fields import STATIC_QUALITY_FLAGS_UNAVAILABLE
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +84,6 @@ _PLACEHOLDER_VALUES = frozenset({"제한없음", "무관", "해당없음", "없�
 _COLLECTOR_MARK = re.compile(r"미상|표기\s*오류|0\s*[~∼〜]\s*0\s*세|0원\s*[~∼〜]\s*0원|제한여부\s*[:：]")
 # 원문 자체의 표기 오류를 뜻하는 품질 경고 → 그 항목은 원문 발췌도 내보내지 않는다.
 SOURCE_TEXT_ERROR_CODES = {"SOURCE_AGE_ERROR_MARK": "age"}
-# 정적 품질 목록을 적용하지 못했다는 경고(database.hybrid_search.QUALITY_STATIC_FLAGS_UNAVAILABLE).
-# 이때는 위 원문 표기 오류 경고가 있는지 알 수 없으므로, 그 경고가 막는 분류를 모든 정책에서 막는다(#197).
-STATIC_FLAGS_UNAVAILABLE_CODE = "STATIC_QUALITY_FLAGS_UNAVAILABLE"
 # 검수 기록의 label(자유 표기)을 분류할 때 REQUIREMENT_KEYS에 없으면 쓰는 보조 규칙.
 _LABEL_CATEGORY = ((re.compile(r"연령|나이"), "age"), (re.compile(r"소득"), "income"))
 DOCUMENT_CHECK_MISMATCH = "MISMATCH"
@@ -253,7 +251,9 @@ def _blocked_categories(data_quality: dict | None) -> set[str]:
         return set()
     codes = {warning["code"] for warning in warnings
              if isinstance(warning, dict) and isinstance(warning.get("code"), str)}
-    if STATIC_FLAGS_UNAVAILABLE_CODE in codes:
+    # 정적 품질 목록을 적용하지 못했으면 위 원문 표기 오류 경고가 있는지 알 수 없으므로,
+    # 그 경고가 막는 분류를 모든 정책에서 막는다(#197).
+    if STATIC_QUALITY_FLAGS_UNAVAILABLE in codes:
         return set(SOURCE_TEXT_ERROR_CODES.values())
     return {SOURCE_TEXT_ERROR_CODES[code] for code in codes if code in SOURCE_TEXT_ERROR_CODES}
 

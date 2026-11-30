@@ -299,11 +299,6 @@ class SourceRequirementTests(unittest.TestCase):
         rows = official_requirements("POL_A", [context()], records, data_quality=unavailable)
         self.assertEqual([row["label"] for row in rows], ["소득 기준"])
 
-    def test_static_flags_unavailable_code_matches_search_layer(self):
-        from backend.rag.official_requirements import STATIC_FLAGS_UNAVAILABLE_CODE
-        from database.hybrid_search import QUALITY_STATIC_FLAGS_UNAVAILABLE
-        self.assertEqual(STATIC_FLAGS_UNAVAILABLE_CODE, QUALITY_STATIC_FLAGS_UNAVAILABLE)
-
     def test_auto_judgement_hold_does_not_erase_source_criteria(self):
         # 자동 판정 보류(그래프·Checker 쪽 경고)는 원문 기준이 없다는 뜻이 아니다.
         text = "[지원대상]\n- 연령: 만 19세 ~ 34세(가상)\n"
