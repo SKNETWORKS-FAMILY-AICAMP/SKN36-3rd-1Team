@@ -122,6 +122,10 @@ R3_PINS: dict[str, Any] = {
                "plan_sha256": "164f6b12cd8d4400a9665624e68eb672c36463b5cc522ca6174d7214382fffa8"},
     },
 }
+# 컬렉션마다 반드시 있어야 하는 기준값 칸. 칸이 아예 빠지면 None과 같이 미확정으로 본다(#204).
+# 빠진 칸은 plan_r3_vector_reuse.validate_plan이 비교를 건너뛰므로, 여기서 막지 않으면 고정값 대조 없이 쓰기 게이트가 열린다.
+PIN_COLLECTION_FIELDS = ("points", "vector_digest", "reuse_count", "reuse_vector_digest", "embed_count",
+                         "delete_count", "remove_count", "plan_sha256")
 # 선언한 단계. pin_stage()가 R3_PINS에서 계산한 단계와 같아야 한다(테스트가 확인) → 값만 바꾸고 단계를 잊는 실수를 막는다.
 # 단계 이름: pending(C0) / stage1(C1) / stage2(C2, 최종 digest까지 확정).
 R3_PIN_STAGE = "stage2"
@@ -231,7 +235,7 @@ def r3_pins() -> dict[str, Any]:
 
 
 def missing_pins(pins: dict[str, Any] | None = None) -> list[str]:
-    """None으로 남은 기준값의 경로 목록."""
+    """None으로 남았거나 칸이 빠진 기준값의 경로 목록."""
     pins = R3_PINS if pins is None else pins
     missing: list[str] = []
 
@@ -242,6 +246,9 @@ def missing_pins(pins: dict[str, Any] | None = None) -> list[str]:
         elif value is None:
             missing.append(path)
     walk(pins, "")
+    for key, values in (pins.get("collections") or {}).items():
+        if isinstance(values, dict):
+            missing.extend(f"collections.{key}.{field}" for field in PIN_COLLECTION_FIELDS if field not in values)
     expected_keys = {"manifest_lf_sha256", "release_counts", "collections"}
     if set(pins) != expected_keys or set(pins.get("collections") or {}) != set(COLLECTION_KEYS):
         missing.append("<schema>")

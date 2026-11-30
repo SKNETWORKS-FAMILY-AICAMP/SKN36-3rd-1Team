@@ -152,6 +152,18 @@ class ValidatePlanTests(unittest.TestCase):
                 with self.assertRaisesRegex(planner.PlanError, field):
                     planner.validate_plan(self.plans["b3"], self.s.release, changed, self.s.sources)
 
+    def test_missing_pin_field_is_not_treated_as_finalized(self):
+        # #204: 칸이 아예 빠지면 validate_plan이 그 비교를 건너뛴다. None과 같이 미확정으로 보고 쓰기 게이트에서 막는다.
+        pins = self.s.pins_for(self.plans)
+        for field in profiles.PIN_COLLECTION_FIELDS:
+            with self.subTest(field=field):
+                changed = copy.deepcopy(pins)
+                del changed["collections"]["b3"][field]
+                self.assertIn(f"collections.b3.{field}", profiles.missing_pins(changed))
+                self.assertFalse(profiles.is_finalized(changed))
+                with self.assertRaises(profiles.ProfileError):
+                    planner.validate_plan(self.plans["b3"], self.s.release, changed, self.s.sources, require_pins=True)
+
     def test_plan_from_another_release_or_source_is_rejected(self):
         release = dict(self.s.release, manifest_lf_sha256="b" * 64)
         with self.assertRaisesRegex(planner.PlanError, "현재 릴리스"):
