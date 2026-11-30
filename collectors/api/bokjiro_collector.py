@@ -506,7 +506,9 @@ def run_collection(
             rec = parse_detail_to_refined_record(raw_bytes, policy_id=pol_id, document_id=doc_id, list_meta=meta)
             refined_records.append(rec)
         except Exception as e:
-            logger.warning("Failed to parse detail XML %s: %s", xml_file.name, e)
+            error = mask_secrets(f"Failed to parse detail XML {xml_file.name}: {e}", key, raw_key)[:200]
+            summary["errors"].append(error)
+            logger.warning("%s", error)
 
     # 수집 오류가 있으면 기존 정제 파일을 덮어쓰지 않는다(_common.write_processed_jsonl).
     written_path = write_processed_jsonl(OUT_PROCESSED_JSONL, refined_records, summary, logger)
