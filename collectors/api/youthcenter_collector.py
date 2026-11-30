@@ -49,6 +49,8 @@ DEFAULT_API_URL = "https://www.youthcenter.go.kr/go/ythip/getPlcy"
 REQUEST_TIMEOUT_SECONDS = 45        # 응답 대기 시간 (접속 시간은 _common.CONNECT_TIMEOUT_SECONDS)
 LIST_PAGE_INTERVAL_SECONDS = 0.3    # 목록 페이지 요청 사이 대기
 DETAIL_INTERVAL_SECONDS = 0.2       # 상세 조회 요청 사이 대기
+LIST_SUCCESS_CODE = "200"           # 목록 응답의 정상 resultCode (실제 응답은 숫자 200)
+ERROR_TEXT_MAX_CHARS = 200          # summary["errors"]에 남기는 오류 문장 길이
 
 # 대표 정책(POL_004·005·009·010)과 같은 건으로 병합·연계한 온통청년 정책번호.
 # 근거: data/metadata/id_mapping.csv (중복 병합·근거 문서 연계 기록). 수집기는 이 4건에 verified를 주고
@@ -386,10 +388,6 @@ def fetch_youthcenter_api(
     r = http_get(DEFAULT_API_URL, params, logger=logger or get_logger("youthcenter", [api_key]),
                  timeout=REQUEST_TIMEOUT_SECONDS, allow_redirects=True)
     return r.json()
-
-
-LIST_SUCCESS_CODE = "200"           # 목록 응답의 정상 resultCode (실제 응답은 숫자 200)
-ERROR_TEXT_MAX_CHARS = 200          # summary["errors"]에 남기는 오류 문장 길이
 
 
 def list_response_problem(data: Any) -> Optional[str]:
