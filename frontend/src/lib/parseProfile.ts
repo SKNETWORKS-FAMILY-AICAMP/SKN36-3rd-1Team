@@ -46,7 +46,10 @@ const REPLY_VALUE = /(?:만\s*)?\d+(?:[.,]\d+)?\s*(?:살|세|억|천만|만)\s*�
 const REPLY_REGION_SUBAREA = String.raw`(?:\s*(?:[가-힣]{2,4}(?:시|군|구)|남부|북부|동부|서부)(?=\s|에|[^가-힣]|$)){0,2}`;
 const REPLY_REGION = new RegExp(
   `(?:${REGIONS.flatMap((r) => REGION_ALIASES[r] ?? [r]).join('|')})(?:특별자치시|특별자치도|특별시|광역시|도|시)?${REPLY_REGION_SUBAREA}`, 'g');
-const REPLY_FILLER = /나이는?|연\s*소득은?|살고\s*있어요?|살아요?|사는|거주(?:해요|하고\s*있어요|중)?|자취(?:해요?|하고\s*있어요?|중)?|이에요|이예요|예요|에요|입니다|이구요|이구|이고|이며|이랑|하고|그리고|이야|이요|소득은?|연봉은?|월급은?|수입은?|정도|쯤|나는|저는|제가|난|전|저|나|에서|에|요|야|임/g;
+// 한 글자 말(난·전·저·나 / 에·요·야·임)과 소득 낱말은 다른 낱말의 일부일 때 지우지 않는다(#197).
+// 경계 없이 지우면 "26살 난임"(난+임)·"서울 저소득"(저+소득)의 정책 주제어가 통째로 사라져 조건 답으로 읽힌다.
+// 난·전·저·나는 따로 떨어진 낱말일 때만, 에·요·야·임은 낱말 끝일 때만, 소득 낱말은 낱말 처음일 때만 지운다.
+const REPLY_FILLER = /나이는?|(?<![가-힣])(?:연\s*소득은?|소득은?|연봉은?|월급은?|수입은?)|살고\s*있어요?|살아요?|사는|거주(?:해요|하고\s*있어요|중)?|자취(?:해요?|하고\s*있어요?|중)?|이에요|이예요|예요|에요|입니다|이구요|이구|이고|이며|이랑|하고|그리고|이야|이요|정도|쯤|나는|저는|제가|(?<![가-힣])(?:난|전|저|나)(?![가-힣])|에서|(?:에|요|야|임)(?![가-힣])/g;
 // 서비스가 조건으로 쓰지 않는 자기소개(성별·학생·구직·재직·혼인 여부). 값으로 읽지 않고, 남는 글자로만 세지 않는다.
 // "난 26살 여성이야"가 새 질문으로 검색돼 엉뚱한 정책이 나오던 문제(#64 후속). "여성청소년"처럼 붙은 말은 나머지가 남아 새 질문이다.
 // 신혼부부·임산부·장애인·한부모·무주택·수급자·1인 가구는 정책 대상 자체라 넣지 않는다(버리면 앞 질문만 다시 보내 정보를 잃음).
@@ -62,7 +65,8 @@ export function readProfileReply(text: string): Partial<UserProfile> | null {
   if (/[?？]/.test(text)) return null;
   const found = parseProfile(text);
   if (!hasProfileInfo(found)) return null;
-  const leftover = text.replace(REPLY_VALUE, '').replace(REPLY_REGION, '').replace(REPLY_UNUSED_SELF, '').replace(REPLY_FILLER, '').replace(/[^\p{L}\p{N}]/gu, '');
+  // 값·지역·자기소개는 빈칸으로 바꾼다. 그냥 지우면 "난26살이야"의 '난'이 뒤 말과 붙어 낱말 경계를 잃는다.
+  const leftover = text.replace(REPLY_VALUE, ' ').replace(REPLY_REGION, ' ').replace(REPLY_UNUSED_SELF, ' ').replace(REPLY_FILLER, '').replace(/[^\p{L}\p{N}]/gu, '');
   return leftover.length <= REPLY_LEFTOVER_MAX ? found : null;
 }
 
