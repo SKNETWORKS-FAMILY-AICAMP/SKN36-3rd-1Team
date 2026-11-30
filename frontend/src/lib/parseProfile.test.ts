@@ -77,6 +77,25 @@ describe('readProfileReply', () => {
     expect(readProfileReply('청년 26살')).toBeNull();
   });
 
+  it('한 글자 말·소득 낱말로 이루어진 정책 주제어는 지우지 않고 새 질문으로 둔다 (#197)', () => {
+    // 난임 = 난+임, 저소득 = 저+소득. 경계 없이 지우면 남는 글자가 0이 돼 조건 답으로 읽혔다.
+    expect(readProfileReply('26살 난임')).toBeNull();
+    expect(readProfileReply('26살 난임이야')).toBeNull();
+    expect(readProfileReply('인천 난임')).toBeNull();
+    expect(readProfileReply('26살 저소득이야')).toBeNull();
+    expect(readProfileReply('서울 저소득')).toBeNull();
+    expect(readProfileReply('26살 임대')).toBeNull();
+    expect(readProfileReply('26살 전세')).toBeNull();
+  });
+
+  it('한 글자 말이 따로 떨어져 있거나 값에 붙어 있으면 지금처럼 조건 답으로 본다', () => {
+    expect(readProfileReply('난26살이야')).toEqual({ age: 26 });
+    expect(readProfileReply('전 26살임')).toEqual({ age: 26 });
+    expect(readProfileReply('나 서울에 살아')).toEqual({ region: '서울' });
+    expect(readProfileReply('저는요 26살이요')).toEqual({ age: 26 });
+    expect(readProfileReply('연소득 3000만원이야')).toEqual({ income: 3000 });
+  });
+
   it('월 단위 금액은 연 소득으로 넣지 않는다', () => {
     expect(readProfileReply('월급 200만원이야')).toBeNull();
     expect(readProfileReply('26살이고 월급 200만원이야')).toEqual({ age: 26 }); // 나이만 넣고 월 금액은 버린다
