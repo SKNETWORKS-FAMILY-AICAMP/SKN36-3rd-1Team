@@ -52,6 +52,7 @@ DEFAULT_DETAIL_URL = "https://api.odcloud.kr/api/gov24/v3/serviceDetail"
 DEFAULT_COND_URL = "https://api.odcloud.kr/api/gov24/v3/supportConditions"
 REQUEST_TIMEOUT_SECONDS = 45    # 응답 대기 시간 (접속 시간은 _common.CONNECT_TIMEOUT_SECONDS)
 PAGE_INTERVAL_SECONDS = 0.3     # 페이지 요청 사이 대기
+ERROR_TEXT_MAX_CHARS = 200      # summary["errors"]에 남기는 오류 문장 길이
 
 # Swagger supportConditions_model 정의에 따른 JA 코드 한글 명칭
 JA_CODE_DEFINITIONS: Dict[str, Tuple[str, str, str]] = {
@@ -126,6 +127,21 @@ def get_gov24_urls() -> Tuple[str, str, str]:
         or DEFAULT_COND_URL
     )
     return list_url.strip(), detail_url.strip(), cond_url.strip()
+
+
+def page_response_problem(data: Any) -> Optional[str]:
+    """odcloud 페이지 응답이 정상이면 None, 아니면 그 이유.
+
+    오류도 HTTP 200 JSON으로 올 수 있다(예: {"code": -4, "msg": ...}). data 목록과 matchCount가 없으면
+    "더 받을 목록 없음"으로 읽지 않고 오류로 본다. 그렇지 않으면 일부만 받은 결과가 정상 수집처럼 저장된다.
+    """
+    if not isinstance(data, dict):
+        return "JSON 객체가 아님"
+    if not isinstance(data.get("data"), list):
+        return f"data 목록 없음 (code={data.get('code')} msg={data.get('msg')})"
+    if not isinstance(data.get("matchCount"), int):
+        return f"matchCount 없음 (matchCount={data.get('matchCount')})"
+    return None
 
 
 def fetch_api_json(url: str, params: Dict[str, Any], logger: logging.Logger,
@@ -485,29 +501,46 @@ def run_collection(per_page: int = 1000, max_pages: Optional[int] = None, use_ca
         "supportConditions": {},
     }
 
+    endpoints_complete = True   # 세 엔드포인트 모두 목록 끝까지 읽었는지 (결합 누락 검사는 이때만 한다)
     for ep_name, ep_url in endpoints_map.items():
         ep_dir = OUT_RAW / ep_name
         ep_dir.mkdir(parents=True, exist_ok=True)
         st = {"pages_ok": 0, "records": 0, "match_count": None}
         page = 1
+        reached_end = False   # 빈 페이지나 matchCount에 닿아 목록 끝까지 읽었는지 (max_pages로 멈추면 False)
 
         while not (max_pages and page > max_pages):
             cache_file = ep_dir / f"page_{page:04d}.json"
-            j: Dict[str, Any]
+            j: Optional[Dict[str, Any]] = None
             if use_cache and cache_file.exists():
-                j = json.loads(cache_file.read_text(encoding="utf-8"))
-            else:
+                try:
+                    cached = json.loads(cache_file.read_text(encoding="utf-8"))
+                except ValueError:
+                    cached = None
+                # 예전에 저장된 오류 응답·깨진 캐시는 쓰지 않고 다시 요청한다.
+                if page_response_problem(cached) is None:
+                    j = cached
+                else:
+                    logger.warning("Cached %s/%s is not a valid page response. Fetching again.", ep_name, cache_file.name)
+            if j is None:
                 try:
                     j = fetch_api_json(ep_url, {"page": page, "perPage": per_page, "returnType": "JSON", "serviceKey": key}, logger)
-                    cache_file.write_text(json.dumps(j, ensure_ascii=False, indent=1), encoding="utf-8")
                     time.sleep(PAGE_INTERVAL_SECONDS)
                 except Exception as e:
                     summary["errors"].append(mask_secrets(f"{ep_name} page {page}: {e}", key, raw_key))
                     logger.error("%s page %d failed: %s", ep_name, page, e)
                     break
+                problem = page_response_problem(j)
+                if problem:
+                    # 오류 응답은 캐시하지 않는다. 남기면 다음 실행도 같은 페이지에서 끊긴다.
+                    error = mask_secrets(f"{ep_name} page {page} error response: {problem}", key, raw_key)
+                    summary["errors"].append(error[:ERROR_TEXT_MAX_CHARS])
+                    logger.error("%s", error[:ERROR_TEXT_MAX_CHARS])
+                    break
+                cache_file.write_text(json.dumps(j, ensure_ascii=False, indent=1), encoding="utf-8")
 
-            records = j.get("data", [])
-            st["match_count"] = j.get("matchCount")
+            records = j["data"]
+            st["match_count"] = j["matchCount"]
             st["pages_ok"] += 1
             st["records"] += len(records)
 
@@ -516,10 +549,16 @@ def run_collection(per_page: int = 1000, max_pages: Optional[int] = None, use_ca
                 if sid:
                     all_endpoint_data[ep_name][sid] = item
 
-            if len(records) == 0 or st["records"] >= (st["match_count"] or 0):
+            if len(records) == 0 or st["records"] >= st["match_count"]:
+                reached_end = True
                 break
             page += 1
 
+        # 빈 중간 페이지로 끝났는데 matchCount보다 적게 받았으면 일부만 받은 것이다.
+        # errors에 남겨야 write_processed_jsonl이 기존 정제 파일을 덮어쓰지 않는다(#204).
+        if reached_end and st["records"] < st["match_count"]:
+            summary["errors"].append(f"{ep_name} ended early: collected {st['records']} of matchCount {st['match_count']}")
+        endpoints_complete = endpoints_complete and reached_end
         summary["endpoints"][ep_name] = st
         logger.info("%s collected %d records (reported matchCount: %s)", ep_name, len(all_endpoint_data[ep_name]), st["match_count"])
 
@@ -540,6 +579,14 @@ def run_collection(per_page: int = 1000, max_pages: Optional[int] = None, use_ca
 
     logger.info("Merge statistics: %d services common to all 3 endpoints (Missing detail: %d, Missing cond: %d)",
                 len(common_sids), summary["merge_summary"]["missing_detail_count"], summary["merge_summary"]["missing_conditions_count"])
+    # 정제 결과는 세 엔드포인트에 모두 있는 서비스만 쓴다. 한 곳에서라도 빠진 서비스가 있으면 조용히 빠진 채
+    # 기존 정제 파일을 덮어쓰지 않도록 errors에 남긴다(#204). 지금 실제 캐시는 세 곳 모두 같은 건수다.
+    # --max-pages로 일부만 받았거나 앞에서 오류로 멈춘 엔드포인트가 있으면 받은 서비스가 엔드포인트마다 달라서
+    # 이 검사는 하지 않는다(--max-pages 처리는 팀 판단 대기, 오류는 이미 errors에 있음).
+    partial_sids = all_sids - common_sids
+    if endpoints_complete and partial_sids:
+        summary["errors"].append(f"{len(partial_sids)} services are missing from at least one endpoint "
+                                 f"(e.g. {sorted(partial_sids)[0]})")
 
     # 3. 원본 JSON 저장 및 정규화 JSONL 생성
     items_dir = OUT_RAW / "items"

@@ -6,6 +6,8 @@
 - 이미 있는 원본이라 저장을 건너뛰면 sha256은 이번 응답이 아니라 실제로 저장돼 있는 파일로 계산한다.
 - 수집 기록은 기본으로 data/raw/nhuf_fetch_manifest.latest.json(Git 제외)에 쓰고,
   추적 중인 data/metadata/nhuf_fetch_manifest.json은 --update-manifest를 줄 때만 바꾼다.
+  --update-manifest여도 실패한 대상이 하나라도 있으면 추적 기록을 바꾸지 않고 Git 제외 위치에 쓴다.
+  실패한 실행이 기존 원본의 sha256을 null로 지우지 않게 하기 위해서다(#204). 실패가 있으면 종료 코드 1.
 
 실행: python collectors/html/nhuf_fetcher.py [--update-manifest]
 """
@@ -84,21 +86,26 @@ def fetch_all(update_manifest: bool = False) -> list[dict]:
         results.append(entry)
         print(f"[{entry['http_status']}] title_ok={entry['title_ok']} {fname} :: {entry['title']} {entry['error'] or ''}")
         time.sleep(REQUEST_INTERVAL_SECONDS)
-    manifest_path = MANIFEST if update_manifest else LATEST_MANIFEST
+    failed = [entry["file_name"] for entry in results if entry["sha256"] is None]
+    manifest_path = MANIFEST if update_manifest and not failed else LATEST_MANIFEST
+    if update_manifest and failed:
+        print(f"[WARN] 실패 {len(failed)}건이 있어 {MANIFEST.name}를 바꾸지 않고 {LATEST_MANIFEST.name}에 씁니다.")
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"Manifest written to {manifest_path}")
     return results
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="주택도시기금 상품 안내 페이지 원본 수집")
     parser.add_argument("--update-manifest", action="store_true",
                         help="추적 중인 data/metadata/nhuf_fetch_manifest.json을 이번 결과로 바꾼다")
     args = parser.parse_args(argv)
-    fetch_all(update_manifest=args.update_manifest)
+    results = fetch_all(update_manifest=args.update_manifest)
+    # 실패가 있으면 종료 코드 1. 0으로 끝내면 자동화에서 원본을 다 받은 것으로 본다.
+    return 1 if any(entry["sha256"] is None for entry in results) else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
 

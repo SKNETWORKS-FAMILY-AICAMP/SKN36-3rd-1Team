@@ -58,9 +58,24 @@ class TestNhufFetcherManifest(unittest.TestCase):
         self.assertEqual(json.loads(self.latest.read_text(encoding="utf-8")), results)
 
     def test_update_manifest_flag_writes_tracked_manifest(self):
-        nhuf_fetcher.main(["--update-manifest"])
+        self.assertEqual(nhuf_fetcher.main(["--update-manifest"]), 0)
         self.assertTrue(self.tracked.is_file())
         self.assertFalse(self.latest.exists())
+
+    def test_failed_run_keeps_tracked_manifest_and_exits_1(self):
+        # #204: 요청이 실패하면 sha256이 null이 된다. 그 결과로 추적 기록을 통째로 바꾸지 않는다.
+        self.tracked.parent.mkdir(parents=True)
+        before = b'[{"file_name": "sample_only", "sha256": "baseline"}]\n'
+        self.tracked.write_bytes(before)
+
+        def fail(url, **_kw):
+            raise requests.ConnectionError("sample_only")
+
+        with mock.patch("requests.get", fail):
+            self.assertEqual(nhuf_fetcher.main(["--update-manifest"]), 1)
+        self.assertEqual(self.tracked.read_bytes(), before)
+        written = json.loads(self.latest.read_text(encoding="utf-8"))
+        self.assertEqual([entry["sha256"] for entry in written], [None] * len(nhuf_fetcher.TARGETS))
 
     def test_saved_hash_matches_file_bytes(self):
         results = nhuf_fetcher.fetch_all()
