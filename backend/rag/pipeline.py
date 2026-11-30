@@ -62,6 +62,10 @@ ELIGIBLE_CLAIM = re.compile(
 )
 # 부정·유보 표현이 있는 문장은 단정이 아니므로 바꾸지 않는다.
 HEDGED_CLAIM = re.compile(r"없|않|못|불가|어렵|여부|인지|단정|아직|추가|확인(?:이|해|할|되)|수도|일\s*수")
+# 유보 글자가 들어 있지만 유보가 아닌 말. 유보 검사 전에 지운다(#197).
+# "소득 제한 없이"·"나이 상관없이"·"추가 서류 없이"는 '~ 없이'(조건 없음)라 단정을 약하게 하지 않고,
+# "수도권"의 '수도'는 "~할 수도 있어요"가 아니다. 지우지 않으면 마감 정책의 "지금 바로 신청할 수 있어요"가 그대로 나간다.
+HEDGE_LOOKALIKE = re.compile(r"(?:추가\s*)?(?:[^\s,;]+\s*)?없이|수도권")
 RECEPTION_NOTICE = {
     "closed": "접수가 마감됐어요.",
     "before": "아직 접수가 시작되지 않았어요.",
@@ -73,7 +77,8 @@ INELIGIBLE_NOTICE = "입력하신 정보로는 맞지 않는 조건이 있어요
 PARTIAL_ELIGIBLE_NOTICE = "확인된 조건은 충족하지만, 전체 신청 자격은 공식 공고에서 확인이 필요해요."
 OPEN_CONFIRMED = "접수 중이에요."
 # 유보는 절 단위로 판단한다. "서류는 확인이 필요하지만, 지금 신청할 수 있어요"의 단정을 놓치지 않기 위해서다.
-CLAUSE_BREAK = re.compile(r"(,\s*|;\s*|\s+(?:하지만|그러나|다만|그런데)\s+)")
+# "확인이 필요하지만 지금 신청할 수 있어요"처럼 붙여 쓴 '~지만'도 절 경계다(age_verdict.CLAUSE_BREAK와 같은 기준).
+CLAUSE_BREAK = re.compile(r"(,\s*|;\s*|\s+(?:하지만|그러나|다만|그런데)\s+|(?<=지만)\s+)")
 # 문장 끝의 출처 번호·마침표. 여러 절 문장에서는 특정 절이 아니라 문장 전체의 출처로 본다.
 SENTENCE_TAIL = re.compile(r"\s*(?:\[\d+\]\s*)*[.!?。！？]*\s*$")
 # 절 첫 단어의 주제 조사(은/는). 주제가 둘 이상이면 여러 정책을 나눠 설명하는 문장으로 본다.
@@ -382,7 +387,7 @@ def _status_correction(claim: str, check: dict) -> str | None:
 
 def _claims(clause: str) -> list[str]:
     """절에 담긴 단정 종류(open/eligible). 유보 표현이 있으면 단정이 아니다."""
-    if HEDGED_CLAIM.search(clause):
+    if HEDGED_CLAIM.search(HEDGE_LOOKALIKE.sub(" ", clause)):
         return []
     return [name for name, pattern in (("open", OPEN_CLAIM), ("eligible", ELIGIBLE_CLAIM)) if pattern.search(clause)]
 
