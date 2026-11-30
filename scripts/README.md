@@ -13,6 +13,8 @@
 | [`verify_handoff_package.py`](verify_handoff_package.py) | 인계 데이터 검증 |
 | [`restore_final_v140.py`](restore_final_v140.py) | 최종 DB 복원 및 검증 |
 
+`download_raw.py`는 받은 파일을 내용으로 확인한 뒤에만 저장합니다. pdf는 `%PDF` 머리글, hwp는 HWP 5.0(OLE)·HWPX(zip) 시그니처가 있어야 하고, Content-Type만 맞는 오류 페이지는 저장하지 않습니다. 실패가 1건이라도 있으면 종료 코드 1로 끝납니다(#197).
+
 원문을 받는 스크립트(`download_raw.py`, `fetch_official_pages.py`, `fetch_youth_api.py`)는 수집기와 같은 User-Agent 상수(`collectors/api/_common.py`의 `USER_AGENT`, `SSOK-academic-project/0.4 (SKN36 bootcamp)`)를 씁니다.
 
 팀원 로컬 실행은 아래 최종 DB 복원 가이드를 따릅니다.
