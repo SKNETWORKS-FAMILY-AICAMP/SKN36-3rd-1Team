@@ -49,6 +49,8 @@ DEFAULT_API_URL = "https://www.youthcenter.go.kr/go/ythip/getPlcy"
 REQUEST_TIMEOUT_SECONDS = 45        # 응답 대기 시간 (접속 시간은 _common.CONNECT_TIMEOUT_SECONDS)
 LIST_PAGE_INTERVAL_SECONDS = 0.3    # 목록 페이지 요청 사이 대기
 DETAIL_INTERVAL_SECONDS = 0.2       # 상세 조회 요청 사이 대기
+LIST_SUCCESS_CODE = "200"           # 목록 응답의 정상 resultCode (실제 응답은 숫자 200)
+ERROR_TEXT_MAX_CHARS = 200          # summary["errors"]에 남기는 오류 문장 길이
 
 # 대표 정책(POL_004·005·009·010)과 같은 건으로 병합·연계한 온통청년 정책번호.
 # 근거: data/metadata/id_mapping.csv (중복 병합·근거 문서 연계 기록). 수집기는 이 4건에 verified를 주고
@@ -388,6 +390,21 @@ def fetch_youthcenter_api(
     return r.json()
 
 
+def list_response_problem(data: Any) -> Optional[str]:
+    """목록 응답이 정상이면 None, 아니면 그 이유.
+
+    API는 오류도 HTTP 200으로 돌려줄 수 있다. resultCode를 보지 않으면 오류 응답을
+    "더 받을 목록 없음"으로 읽어 일부만 받은 결과를 정상 수집으로 저장하게 된다.
+    """
+    if not isinstance(data, dict):
+        return "JSON 객체가 아님"
+    if str(data.get("resultCode")) != LIST_SUCCESS_CODE:
+        return f"resultCode={data.get('resultCode')} resultMessage={data.get('resultMessage')}"
+    if not isinstance(data.get("result"), dict):
+        return "result 없음"
+    return None
+
+
 def run_collection(
     page_size: int = 100,
     max_pages: Optional[int] = None,
@@ -433,25 +450,46 @@ def run_collection(
     raw_item_pages: List[str] = []
     seen_plcy_nos: Set[str] = set()
     page = 1
+    expected_total: Optional[int] = None   # 첫 응답의 result.pagging.totCount
+    reached_end = False                    # 빈 페이지·짧은 페이지로 목록 끝에 닿았는지 (max_pages로 멈추면 False)
 
     while not (max_pages and page > max_pages):
         cache_path = raw_api_dir / f"page_{page:04d}.json"
-        data: Dict[str, Any]
+        data: Optional[Dict[str, Any]] = None
         if use_cache and cache_path.exists():
-            data = json.loads(cache_path.read_text(encoding="utf-8"))
-        else:
+            try:
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            except ValueError:
+                cached = None
+            # 예전에 저장된 오류 응답·깨진 캐시는 쓰지 않고 다시 요청한다.
+            if list_response_problem(cached) is None:
+                data = cached
+            else:
+                logger.warning("Cached %s is not a valid list response. Fetching again.", cache_path.name)
+        if data is None:
             try:
                 data = fetch_youthcenter_api(page_type="1", page_num=page, page_size=page_size, key=key, logger=logger)
-                cache_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
                 time.sleep(LIST_PAGE_INTERVAL_SECONDS)
             except Exception as e:
                 summary["errors"].append(mask_secrets(f"Page {page} error: {e}", key))
                 logger.error("Page %d fetch failed: %s", page, e)
                 break
+            problem = list_response_problem(data)
+            if problem:
+                # 오류 응답은 캐시하지 않는다. 남기면 다음 실행도 같은 페이지에서 끊긴다.
+                error = mask_secrets(f"Page {page} error response: {problem}", key)[:ERROR_TEXT_MAX_CHARS]
+                summary["errors"].append(error)
+                logger.error("%s", error)
+                break
+            cache_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-        res_obj = data.get("result", {})
-        items = res_obj.get("youthPolicyList", [])
+        res_obj = data["result"]
+        if expected_total is None:
+            total = (res_obj.get("pagging") or {}).get("totCount")
+            expected_total = total if isinstance(total, int) else None
+        items = res_obj.get("youthPolicyList") or []
         if not items:
+            reached_end = True
             break
 
         all_raw_items.extend(items)
@@ -467,8 +505,17 @@ def run_collection(
 
         logger.info("Page %d: %d items (cumulative: %d)", page, len(items), len(all_raw_items))
         if len(items) < page_size:
+            reached_end = True
             break
         page += 1
+
+    # 목록 끝에 닿았는데 받은 건수가 API가 알려 준 전체 건수보다 적거나 0건이면 일부만 받은 것이다.
+    # errors에 남겨야 write_processed_jsonl이 기존 정제 파일을 덮어쓰지 않는다.
+    if reached_end and expected_total is not None and len(all_raw_items) < expected_total:
+        summary["errors"].append(f"List ended early: collected {len(all_raw_items)} of totCount {expected_total}")
+    elif reached_end and not all_raw_items:
+        summary["errors"].append("List is empty: collected 0 records")
+    summary["expected_total_count"] = expected_total
 
     summary["total_records_collected"] = len(all_raw_items)
     summary["unique_plcy_no_count"] = len(seen_plcy_nos)

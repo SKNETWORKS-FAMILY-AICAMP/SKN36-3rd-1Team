@@ -32,6 +32,12 @@ def youth_item(number: int) -> dict:
             "sprtTrgtMinAge": "19", "sprtTrgtMaxAge": "34", "sprtTrgtAgeLmtYn": "Y", "zipCd": "11110"}
 
 
+def youth_page(items: list, total: int) -> dict:
+    """실제 온통청년 목록 응답 모양(resultCode·pagging.totCount 포함)."""
+    return {"resultCode": 200, "resultMessage": "sample_only",
+            "result": {"pagging": {"totCount": total}, "youthPolicyList": items}}
+
+
 class CollectorFlowBase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="collector_flow_"))
@@ -75,7 +81,7 @@ class TestYouthcenterFlow(CollectorFlowBase):
 
         def fake_get(url, params, **kwargs):
             calls.append(params["pageNum"])
-            return ok({"result": {"youthPolicyList": pages[params["pageNum"]]}})
+            return ok(youth_page(pages[params["pageNum"]], 3))
 
         with mock.patch("requests.get", fake_get):
             summary = youth.run_collection(page_size=2, use_cache=False)
@@ -91,7 +97,7 @@ class TestYouthcenterFlow(CollectorFlowBase):
 
         def fake_get(url, params, **kwargs):
             if params["pageNum"] == 1:
-                return ok({"result": {"youthPolicyList": [youth_item(1), youth_item(2)]}})
+                return ok(youth_page([youth_item(1), youth_item(2)], 4))
             query = "&".join(f"{k}={quote_plus(str(v))}" for k, v in params.items())
             raise requests.ConnectionError(f"Max retries exceeded with url: /go/ythip/getPlcy?{query}")
 
@@ -115,12 +121,86 @@ class TestYouthcenterFlow(CollectorFlowBase):
         broken.parent.mkdir(parents=True)
         broken.write_text("{not json", encoding="utf-8")
         with mock.patch.object(youth, "OUT_CODE_JSON", broken), \
-                mock.patch("requests.get", lambda url, params, **kw: ok({"result": {"youthPolicyList": [youth_item(1)]}})):
+                mock.patch("requests.get", lambda url, params, **kw: ok(youth_page([youth_item(1)], 1))):
             summary = youth.run_collection(page_size=2, use_cache=False)
         self.assertEqual(len(summary["errors"]), 1)
         self.assertIn("코드정의서", summary["errors"][0])
         # 오류가 있으므로 정제 결과는 .partial.jsonl로 간다(기존 정제 파일 보호).
         self.assertTrue(summary["refined_jsonl_partial"])
+
+    # --- #197: 목록이 중간에 끊긴 수집은 errors에 남아 기존 정제 파일을 덮어쓰지 않는다 ---
+    BASELINE = b'{"plcyNo": "baseline sample_only"}\n'
+
+    def write_baseline(self, out: Path) -> None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(self.BASELINE)
+
+    def assert_baseline_kept(self, out: Path, summary: dict) -> None:
+        self.assertEqual(out.read_bytes(), self.BASELINE)
+        self.assertTrue(summary["refined_jsonl_partial"])
+        self.assertTrue(out.with_name(out.stem + ".partial" + out.suffix).is_file())
+
+    def test_error_response_is_recorded_and_not_cached(self):
+        out = self.patch_paths()
+        self.write_baseline(out)
+
+        def fake_get(url, params, **kwargs):
+            if params["pageNum"] == 1:
+                return ok(youth_page([youth_item(1), youth_item(2)], 5))
+            return ok({"resultCode": 500, "resultMessage": "서버 오류 sample_only", "result": {}})
+
+        with mock.patch("requests.get", fake_get):
+            summary = youth.run_collection(page_size=2, use_cache=False)
+        self.assertEqual(len(summary["errors"]), 1)
+        self.assertIn("resultCode=500", summary["errors"][0])
+        self.assert_baseline_kept(out, summary)
+        api_dir = self.raw_root / "youthcenter" / "api"
+        self.assertTrue((api_dir / "page_0001.json").is_file())
+        self.assertFalse((api_dir / "page_0002.json").exists())   # 오류 응답은 캐시하지 않는다
+
+    def test_short_page_before_total_count_is_recorded(self):
+        out = self.patch_paths()
+        self.write_baseline(out)
+        pages = {1: [youth_item(1), youth_item(2)], 2: [youth_item(3)]}
+        with mock.patch("requests.get", lambda url, params, **kw: ok(youth_page(pages[params["pageNum"]], 5))):
+            summary = youth.run_collection(page_size=2, use_cache=False)
+        self.assertEqual(summary["errors"], ["List ended early: collected 3 of totCount 5"])
+        self.assertEqual(summary["expected_total_count"], 5)
+        self.assert_baseline_kept(out, summary)
+
+    def test_empty_list_is_recorded(self):
+        out = self.patch_paths()
+        self.write_baseline(out)
+        with mock.patch("requests.get", lambda url, params, **kw: ok(youth_page([], 0))):
+            summary = youth.run_collection(page_size=2, use_cache=False)
+        self.assertEqual(summary["errors"], ["List is empty: collected 0 records"])
+        self.assert_baseline_kept(out, summary)
+
+    def test_cached_error_response_is_fetched_again(self):
+        out = self.patch_paths()
+        api_dir = self.raw_root / "youthcenter" / "api"
+        api_dir.mkdir(parents=True)
+        (api_dir / "page_0001.json").write_text(json.dumps({"resultCode": 500, "result": {}}), encoding="utf-8")
+        calls = []
+
+        def fake_get(url, params, **kwargs):
+            calls.append(params["pageNum"])
+            return ok(youth_page([youth_item(1)], 1))
+
+        with mock.patch("requests.get", fake_get):
+            summary = youth.run_collection(page_size=2, use_cache=True)
+        self.assertEqual(calls, [1])
+        self.assertEqual(summary["errors"], [])
+        self.assertFalse(summary["refined_jsonl_partial"])
+        self.assertEqual(len(out.read_text(encoding="utf-8").splitlines()), 1)
+        self.assertEqual(json.loads((api_dir / "page_0001.json").read_text(encoding="utf-8"))["resultCode"], 200)
+
+    def test_max_pages_stop_is_not_an_error(self):
+        # --max-pages로 일부만 받는 경우를 partial로 볼지는 팀 판단 대기(#197 "이번에 고치지 않는 것")라 동작을 바꾸지 않는다.
+        self.patch_paths()
+        with mock.patch("requests.get", lambda url, params, **kw: ok(youth_page([youth_item(1), youth_item(2)], 10))):
+            summary = youth.run_collection(page_size=2, max_pages=1, use_cache=False)
+        self.assertEqual(summary["errors"], [])
 
 
 class TestGov24Flow(CollectorFlowBase):
