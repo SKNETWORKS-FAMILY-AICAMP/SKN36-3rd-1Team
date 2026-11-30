@@ -4,6 +4,14 @@
 > **수신 담당:** 검색/추천 엔진 개발자, LLM 프롬프트 엔지니어, GraphRAG 파이프라인 담당자  
 > **목적:** 불명확하거나 누락된 자격 조건에 대해 추천 엔진이 자의적으로 '적격(Eligible)' 확정 처리를 하지 않도록 하는 안전장치 규정
 
+
+> **현재 구현과 다른 점 (2026-11-30 정리):** 이 문서는 2026-11-05 설계 규칙이다. "불명확한 조건을 적격으로 확정하지 않는다"는 원칙은 그대로 구현됐지만, 상태 이름과 처리 방식은 아래처럼 바뀌었다. 판정의 정본은 `backend/eligibility/checker.py`와 [ask 계약](../api/ask_contract.md) §1·§4다.
+> - **상태 코드:** 조건별 `eligible`·`ineligible`·`needs_check` 세 가지다(`backend/api/schemas.py`). §2의 `CONFIRMED_ELIGIBLE`·`REVIEW_REQUIRED`·`INELIGIBLE`은 쓰지 않는다. `eligible`도 개별 조건 충족일 뿐 전체 신청 자격 확정이 아니다.
+> - **부적격 정책:** 목록·답변에서 지우지 않는다. 마감(`closed`) 정책만 근거 선택 순서를 뒤로 보내고, 정책은 삭제하지 않는다(ask 계약 §1 10번).
+> - **지역:** 자동 비교로 부적격을 내지 않고 항상 `needs_check`("지역 범위·거주 요건의 공식 근거 확인이 필요합니다")로 둔다.
+> - **품질 보류:** 연령 표기 오류(0~0세)·소득·제외 조건 등 불명확한 항목은 데이터 품질 경고(정적 품질 목록 + 검색 단계 경고)로 해당 조건을 `needs_check`로 보류한다(`database/hybrid_search.py` `assess_policy_data_quality`).
+> - **LLM 지침:** 시스템 프롬프트 정본은 `ai/prompts/system_prompt.py`, 모델은 OpenAI `gpt-5.4-mini`다. 답변 본문의 접수·자격 단정은 Pipeline이 Checker 판정 문구로 바꾼다(ask 계약 §7 8번).
+
 ---
 
 ## 1. 정책 추천 4대 필수 안전장치 (Safety Guardrails)
@@ -45,7 +53,7 @@
 
 ---
 
-## 2. 매칭 판정 3단계 상태 코드 (Recommendation Status Codes)
+## 2. 매칭 판정 3단계 상태 코드 (Recommendation Status Codes) — 설계 당시 규칙, 현재는 머리말의 `eligible`·`ineligible`·`needs_check`
 
 추천 엔진은 검색 결과의 각 정책 카드에 다음 3가지 중 하나의 판정 상태를 반환해야 합니다.
 
@@ -57,7 +65,7 @@
 
 ---
 
-## 3. GraphRAG LLM 프롬프트 강제 가이드라인
+## 3. GraphRAG LLM 프롬프트 강제 가이드라인 — 설계 당시 예시, 현재 정본은 `ai/prompts/system_prompt.py`
 
 답변 생성 LLM(Gemini / GPT / Claude 등)은 정책 안내 시 아래 시스템 프롬프트를 준수해야 합니다.
 

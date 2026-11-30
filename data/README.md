@@ -170,6 +170,11 @@ data/
 
 ### 4.2 실행 파이프라인 명령어 가이드
 
+> **주의 (2026-11-30 정리):** 아래 1~8번은 **v1.3.2 인계본(정책 237·관계 3,615·청크 557)을 만들던 기록**이다. 그대로 실행하면 `data/processed/`·`data/handoff/`를 v1.3.2 기준으로 다시 만들고, 8번은 v1.3.2 데이터를 Neo4j에 적재한다. **현재 서비스 데이터(v1.4.0-candidate, 정책 249)를 DB에 올릴 때는 이 순서를 쓰지 않는다.**
+> - 현재 DB 복원: [R3 통합 복원 Runbook](../docs/development/ISSUE105_R3_RUNBOOK.md)(R3D 번들 `rag-final-v140-r3-57d90f23308a.zip`, 도구 `scripts/restore_r3_isolated.py`)
+> - 현재 릴리스 생성 기록: `scripts/build_incremental_release_candidate.py`와 `data/releases/v1.4.0-candidate/CHANGELOG.md`(데이터 동결 중이라 다시 만들지 않는다)
+> - `data/handoff/`는 v1.3.2 동결본이라 6번(`build_handoff_package.py`)으로 덮어쓰지 않는다.
+
 ```bash
 # 1. 파이썬 가상환경 활성화 및 의존성 설치
 pip install -r requirements.txt

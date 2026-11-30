@@ -146,7 +146,7 @@ npm run dev
    python -m pip install -r requirements.txt
    ```
 
-   그다음 [R3 통합 복원 Runbook](docs/development/ISSUE105_R3_RUNBOOK.md)에 따라 복원 ZIP으로 Neo4j·Qdrant를 복원하고(절차 §5.7.3~5.7.8, 현재 번들 값은 §5.12) Ollama 임베딩 모델을 준비합니다. 예전 [ISSUE43 복원 가이드](docs/development/ISSUE43_RESTORE_GUIDE.md)는 r2(정책 246개) 이전 기록입니다.
+   그다음 [R3 통합 복원 Runbook](docs/development/ISSUE105_R3_RUNBOOK.md)에 따라 복원 ZIP으로 Neo4j·Qdrant를 복원하고(절차 §5.7.3~5.7.8. 명령 블록의 값은 이전 번들 기준이라 §5.7 머리의 대조표·§5.10.14대로 현재 번들 값(§5.12)으로 바꿔 씁니다) Ollama 임베딩 모델을 준비합니다. 예전 [ISSUE43 복원 가이드](docs/development/ISSUE43_RESTORE_GUIDE.md)는 r2(정책 246개) 이전 기록입니다.
 2. 저장소 루트의 `.env.example`을 `.env`로 복사합니다. 복원 환경과 일치하는 Neo4j·Qdrant 접속 정보, Ollama 주소, OpenAI API 설정을 입력합니다. 실제 키가 들어간 `.env`와 `.env.local`은 커밋에서 제외합니다.
 3. 가상환경을 활성화한 상태로 저장소 루트에서 백엔드를 실행합니다.
 

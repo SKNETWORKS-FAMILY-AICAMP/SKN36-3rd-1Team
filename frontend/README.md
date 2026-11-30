@@ -78,7 +78,7 @@ FastAPI는 같은 PC의 `http://127.0.0.1`·`http://localhost`를 포트와 무�
 | 오류 + 다시 시도 | 질문에 "오류"를 넣어 보내기 (예시 응답일 때만) |
 | 신청 주소 없음 | 분야 카드 '주거' — '신청하기' 버튼 없이 출처만 표시 |
 
-'신청하기' 버튼은 `official_apply_url`이 있고 `source_url`과 다를 때만 나옵니다.
+'신청하기' 버튼은 `official_apply_url`이 있고 `source_url`과 다르며, 신청 일정(`application_schedule`)이 있고 접수 상태가 `open`(접수 중)일 때만 나옵니다(`TurnView.tsx` `canApply`).
 
 ## 정책 관계 지도
 
