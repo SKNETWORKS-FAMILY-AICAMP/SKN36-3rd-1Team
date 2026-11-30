@@ -1,6 +1,7 @@
 """신청 주소와 원문·기관 홈페이지의 역할을 정책별로 검증한다."""
 
 import re
+from urllib.parse import quote, unquote
 
 from backend.rag.context_builder import valid_source_url
 from backend.core.contract import CITATION
@@ -82,9 +83,24 @@ SENTENCE_END = re.compile(r"[.!?。！？](?:\s*\[\d+\])*\s*$")
 # 이미 밝힌 미확인 안내 안의 주소 명사('확인된 신청 주소는 … 비어 있어 직접 신청 링크는 확인되지 않았어요').
 # 신청 행위나 홈페이지·URL 없이 명사만 있으면 웹 신청 단정이 아니다(#122 후속 실 LLM 재현).
 ADDRESS_NOUN = re.compile(r"신청\s*(?:URL|url|주소|링크)(?:은|는|이|가|도)?")
-# 본문에 쓰인 URL 하나. Markdown 링크 괄호·따옴표·꺾쇠에서 끊고, 문장 끝 문장부호는 뒤에서 뗀다.
-URL_TOKEN = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]{}\"'`]+", re.IGNORECASE)
+# 본문에 쓰인 URL 하나. URL에 쓰는 ASCII 글자까지만 읽어서, 바로 붙은 조사('…/apply에서')·굵게 표시('**')·
+# Markdown 링크 괄호에서 끊는다(#210). '/' 바로 뒤 한글은 경로인지 조사인지 글자만으로는 알 수 없다.
+# 그 뒤에 '/'가 한 번 더 나오는 경우('…/법령/청년기본법')만 한글 경로로 보고 공백·괄호·따옴표·'*' 전까지 읽고,
+# 아니면('…gov.kr/에서', '…/apply/입니다') 조사로 보고 남긴다. 한계: 한글 경로 끝에 조사를 붙여 쓰면
+# ('…/법령/청년기본법에서') 조사까지 경로로 읽히고, '/'가 하나뿐인 한글 경로는 한글 부분이 뒤에 남으며,
+# 한글 도메인('https://한글.kr')은 URL로 읽지 않는다('…gov.kr에서'의 조사를 도메인으로 읽지 않기 위해).
+# 문장 끝 문장부호는 뒤에서 뗀다.
+URL_CHARS = r"A-Za-z0-9\-._~:/?#@!$&+,;=%"
+URL_HANGUL_PATH = r"[^\s<>()\[\]{}\"'`*]"
+URL_TOKEN = re.compile(
+    rf"(?i:https?://|www\.)[{URL_CHARS}]+(?:(?<=/)(?={URL_HANGUL_PATH}*?[^\x00-\x7f]{URL_HANGUL_PATH}*?/){URL_HANGUL_PATH}+)?"
+)
 URL_TRAILING = ".,;:!?。！？"
+# 허용 주소 뒤에 URL 글자가 더 이어지면(사이에 문장부호가 끼어도) 다른 주소다('…/apply.html', '…/apply/x').
+URL_CONTINUES = r"(?![.,;:!?]*[A-Za-z0-9\-_~/?#@$&+=%])"
+URL_FRAGMENT = rf"(?:#[{URL_CHARS}]*)?"
+# 퍼센트 인코딩과 한글 원문을 같은 주소로 볼 때 그대로 두는 글자.
+URL_QUOTE_SAFE = ":/?#@!$&'()*+,;=%~"
 
 
 def _verified_visit(clause: str, pid: str, contexts: list[dict]) -> str | None:
@@ -381,32 +397,43 @@ def _tidy_aligned_answer(fixed: str) -> str:
     return fixed
 
 
-def _url_key(url: str) -> str:
-    """URL 비교용 키. 스킴·앞의 www.·끝 '/' 차이만 무시하고 경로·쿼리는 그대로 비교한다."""
+def _url_core(url: str) -> str:
+    """URL 비교용 본체. 스킴·앞의 www.·'#' 조각·끝 '/'를 뗀다. 경로·쿼리는 그대로 둔다."""
     text = re.sub(r"^https?://", "", url.strip(), flags=re.IGNORECASE)
     text = re.sub(r"^www\.", "", text, flags=re.IGNORECASE)
-    host, _, rest = text.partition("/")
-    return f"{host.lower()}/{rest}".rstrip("/")
+    return text.partition("#")[0].rstrip("/")
+
+
+def _core_pattern(core: str) -> str:
+    """URL 본체를 찾는 정규식. 호스트만 대소문자를 무시하고 경로·쿼리는 그대로 비교한다."""
+    host, slash, rest = core.partition("/")
+    return f"(?i:{re.escape(host)})" + re.escape(slash + rest)
 
 
 def _replace_unverified_urls(clause: str, pid: str, check: dict, contexts: list[dict]) -> str:
     """정책의 공식 신청 주소·출처·근거 원문 URL이 아닌 URL을 공식 신청 주소로 바꾼다(#204).
 
     LLM이 신청 주소를 지어내거나 다른 사이트를 적으면 그대로 나가던 문제를 막는다. 문장은 그대로 두고 URL만 바꾼다.
+    허용 주소는 먼저 그대로 찾아 건너뛴다. 법령 주소처럼 경로에 한글이 든 근거 URL도 끊지 않고, 스킴·www.·
+    끝 '/'·'#' 조각·호스트 대소문자·퍼센트 인코딩 차이는 같은 주소로 본다(#210).
     """
     official = check["official_apply_url"]
-    allowed = {_url_key(url) for url in (official, check.get("source_url"),
-                                         *(ctx.get("url") for ctx in contexts if ctx.get("policy_id") == pid))
-               if valid_source_url(url)}
+    cores = {_url_core(url) for url in (official, check.get("source_url"),
+                                        *(ctx.get("url") for ctx in contexts if ctx.get("policy_id") == pid))
+             if valid_source_url(url)}
+    variants = {form for core in cores for form in (core, unquote(core), quote(core, safe=URL_QUOTE_SAFE)) if form}
+    allowed = "|".join(_core_pattern(form) for form in sorted(variants, key=len, reverse=True)) or "(?!)"
+    pattern = re.compile(rf"(?P<allowed>(?i:https?://)?(?i:www\.)?(?:{allowed})/?{URL_FRAGMENT}{URL_CONTINUES})"
+                         rf"|{URL_TOKEN.pattern}")
 
     def replace(match: re.Match) -> str:
         url = match.group(0)
-        trimmed = url.rstrip(URL_TRAILING)
-        if _url_key(trimmed) in allowed:
+        if match.group("allowed"):
             return url
+        trimmed = url.rstrip(URL_TRAILING)
         return official + url[len(trimmed):]
 
-    return URL_TOKEN.sub(replace, clause)
+    return pattern.sub(replace, clause)
 
 
 def align_application_links(answer: str, contexts: list[dict], checks: list[dict]) -> tuple[str, bool]:

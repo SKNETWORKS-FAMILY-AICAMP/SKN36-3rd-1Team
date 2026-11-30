@@ -1,7 +1,8 @@
-"""#204: 높임말로 사용자를 가리키는 자격 단정도 Checker 판정 문구로 바꾼다. LLM·DB 호출 없음.
+"""#204 → #210: 높임말 문장은 자격 단정으로 보지 않는다. LLM·DB 호출 없음.
 
-정책 대상을 일반적으로 설명하는 문장('청소년이 지원대상입니다')과 혜택 설명('신청하시면 지원받으실 수 있습니다')은
-단정으로 보지 않고 그대로 둔다(오탐·누락 양쪽 확인, CODING_STYLE §3).
+#204에서 '대상이세요·해당되세요·자격이 되세요'를 단정으로 잡았지만, 제3자를 높인 설명('어르신이 지원 대상이십니다')과
+사용자에게 묻는 질문('대상이세요?')까지 판정 문구로 바꿨다. 실제 답변 기록 330건에는 높임말 단정이 한 번도 없어서
+#210에서 되돌렸다. 기존 단정 표현('신청 자격을 충족했어요' 등)은 계속 잡는다.
 정책 ID·이름은 형식 확인용 가상 값(sample_only)이다.
 """
 
@@ -19,16 +20,16 @@ def align(text: str, eligibility: str) -> tuple[str, bool]:
 
 
 @pytest.mark.parametrize("text", [
-    "입력하신 조건이면 지원 대상이세요 [1].",
-    "회원님은 이 정책의 신청 대상이십니다 [1].",
-    "말씀하신 조건이면 해당되세요 [1].",
-    "26세라면 대상에 해당하십니다 [1].",
-    "신청 자격이 되십니다 [1].",
+    "이 사업은 만 65세 이상 어르신이 지원 대상이십니다 [1].",
+    "장애인 가구가 우선 대상이십니다 [1].",
+    "혹시 기초생활수급 대상이세요? [1]",
+    "다음 중 어디에 해당하세요? [1]",
+    "부모님이 대상이시면 함께 신청하세요 [1].",
 ])
-def test_honorific_eligible_claim_is_corrected_for_ineligible_policy(text):
-    fixed, changed = align(text, "ineligible")
-    assert changed
-    assert INELIGIBLE_NOTICE.split(".")[0] in fixed
+@pytest.mark.parametrize("eligibility", ["ineligible", "needs_check"])
+def test_honorific_descriptions_and_questions_are_kept(text, eligibility):
+    assert "eligible" not in _claims(text)
+    assert align(text, eligibility) == (text, False)
 
 
 @pytest.mark.parametrize("clause", [
@@ -42,6 +43,11 @@ def test_general_descriptions_are_not_claims(clause):
     assert "eligible" not in _claims(clause)
 
 
-def test_general_description_is_kept_for_ineligible_policy():
-    text = "취약계층 청소년이 지원대상입니다 [1]."
-    assert align(text, "ineligible") == (text, False)
+@pytest.mark.parametrize("text", [
+    "신청 자격을 모두 충족했어요 [1].",
+    "입력하신 조건이면 신청 대상에 해당해요 [1].",
+])
+def test_existing_claims_are_still_corrected_for_ineligible_policy(text):
+    fixed, changed = align(text, "ineligible")
+    assert changed
+    assert INELIGIBLE_NOTICE.split(".")[0] in fixed

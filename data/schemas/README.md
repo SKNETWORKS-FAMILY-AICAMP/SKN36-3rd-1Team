@@ -4,7 +4,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [docs/data/data_contract.md](../../docs/data/data_contract.md) | Neo4j·Qdrant 공통 식별자, 필드 타입, 3값 논리 (v1.4.0, 정본) |
+| [docs/data/data_contract.md](../../docs/data/data_contract.md) | Neo4j·Qdrant 공통 식별자, 필드 타입, 3값 논리 (v1.4.1, 정본) |
 | [docs/data/data_schema.md](../../docs/data/data_schema.md) | 수집 단계 JSONL 필드 명세 |
 | [docs/api/ask_contract.md](../../docs/api/ask_contract.md) | 질문 API 요청·응답 계약 |
 | [data/releases/v1.4.0-candidate/manifest.json](../releases/v1.4.0-candidate/manifest.json) | 서비스 데이터의 파일 목록·건수·SHA-256 |
