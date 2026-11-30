@@ -250,6 +250,38 @@ class TestMainClosesClient(unittest.TestCase):
             self.assertEqual(fi.main(["--config", "A_B2", "--no-db"]), 0)
 
 
+class TestMainExitCode(unittest.TestCase):
+    """#204: --execute 뒤 검증(verification.passed)이 실패하면 종료 코드 1로 끝난다."""
+
+    def _execute(self, passed: bool) -> int:
+        client = mock.Mock()
+        result = {"config": "A_B2", "verification": {"passed": passed}}
+        patches = (
+            mock.patch.object(fi.handoff_data, "load_documents", return_value=[]),
+            mock.patch.object(fi.handoff_data, "verify_manifest_checksums", return_value=[]),
+            mock.patch.object(fi.handoff_data, "load_payload_metadata", return_value={}),
+            mock.patch.object(fi.store, "get_client", return_value=client),
+            mock.patch.object(fi, "plan_full_index", return_value={"ready": True}),
+            mock.patch.object(fi, "config_model", return_value=("sample_only", 2)),
+            mock.patch.object(fi, "get_config", return_value={}),
+            mock.patch.object(fi.em, "make_ollama_embedder", return_value=lambda texts: []),
+            mock.patch.object(fi.em, "summarize_ollama_metrics", return_value={}),
+            mock.patch.object(fi, "execute_full_index", return_value=result),
+            mock.patch.object(fi, "git_state", return_value={}),
+            mock.patch("builtins.print"),
+        )
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return fi.main(["--config", "A_B2", "--execute", "--confirm-write"])
+
+    def test_failed_verification_exits_with_1(self):
+        self.assertEqual(self._execute(passed=False), 1)
+
+    def test_passed_verification_exits_with_0(self):
+        self.assertEqual(self._execute(passed=True), 0)
+
+
 class TestRunIdUsesKst(unittest.TestCase):
     def test_default_run_id_is_kst_even_when_machine_clock_is_utc(self):
         """회귀: 타임존 없는 datetime.now()라 PC 시간대(예: UTC 서버)에 따라 index_run_id 날짜가 달라지던 문제."""

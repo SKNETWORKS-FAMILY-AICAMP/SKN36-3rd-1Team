@@ -423,7 +423,10 @@ def main(argv: list[str] | None = None) -> int:
         if client is not None:
             client.close()
     print(json.dumps(outputs, ensure_ascii=False, indent=2))
-    return 0
+    # 쓰기 뒤 검증(verification.passed)이 실패하면 종료 코드 1. 0으로 끝내면 자동화가 색인 완료로 본다(#204).
+    failed = [output["result"]["config"] for output in outputs
+              if output["mode"] == "execute" and not output["result"]["verification"].get("passed")]
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
