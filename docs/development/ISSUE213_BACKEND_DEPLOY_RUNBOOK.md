@@ -1,8 +1,8 @@
 # Issue #213 백엔드 배포 Runbook (FastAPI · Django · Ollama) — 초안
 
-> 상태 (2026-12-02): **로컬 검증 완료, AWS 미실행.** 로컬(Docker Desktop)에서 이미지·Compose·R3D DB 연결·모델 준비·검색 통합·
-> 계획 종료를 실제로 실행해 확인했다([로컬 검증 기록](ISSUE213_LOCAL_VALIDATION_20261202.md)). AWS 실행과 외부 공개는 하지 않았고,
-> §0의 조건을 충족하기 전에는 공개하지 않는다.
+> 상태 (2026-12-02): **로컬 검증 완료, AWS는 기본 환경만 확인(서비스 배포 미실행).** 로컬(Docker Desktop)에서 이미지·Compose·R3D DB 연결·모델 준비·검색 통합·
+> 계획 종료를 실제로 실행해 확인했다([로컬 검증 기록](ISSUE213_LOCAL_VALIDATION_20261202.md)). AWS에서는 서버·Docker 기본 환경만 확인했고(§1.1),
+> 저장소 clone·DB 복원·이미지 빌드·컨테이너 실행·외부 공개는 하지 않았다. §0의 조건을 충족하기 전에는 공개하지 않는다.
 > R3D DB 복원은 [ISSUE105 R3 Runbook](ISSUE105_R3_RUNBOOK.md)을 따르며 이 문서는 복원 절차·안전장치를 바꾸지 않는다.
 
 ## 0. 외부 공개 전 필수 조건
@@ -11,11 +11,11 @@ Caddy로 80/443을 외부에 열기 전에 아래 조건을 **모두** 충족하
 
 | # | 조건 | 상태 (2026-12-02) | 확인 방법·담당 |
 |---|---|---|---|
-| G1 | **edge 쪽에서 DB로의 IP 직접 연결 차단** | **로컬 FAIL** — Docker Desktop 29.6.2(iptables)에서 `ssok-edge` → R3D bridge IP(Qdrant·Neo4j) 연결됨. DB 인증은 유지 | AWS에서 §3.1 점검 재실행 → 닿으면 방화벽 backend 확인 후 규칙 적용(아래) → 재점검 결과 "불가" 기록. A+B |
+| G1 | **edge 쪽에서 DB로의 IP 직접 연결 차단** | **로컬 FAIL** — Docker Desktop 29.6.2(iptables)에서 `ssok-edge` → R3D bridge IP(Qdrant·Neo4j) 연결됨. DB 인증은 유지. 팀장 독립 검증(PR 브랜치 `d68b696`)에서도 같은 IP 직접 연결 현상 확인. AWS 미점검 | AWS에서 §3.1 점검 재실행 → 닿으면 방화벽 backend 확인 후 규칙 적용(아래) → 재점검 결과 "불가" 기록. A+B |
 | G2 | R3D 복원 무결성 | AWS 미실행 | Ubuntu 복원 Runbook 단계 6~10, 검사기 3종 PASS. B |
 | G3 | 백엔드 검색 준비 | AWS 미실행(로컬 PASS) | readiness 5단계 PASS(§3). B |
 | G4 | 공개 경로 최소화 | 미실행 | Caddy가 `/api/*`·`/policies/*`·`/ssr-static/*`·React만 제공, `/health`·`/docs`·`/openapi.json` 외부 404, HTTPS. A+B |
-| G5 | LLM 비용 상한·요청 제한 | **팀 미결정**(PRD §13) | 결정 전에는 `/api/ask`를 공개하지 않는다. 팀 |
+| G5 | LLM 비용 상한·요청 제한 | **팀 미결정**(PRD §13). 실제 OpenAI 답변 E2E 미검증 | 결정 전에는 `/api/ask`를 공개하지 않는다. 팀 |
 | G6 | 보안 검사 범위 확인 | Python 의존성만 검사(아래 표) | 이미지 OS 패키지 검사 여부를 팀이 결정. 팀 |
 | G7 | 비밀 파일 | AWS 미실행 | `/opt/ssok/secrets` 700, `*.env` 600, 저장소·이미지·로그에 값 없음. B |
 
@@ -37,7 +37,7 @@ docker network inspect ssok-edge issue105-r3d-verify_default --format '{{.Name}}
 |---|---|---|
 | 운영 Python 의존성 43개(`requirements.fastapi.txt`·`requirements.django.txt` 고정 버전) | OSV(PyPI) 알려진 취약점 조회 | 0건 |
 | Django | 5.2 LTS 최신 패치 여부(PyPI) | 5.2.19 = 최신 |
-| Python 베이스 이미지 `3.13.15-slim-trixie` | 버전 차이만 확인(취약점 검사 아님) | 3.13.18(2026-11-24) 존재. 팀 결정으로 3.13.15 유지 |
+| Python 베이스 이미지 `3.13.15-slim-trixie` | 버전 차이만 확인(취약점 검사 아님) | 3.13.18(2026-11-24) 존재. 3.13.15 유지는 **팀 결정이 아니라** 2026-12-02 배포 담당자(B)의 기술 판단: 검증한 이미지·통합 테스트의 재현성을 유지하고 발표 직전 변경 위험을 줄이기 위함. 중대한 보안 취약점이 확인되면 버전 갱신 후 이미지 점검·readiness를 다시 검증한다 |
 | 베이스 이미지 Debian 패키지, Ollama·Qdrant·Neo4j 이미지, Caddy, 서버 OS | **검사하지 않음** | 이미지 취약점 스캐너(예: docker scout, trivy) 실행은 설치·승인 필요 |
 
 ## 1. 구성
@@ -54,6 +54,22 @@ docker network inspect ssok-edge issue105-r3d-verify_default --format '{{.Name}}
 - `ssok-backend-internal`은 FastAPI ↔ Ollama 전용이고 `internal: true`라 Ollama는 외부로 나가지 못한다. FastAPI의 OpenAI 송신은 `ssok-edge`(일반 bridge)로 나간다.
 - Django는 Ollama·DB를 쓰지 않으므로 `ssok-edge`에만 연결한다(2026-12-02 변경: 로컬 검증에서 Django → Ollama 접근이 가능했던 것을 막음). Django → FastAPI는 `ssok-edge`의 `fastapi:8000`이다.
 - 모델 다운로드는 `--profile model-pull`의 일회성 서비스(`ssok-backend-model-download` 네트워크)로만 한다.
+
+### 1.1 서버 사양과 선정 근거
+
+**선택 사양 (권장, 실제 생성):** AWS Lightsail 서울 리전, 16GB RAM · 4 vCPU · 320GB SSD, Ubuntu 24.04 LTS.
+
+| 구분 | 값 | 출처 |
+|---|---|---|
+| 컨테이너 메모리 상한 합계 | **7.25GiB** = fastapi 1.5 + django 0.5 + ollama 3 + qdrant 1 + neo4j 1.25 (Caddy·OS 제외) | 설정값: `compose.deploy.yaml`의 `mem_limit`, R3D 번들 compose의 `mem_limit` |
+| 로컬 통합 실측 (컨테이너별 합산 추정치) | 약 **2.23GiB** = ollama 1.323GiB + neo4j 536.3MiB + fastapi 171MiB + qdrant 120.9MiB + django 104.5MiB (= 2,287.5MiB). OOM·재시작 0 | 측정값: [로컬 검증 기록 §2](ISSUE213_LOCAL_VALIDATION_20261202.md). 통합 테스트 직후(모델 로드 상태) `docker stats` 1회의 컨테이너별 값을 더한 것이다. 설정 상한(7.25GiB)과 다르고, 호스트 전체 사용량·최대 사용량·부하 시 값이 아니다 |
+| 디스크 | Ollama 이미지 8.55GB, 모델 639MB (+ Python 이미지 2개, R3D 번들·압축 해제본·DB 볼륨) | 측정값: 로컬 |
+| AWS 기본 환경 확인 (2026-12-02) | Lightsail `ssok-demo`, 가용 메모리 약 14GiB, CPU 4개, 디스크 여유 약 307GiB, Ubuntu 24.04.5 LTS, Docker Engine 29.10.1, Docker Compose v5.8.1, containerd 이미지 저장소(`io.containerd.snapshotter.v1`) 활성 | 측정값: 배포 담당자가 SSH에서 직접 확인. **기본 환경 확인일 뿐 서비스 배포가 아니다**(clone·DB 복원·빌드·컨테이너 실행 전) |
+| 미검증 | Caddy·OS·Docker 페이지 캐시 사용량, 이미지 빌드·R3D 복원 작업 중 최대 메모리 | 측정하지 않음 |
+
+**선정 근거:** 상시 실행 상한(7.25GiB)만 보면 8GB도 이론상 가능하지만, 상한 합계에 Caddy·OS·페이지 캐시가 빠져 있고, 배포 중에는 이미지 빌드·번들 압축 해제·R3D 복원(apply·verify)·모델 다운로드가 상시 서비스와 겹친다. 메모리 상한에 닿아 DB 복원이나 Ollama가 강제 종료되면 재복원 비용이 크므로 여유를 둔 16GB를 선택했다.
+
+**미검증 최소 사양:** 8GB 서버 운영 가능성은 있으나 **확인하지 않았다.** 동시 요청 부하 테스트, 8GB에서의 빌드·복원 동시 실행, 장시간 운영 시 페이지 캐시 영향은 측정하지 않았으므로 8GB를 최소 사양으로 기록하지 않는다.
 
 ## 2. 서버 폴더와 권한
 
