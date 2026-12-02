@@ -10,8 +10,9 @@ import json
 import os
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -23,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from backend.api.main import create_app
 from backend.api.schemas import AskRequest
-from backend.eligibility.checker import _condition, check_eligibility
+from backend.eligibility.checker import KST, _condition, check_eligibility
 from backend.rag.pipeline import run_ask_pipeline
 from database.hybrid_search import (
     _build_condition_tree, _tree_groups,
@@ -163,10 +164,17 @@ def test_corrected_applicant_boundaries_through_api(rule):
         assert_age_outcomes(rule, age, direct, result['checker'], result['api']['policy_checks'][0])
 
 
+# POL_YC_007 접수 기간(2026-11-01~11-30) 안의 날짜. 오늘 날짜로 판정하면 12/01부터 마감 정책이 근거 자리에서 밀려
+# policy_checks에서 빠지므로, 이 테스트(여러 정책 출처·null URL)는 날짜를 고정한다.
+MULTI_POLICY_EVALUATED_AT = datetime(2026, 11, 26, 12, tzinfo=KST)
+
+
 def test_multi_policy_sources_and_null_url():
     policies = [item(pid) for pid in ('POL_STG_ICN_001', 'POL_YC_007', 'POL_BOK_004')]
-    response = run_ask_pipeline(AskRequest(question='공식 지원 요건', profile={'age': 25, 'region': '', 'income': None}, history=[]),
-        search_fn=lambda *a, **kw: {'policies': policies}, check_fn=check_eligibility, generate_fn=generate)
+    with patch('backend.eligibility.checker.datetime', wraps=datetime) as clock:
+        clock.now.return_value = MULTI_POLICY_EVALUATED_AT
+        response = run_ask_pipeline(AskRequest(question='공식 지원 요건', profile={'age': 25, 'region': '', 'income': None}, history=[]),
+            search_fn=lambda *a, **kw: {'policies': policies}, check_fn=check_eligibility, generate_fn=generate)
     assert {p.policy_id for p in response.policy_checks} == {p['policy_id'] for p in policies}
     for citation in response.citations:
         assert citation.document_id in DOCS
