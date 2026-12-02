@@ -1,0 +1,29 @@
+# SSOK Django(정책 상세 SSR) 운영 이미지 전용 의존성 고정 목록 (Issue #213)
+#
+# - 개발용 web_ssr/requirements.txt는 바꾸지 않는다. 이 파일은 deploy/backend/django.Dockerfile만 읽는다.
+# - web_ssr/requirements.txt의 Django==5.2.19·requests에 운영 WSGI 서버 gunicorn만 더했다(운영 이미지 전용).
+# - 버전 근거 (2026-12-02 확인)
+#   - Django 5.2.19: web_ssr/requirements.txt 고정값 그대로
+#   - requests·urllib3·idna·certifi·charset-normalizer: FastAPI 운영 이미지(requirements.fastapi.txt)와 같은 값.
+#     로컬 검증 venv(Python 3.13.15)에 설치된 버전이다.
+#   - gunicorn 27.0.1·asgiref 3.13.0·sqlparse 0.6.1: 이 PC에 Django 설치 환경이 없어 로컬 검증 버전이 없다.
+#     PyPI 최신 안정판(순수 Python wheel, Python 3.10/3.11 이상 지원)을 골랐고, 빌드한 Linux 이미지에서
+#     pip check와 기존 Django 테스트(manage.py test policies)로 검증한다.
+#   - Windows 전용 tzdata(Django가 win32에서만 요구)는 넣지 않았다. 베이스 이미지에 시스템 시간대 데이터
+#     (/usr/share/zoneinfo/Asia/Seoul)가 있어 TIME_ZONE="Asia/Seoul"이 동작한다.
+# - Dockerfile은 이 목록을 --no-deps --only-binary=:all: 로 설치하고 pip check로 빠진 의존성을 확인한다.
+
+# --- web_ssr/requirements.txt에 직접 적힌 패키지 ---
+Django==5.2.19
+requests==2.34.2
+
+# --- 운영 WSGI 서버 (운영 이미지에만 추가) ---
+gunicorn==27.0.1
+
+# --- 위 패키지가 요구하는 하위 의존성 ---
+asgiref==3.13.0
+sqlparse==0.6.1
+certifi==2026.10.23
+charset-normalizer==3.5.2
+idna==3.20
+urllib3==2.8.0

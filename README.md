@@ -210,6 +210,15 @@ npm run dev
 
 자세한 설정·테스트는 [web_ssr/README.md](web_ssr/README.md)를 참고하세요.
 
+### 서버 배포 준비 · AWS (#213, 준비 단계)
+
+> **아직 서버에 배포·공개하지 않았습니다.** 아래 파일은 로컬(Docker Desktop)에서 이미지·Compose·검색 통합을 검증한 배포 구성이며, AWS 실행과 외부 공개는 [공개 전 필수 조건](docs/development/ISSUE213_BACKEND_DEPLOY_RUNBOOK.md#0-외부-공개-전-필수-조건)을 해결한 뒤에 진행합니다.
+
+- 백엔드 배포 파일은 [deploy/backend/](deploy/backend/)에 있습니다: FastAPI·Django 운영 이미지(Dockerfile 전용 `.dockerignore`), 배포 Compose(`compose.deploy.yaml`: `fastapi`·`django`·`ollama`), 환경 변수 예시(`*.env.example`, 변수 이름만), 검색 준비 점검·정적 파일 내보내기 스크립트, R3D 번들 Ubuntu 복원 도구.
+- **운영 의존성은 개발용과 분리합니다.** 개발 환경은 지금처럼 `requirements.txt`·`web_ssr/requirements.txt`를 쓰고, 운영 이미지는 검증한 버전을 정확히 고정한 `deploy/backend/requirements.fastapi.txt`·`requirements.django.txt`만 설치합니다(`--no-deps --only-binary` + `pip check`). Django 운영 서버 `gunicorn`은 운영 목록에만 있습니다. 버전을 올릴 때는 두 목록을 함께 확인합니다.
+- 비밀값(OpenAI 키·DB 인증·Django 키)은 이미지와 저장소에 넣지 않고 서버의 저장소 밖 env 파일(권한 600)로만 주입합니다.
+- 절차: [백엔드 배포 Runbook](docs/development/ISSUE213_BACKEND_DEPLOY_RUNBOOK.md) · [R3D 번들 Ubuntu 복원 Runbook](docs/development/ISSUE213_R3D_UBUNTU_RESTORE_RUNBOOK.md) · [로컬 검증 기록](docs/development/ISSUE213_LOCAL_VALIDATION_20261202.md)
+
 ### 주요 코드와 개발 문서
 
 | 위치                                       | 내용                               |
@@ -220,6 +229,7 @@ npm run dev
 | [database/](database/)                      | Neo4j·Qdrant 연동 및 결합 검색    |
 | [data/](data/) · [collectors/](collectors/) | 데이터 릴리스, 수집 및 전처리      |
 | [tests/](tests/) · [scripts/](scripts/)     | 테스트, 데이터 검증 및 적재 도구   |
+| [deploy/backend/](deploy/backend/)          | 백엔드 배포 이미지·Compose·복원 도구 (#213, 준비 단계) |
 | [docs/](docs/)                              | 기획, API, 데이터, 개발 문서       |
 
 후보 데이터 재생성은 `scripts/build_incremental_release_candidate.py`를 사용합니다. 변경 근거와 재적재 시 확인할 사항은 [데이터 교정 기록](docs/data/reports/data_corrections_v1.4.0_review.md)과 [후보 검증 보고서](docs/data/reports/pr16_application_url_review.md)를 참고하세요. 전체 회귀 테스트와 원본 본문 검사는 Git에서 제외된 원본 자료를 복원한 환경에서 실행합니다.
@@ -281,6 +291,7 @@ npm run dev
 - 인계 데이터의 Neo4j 문서 노드·Qdrant payload에는 `retrieved_at`이 없고, Qdrant 청크에는 `content_hash`가 없습니다(수집 단계 `data/processed/`에는 있음). PRD §6 데이터 계약과 다르지만 데이터를 다시 만들어야 해서 이번에는 기록만 남깁니다.
 - 수집기(`collectors/`)는 동결된 v1.4.0 데이터를 만든 도구입니다. 복지로 `policy_id`는 원본 파일 순서로 매기므로 다시 수집하면 ID가 바뀔 수 있습니다. 재수집은 새 릴리스를 만들 때만 하고 기존 ID 매핑과 대조해야 합니다.
 - 전체 실행에 필요한 DB 복원 ZIP은 팀 내부에서만 전달하므로 외부에서는 예시 모드만 재현할 수 있습니다.
+- AWS 배포 구성(#213)은 로컬 검증까지만 마쳤습니다. 로컬에서는 다른 Docker 네트워크에서 DB 컨테이너 IP로 직접 연결되는 것이 확인돼(DB 인증은 유지), AWS에서 재검증하고 방화벽 규칙을 정하기 전에는 외부에 공개하지 않습니다.
 
 ## 데이터 출처와 라이선스
 

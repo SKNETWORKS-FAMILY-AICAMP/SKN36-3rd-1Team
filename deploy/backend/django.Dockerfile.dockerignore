@@ -1,0 +1,29 @@
+# deploy/backend/django.Dockerfile 전용 빌드 제외 목록 (Issue #213)
+#
+# BuildKit은 "<Dockerfile 경로>.dockerignore" 파일이 있으면 루트 .dockerignore 대신 이 파일을 쓴다.
+# 방식: 허용 목록. 먼저 전부 제외(*)하고, 이미지에 필요한 경로만 다시 포함(!)한다.
+
+*
+
+# Django 실행 코드·템플릿·정적 원본
+!web_ssr/manage.py
+!web_ssr/config/
+!web_ssr/policies/
+
+# 이미지에 넣는 Health Check 스크립트
+!deploy/backend/django_healthcheck.py
+
+# 빌드에만 쓰는 파일 (bind mount로 읽고 이미지에는 남기지 않음)
+!deploy/backend/requirements.django.txt
+!deploy/backend/check_django_image.py
+
+# 다시 포함한 폴더 안에서도 빼는 것: 테스트, 로컬 수집 결과, 캐시·비밀
+web_ssr/policies/tests
+web_ssr/config/settings_test.py
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.env
+**/.env.*
+**/*.sqlite3
+**/*.zip

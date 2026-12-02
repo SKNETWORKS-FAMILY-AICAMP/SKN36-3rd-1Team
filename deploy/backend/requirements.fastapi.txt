@@ -1,0 +1,54 @@
+# SSOK FastAPI 운영 이미지 전용 의존성 고정 목록 (Issue #213)
+#
+# - 개발용 저장소 루트 requirements.txt는 바꾸지 않는다. 이 파일은 deploy/backend/fastapi.Dockerfile만 읽는다.
+# - 값의 출처: 로컬 검증 환경(.venv, Python 3.13.15)에 실제로 설치된 버전. 새 패키지를 추가하지 않았고,
+#   루트 requirements.txt의 실행용 패키지와 그 하위 의존성(Linux·Python 3.13 기준)만 정확한 버전으로 적었다.
+# - 루트 requirements.txt의 수집·테스트용 패키지(beautifulsoup4, pypdf, olefile, openpyxl, pytest)는
+#   FastAPI 실행 중 import되지 않으므로 넣지 않았다(2026-12-02 import 확인).
+# - Windows 전용 pywin32(portalocker가 Windows에서만 요구)는 Linux 이미지에 필요 없어 뺐다.
+# - Dockerfile은 이 목록을 --no-deps --only-binary=:all: 로 설치하고 pip check로 빠진 의존성을 확인한다.
+#   → 목록에 없는 패키지는 설치되지 않고, 빠진 것이 있으면 빌드가 실패한다.
+# - 버전을 올릴 때는 로컬에서 테스트를 통과한 버전으로 루트 requirements.txt 범위 안에서 바꾸고, 이 파일 전체를 다시 맞춘다.
+
+# --- 루트 requirements.txt에 직접 적힌 실행용 패키지 ---
+fastapi==0.165.0
+uvicorn==0.54.0
+httpx==0.28.1
+requests==2.34.2
+urllib3==2.8.0
+qdrant-client==1.12.2
+neo4j==5.28.8
+openai==3.46.0
+python-dotenv==1.2.4
+
+# --- 위 패키지가 요구하는 하위 의존성 (코드가 직접 import하는 pydantic 포함) ---
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+certifi==2026.10.23
+charset-normalizer==3.5.2
+click==8.5.1
+grpcio==1.85.1
+grpcio-tools==1.85.1
+h11==0.16.0
+h2==4.4.1
+hpack==4.2.0
+httpcore==1.0.9
+httpcore2==2.16.2
+httpx2==2.16.2
+hyperframe==6.1.0
+idna==3.20
+jiter==0.19.0
+numpy==2.5.4
+opentelemetry-api==1.45.2
+portalocker==2.10.1
+protobuf==7.36.2
+pydantic==2.14.2
+pydantic-core==2.50.2
+pytz==2026.6
+setuptools==84.2.1
+sniffio==1.3.1
+starlette==1.10.0
+truststore==0.10.5
+typing-extensions==4.16.0
+typing-inspection==0.4.5
