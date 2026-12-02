@@ -239,3 +239,9 @@ WantedBy=multi-user.target
 ## 9. A 담당자 연결 규격
 
 이 문서와 같은 내용을 PR·이슈에서 공유한다(보고서 "A 담당자 전달 사항" 절).
+
+**웹 Compose 평가자 인증 변수 (#217)**
+
+- [`compose.web.yaml`](../../compose.web.yaml)은 Caddy 평가자 basic_auth의 bcrypt 해시를 Compose 변수 `CADDY_EVALUATOR_PASSWORD_HASH`로 받는다. 값이 비어 있으면 Compose가 시작하지 않는다.
+- bcrypt 해시에는 `$`가 들어 있어 `.env`에 따옴표 없이 쓰면 Compose가 `$` 뒤를 변수로 해석해 값이 바뀐다(경고만 출력하고 계속 진행. 2026-12-02 가짜 값으로 확인). 값은 **작은따옴표로 감싼다**: `CADDY_EVALUATOR_PASSWORD_HASH='<bcrypt 해시>'`
+- 해시 확인에 `docker compose -f compose.web.yaml config`(출력 모드)를 쓰지 않는다 — 값이 화면에 나온다. 문법 확인은 `config --quiet`만 쓴다.

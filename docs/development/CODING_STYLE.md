@@ -1,6 +1,6 @@
 # SSOK — 팀 공통 코딩 스타일
 
-> 버전: 1.13 (4차 최종)\
+> 버전: 1.14 (4차 최종)\
 > 적용 프로젝트: 생애주기 맞춤형 정부·지자체 정책 추천 및 근거 기반 질의응답 서비스  
 > 참고 원본: `CODING_STYLE.md` (LabBridge 팀 공통 스타일; 핵심 원칙 계승)  
 > 기획 기준: [PRD](../product/PRD.md), [Notion WBS](https://app.notion.com/p/1c9896a6387283e0924f81be54a9b726)
@@ -81,7 +81,7 @@
 
 ## 4. 코드 구조 및 담당 경계
 
-아래는 2026-11-29 기준 **실제 폴더 구조**다. 새 코드는 이 위치를 재사용하고, 같은 기능의 폴더를 새로 만들지 않는다.
+아래는 2026-12-02 기준 **실제 폴더 구조**다. 새 코드는 이 위치를 재사용하고, 같은 기능의 폴더를 새로 만들지 않는다.
 
 ```text
 frontend/                 # React 화면·상태·API 호출
@@ -106,6 +106,8 @@ scripts/                  # 빌드·적재·복원·검증 유틸리티
 deploy/
   backend/                # 서버 배포(#213): FastAPI·Django 운영 이미지, 배포 Compose, 운영 의존성 고정 목록,
                           #   readiness 점검·Django 정적 파일 내보내기, Ubuntu R3D 복원 보조 도구(r3d_*)
+  Caddyfile               # 웹 배포(#217): Caddy 경로 연결(/api·/policies·/ssr-static·React)·평가자 basic_auth
+compose.web.yaml          # 웹 배포 Compose(#217): Caddy 80·443, ssok-edge 연결(백엔드 Compose는 deploy/backend/)
 tests/                    # 단위·통합·평가 테스트
 docs/                     # 산출물·계약·운영 절차
 ```
@@ -449,5 +451,6 @@ API 키·개인정보를 노출하지 말고 변경 후 테스트 결과, 변경
 | 1.11 | §4 '3차 발표는 React 단일 화면' 문구를 실제 시연 범위(React 세 화면)에 맞춤. 규칙 내용은 바꾸지 않음 (2026-11-29) |
 | 1.12 | §4 폴더 트리를 실제 구조(web_ssr·backend/core·eligibility·llm·database/neo4j·qdrant·collectors/preprocessing 등)로 바꾸고, `.gitkeep`만 있는 예약 폴더 8개를 명시. 규칙 내용은 바꾸지 않음 (2026-11-29) |
 | 1.13 | §4 폴더 트리에 `deploy/backend/`(서버 배포, #213)를 추가하고 `scripts/` 복원 본체와의 역할 차이를 명시. 규칙 내용은 바꾸지 않음 (2026-12-02) |
+| 1.14 | §4 폴더 트리에 웹 배포 파일 `deploy/Caddyfile`·`compose.web.yaml`(#217)을 추가하고 트리 기준일을 2026-12-02로 갱신. 규칙 내용은 바꾸지 않음 (2026-12-02) |
 
 > 이 문서는 팀이 코드를 **이해하고 검증하며 빠르게 통합하기 위한 기준**이다. 원본 스타일의 단순성·가독성 원칙을 계승하되, 실서비스의 정책 근거성과 데이터 계약을 우선한다.
