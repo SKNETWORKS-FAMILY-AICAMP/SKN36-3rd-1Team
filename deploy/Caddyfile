@@ -1,0 +1,28 @@
+ssok.3-37-138-71.sslip.io {
+	route {
+		@internal path /health /docs /docs/* /redoc /openapi.json
+		respond @internal 404
+
+		basic_auth {
+			evaluator {env.CADDY_EVALUATOR_PASSWORD_HASH}
+		}
+
+		handle /api/* {
+			reverse_proxy fastapi:8000
+		}
+
+		handle /policies/* {
+			reverse_proxy django:8001
+		}
+
+		handle_path /ssr-static/* {
+			root * /srv/ssr-static
+			file_server
+		}
+
+		handle {
+			root * /srv/react
+			file_server
+		}
+	}
+}
