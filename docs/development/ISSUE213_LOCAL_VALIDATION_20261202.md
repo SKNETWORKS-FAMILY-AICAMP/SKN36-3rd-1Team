@@ -78,6 +78,15 @@
 
 ## 7. 확인하지 않은 것
 
+> 이 절은 로컬 검증 시점(2026-12-02) 기록이며 그대로 보존한다. AWS에서 이후 확인된 항목은 §8에 따로 적는다.
+
 - AWS Ubuntu: containerd 이미지 ID 대조, 래퍼 실제 실행(fcntl 잠금·Docker 소유 검사), uv 3.13.15 venv, bridge 격리 동작, 방화벽 backend
 - 실제 Caddy·TLS·도메인, 실제 OpenAI 답변 E2E와 비용, 동시 요청 부하, 서버 재부팅 복구
 - Linux bind mount에서 폴더 교체 시 옛 폴더 참조(Docker Desktop에서는 재현되지 않음, 스크립트는 폴더 안 갱신 방식)
+
+## 8. 후속: AWS 검증 결과 (2026-12-02)
+
+위 로컬 결과(§3 FAIL, §7 미확인 포함)는 그대로 두고, 이후 AWS에서 확인된 내용만 덧붙인다. 상세는 [AWS 배포 검증 기록](ISSUE213_AWS_DEPLOY_VALIDATION_20261202.md).
+
+- 네트워크 격리: 로컬 Docker Desktop의 G1 FAIL(§3)은 AWS Ubuntu Docker Engine에서 재현되지 않았다. AWS 최초 네트워크 검사 40/40, FastAPI 재생성 후 회귀 7/7 PASS. 로컬 FAIL 기록은 유지한다(AWS 기록 §8).
+- 정적 파일: 로컬에서 미확인이던 Linux bind mount 기반 SSR 정적 파일 반영(§7)이 AWS에서 확인됐다. Caddy 재시작 없이 반영됐고, 이미지 → 호스트 → Caddy → 인증된 HTTPS 응답까지 `detail.css` SHA-256이 같았다(AWS 기록 §10).
