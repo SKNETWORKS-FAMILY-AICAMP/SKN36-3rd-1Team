@@ -9,6 +9,7 @@ import { useTheme } from '../lib/theme';
 import { answerView, freshnessNote, sourceDetail } from '../lib/answerView';
 import { LOADING_STAGES, policyQuestion } from '../config/request';
 import { CHECKER_HOLD_REASONS, hasHoldReason, isMissingAgeReason } from '../config/checkerReasons';
+import { SOURCE_LINK_LABEL } from '../config/notices';
 import type { GraphIndex } from '../graph/graphModel';
 import { NO_PERIOD_TEXT, RECEPTION_CLASS, scheduleView, scheduledPolicies } from '../lib/applicationSchedule';
 import { useScheduleDay } from './ScheduleClock';
@@ -547,7 +548,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
         {!sample && <a className="btn btn-o" href={mapHref(p.policy_id)} onClick={(event) => {
           if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onOpenMap?.();
         }}>관계 지도</a>}
-        {sourceHref && <a className="btn btn-o" href={sourceHref} target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a>}
+        {sourceHref && <a className="btn btn-o" href={sourceHref} target="_blank" rel="noopener noreferrer">{SOURCE_LINK_LABEL}</a>}
         <PolicyPersonalActions policy={p} sample={sample} show="save" />
       </div>
     </details>

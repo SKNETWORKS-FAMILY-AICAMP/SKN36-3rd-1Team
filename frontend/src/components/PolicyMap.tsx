@@ -6,7 +6,7 @@ import {
   RELATION_LABEL, REVIEW_STATUS, SHARED_TILE_LIMIT, SHARED_GROUP_BY, SHARED_GROUP_DEFAULT, SHARED_POLICY_LIMIT, SIMILAR_MIN_SHARED, SIMILAR_POLICY_LIMIT, SIMILAR_RELATIONS, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP,
   type NodeKind,
 } from '../config/graph';
-import { FINAL_CHECK_NOTICE } from '../config/notices';
+import { FINAL_CHECK_NOTICE, SOURCE_LINK_LABEL } from '../config/notices';
 import { TOPIC_QUESTION, conditionQuestion, policyQuestion } from '../config/request';
 import {
   conditionTrees, policyNeighbors, searchPolicies,
@@ -544,7 +544,7 @@ function sourceUrl(node?: GraphNode) {
 function SourceLink({ policy, compact = false }: { policy: GraphNode; compact?: boolean }) {
   const source = sourceUrl(policy);
   return source ? <a className={compact ? 'pd-source' : 'btn btn-o'} href={source} target="_blank" rel="noopener noreferrer"
-    aria-label={compact ? `${policy.label} 공식 원문 보기 (새 탭)` : undefined}>공식 원문 보기 ↗</a> : null;
+    aria-label={compact ? `${policy.label} 공식 원문 보기 (새 탭)` : undefined}>{SOURCE_LINK_LABEL}</a> : null;
 }
 
 /** 자격 조건: 원천 데이터에 조건이 정리되지 않은 묶음(UNKNOWN, 비어 있음)만 있으면 트리 대신 한 줄 안내 */

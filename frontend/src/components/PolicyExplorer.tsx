@@ -10,6 +10,7 @@ import { useScheduleDay } from './ScheduleClock';
 import { loadPolicyCatalog, POLICY_API_URL } from '../api/policyCatalog';
 import { COMPARE_MAX, COMPARE_MIN, type ConsultedCheck } from '../lib/policyCompare';
 import { PolicyCompare } from './PolicyCompare';
+import { SOURCE_LINK_LABEL } from '../config/notices';
 
 // 처음 표시하는 정책과 더 보기로 추가하는 정책의 개수
 const PAGE_SIZE = 9;
@@ -187,6 +188,6 @@ export function PolicyExplorer({ response, onAsk, onDemoApply, onOpenMap, active
       <button className="btn btn-p" type="button" disabled={compareInputs.length < COMPARE_MIN} onClick={openCompare}>정책 비교하기</button>
       <button className="btn btn-o" type="button" onClick={stopPicking}>취소</button>
     </div>}
-    {tab === 'saved' && missingSaved.length > 0 && <div className="schedule-empty"><b>현재 목록에서 확인하지 못한 관심 정책</b><p>삭제 또는 목록 변경 여부를 확인할 수 없어 이전 일정은 표시하지 않아요.</p>{missingSaved.map(p => <div key={p.policy_id}>{p.policy_name} {safeHttpUrl(p.source_url) && <a href={safeHttpUrl(p.source_url)!} target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a>} <button type="button" className="chip" onClick={() => state?.toggle(p)}>★ 저장 해제</button></div>)}</div>}
+    {tab === 'saved' && missingSaved.length > 0 && <div className="schedule-empty"><b>현재 목록에서 확인하지 못한 관심 정책</b><p>삭제 또는 목록 변경 여부를 확인할 수 없어 이전 일정은 표시하지 않아요.</p>{missingSaved.map(p => <div key={p.policy_id}>{p.policy_name} {safeHttpUrl(p.source_url) && <a href={safeHttpUrl(p.source_url)!} target="_blank" rel="noopener noreferrer">{SOURCE_LINK_LABEL}</a>} <button type="button" className="chip" onClick={() => state?.toggle(p)}>★ 저장 해제</button></div>)}</div>}
   </div></section>;
 }

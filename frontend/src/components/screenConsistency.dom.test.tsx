@@ -4,7 +4,8 @@
  * - 근거 없음: 숨겨진 분야 카드를 가리키지 않고, '공식 원문 기반 답변' 머리말을 달지 않는다
  * - 답변 오류 상자·생애주기·관계 지도 오류는 화면 읽기 프로그램이 바로 읽고(role=alert), 생애주기·관계 지도는 '다시 시도'로 복구한다
  * - 정책 원문 버튼 이름은 '공식 원문 보기 ↗' 하나
- * - 생애주기 '이 정책 물어보기'는 그 정책으로 검색을 좁힌다(정책 ID를 넘긴다)
+ * - 생애주기 '이 정책 물어보기'·관계 지도 '상담에서 물어보기'·최근 상담 일정 카드는 그 정책으로 검색을 좁힌다(정책 ID를 넘긴다)
+ * - 빠진 정보 입력 폼은 답변의 '더 알려 주실 정보' 안에 붙는다
  * - 전체 정책 목록 빈 결과: 접수 상태가 이미 '전체'면 "전체에서 볼 수 있어요"를 붙이지 않는다
  * 모든 정책 값은 sample_only 가상 데이터다.
  */
@@ -27,6 +28,7 @@ import LifeTimeline, { PolicyRow } from './LifeTimeline';
 import PolicyMap from './PolicyMap';
 import { PolicyCard } from './TurnView';
 import { Hero } from './Hero';
+import { PolicyScheduleList } from './PolicyScheduleList';
 import { CATEGORIES } from '../config/categories';
 import { applicationPeriodText } from '../lib/applicationSchedule';
 import { REGION_FULL_NAME, REGIONS } from '../lib/parseProfile';
@@ -196,5 +198,34 @@ describe('§6 기준 표기 나머지 항목', () => {
     // 분야 카드는 '대표 질문' 바로가기로 묶어 보여 준다(§6 표 20)
     expect(host.querySelector('#cats')?.getAttribute('aria-labelledby')).toBe('cats-title');
     expect(host.querySelector('#cats-title')?.textContent).toBe('대표 질문으로 바로 물어보기');
+  });
+});
+
+describe('정책 ID 전달·빠진 정보 입력 폼', () => {
+  it('빠진 정보 입력 폼은 답변의 더 알려 주실 정보 묶음 안에 붙는다', () => {
+    const r: AskResponse = { ...response('info'), answer: '가상 본문(sample_only)',
+      follow_up_questions: [{ kind: 'ask_info', text: '나이를 알려 주세요', field: 'age' }] };
+    const html = renderToStaticMarkup(<TurnView turn={{ id: 1, kind: 'qa', question: '가상 질문', tags: [], state: 'done', response: r }}
+      onFollowUp={noop} onRetry={noop} onDemoApply={noop} sampleMode={false} infoForm={<form data-testid="info-form" />} />);
+    const block = html.slice(html.indexOf('더 알려 주실 정보'));
+    expect(block).toContain('나이를 알려 주세요');
+    expect(block).toContain('data-testid="info-form"');
+    // 폼을 넘기지 않은 차례에는 그리지 않는다
+    expect(turnHtml({ id: 2, kind: 'qa', question: '가상 질문', tags: [], state: 'done', response: r })).not.toContain('info-form');
+  });
+  it('관계 지도 상담에서 물어보기는 정책 ID를 넘긴다', async () => {
+    const onAsk = vi.fn();
+    loadGraph.mockResolvedValueOnce(graphData());
+    await act(async () => { root.render(<PolicyMap policyId="POL_TEST_001" recent={null} reduceMotion onAsk={onAsk} />); });
+    [...host.querySelectorAll('button')].find((b) => b.textContent === '상담에서 물어보기')!.click();
+    expect(onAsk).toHaveBeenCalledWith(expect.stringContaining('가상 정책(sample_only)'), 'POL_TEST_001');
+  });
+  it('최근 상담 일정 카드의 이 정책 물어보기는 정책 ID를 넘긴다', async () => {
+    const onAsk = vi.fn();
+    await act(async () => {
+      root.render(<SavedPoliciesProvider><PolicyScheduleList response={response('answered', true)} onAsk={onAsk} onDemoApply={noop} /></SavedPoliciesProvider>);
+    });
+    [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === '이 정책 물어보기')!.click();
+    expect(onAsk).toHaveBeenCalledWith(expect.stringContaining('가상 정책(sample_only)'), expect.any(HTMLElement), 'POL_TEST_001');
   });
 });

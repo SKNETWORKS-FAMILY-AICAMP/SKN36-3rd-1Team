@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LIFE_STAGES } from '../config/graph';
-import { FINAL_CHECK_NOTICE } from '../config/notices';
+import { FINAL_CHECK_NOTICE, SOURCE_LINK_LABEL } from '../config/notices';
 import { policyQuestion } from '../config/request';
 import { loadGraphDataset, type GraphDataset } from '../graph/loadGraph';
 import { searchPolicies } from '../graph/graphModel';
@@ -228,7 +228,7 @@ export function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
           <p className="life-dim">데이터에 정리된 내용이에요. {FINAL_CHECK_NOTICE}</p>
           <div className="life-actions">
             <button type="button" className="btn btn-p" onClick={() => onAsk(policyQuestion(policy.label), policy.id)}>이 정책 물어보기</button>
-            {source && <a className="btn btn-o" href={source} target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a>}
+            {source && <a className="btn btn-o" href={source} target="_blank" rel="noopener noreferrer">{SOURCE_LINK_LABEL}</a>}
             <a className="btn btn-o" href={mapHref(policy.id)}>관계 지도 보기</a>
           </div>
         </div>
