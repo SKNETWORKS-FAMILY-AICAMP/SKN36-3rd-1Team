@@ -114,3 +114,5 @@ React(:18321) → FastAPI(:18320), 프로필 미입력, 창 너비 약 800px.
 | `results/*.jsonl` | 요청·응답 전문(워밍업·40문항·반복), 부하 요청별 결과 |
 | `results/*.log` | 실행 로그 |
 | `review_sheet.md` | 문항별 기대 결과·자동 채점·AI 1차 검토·빈 사람 검수 칸(40문항, 반복) |
+| `review_evidence.md` | 사람 검수용 근거 묶음: 문항별 질문·가상 프로필·답변 전문·Checker 조건 판정·자동 채점·AI 1차 검토와 빈 '사람 확인' 칸(판단이 갈린 20문항 먼저) |
+| `make_review_evidence.py` | 저장 결과에서 `review_evidence.md`를 다시 만드는 스크립트(LLM·DB 호출 없음) |
