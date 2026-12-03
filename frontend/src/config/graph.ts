@@ -35,7 +35,7 @@ export const RELATION_LABEL: Record<string, string> = {
 
 /** 조건 묶음 논리. UNKNOWN은 원천 데이터에 조건이 없거나 결합 방식을 몰라 자동 판정하지 않는 묶음이다 */
 export const LOGIC_LABEL: Record<string, string> = {
-  AND: '모두 충족', OR: '하나 이상 충족', NOT: '해당하면 제외', UNKNOWN: '자동 판정 안 함 (원문 확인)',
+  AND: '모두 충족', OR: '하나 이상 충족', NOT: '해당하면 제외', UNKNOWN: '자동 판정 안 함',
 };
 
 /**

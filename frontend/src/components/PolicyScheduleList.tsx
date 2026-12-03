@@ -5,7 +5,7 @@ import { PolicyCard } from './TurnView';
 import { useScheduleDay } from './ScheduleClock';
 
 /** 전체 정책 검색이 아니라 이미 받은 최근 상담 응답만 사용한다. 필터·정렬에는 API 호출이 없다. */
-export function PolicyScheduleList({ response, onAsk, onDemoApply }: { onDemoApply: () => void; response: AskResponse | null; onAsk: (question: string, origin: HTMLElement) => void }) {
+export function PolicyScheduleList({ response, onAsk, onDemoApply }: { onDemoApply: () => void; response: AskResponse | null; onAsk: (question: string, origin: HTMLElement, policyId?: string) => void }) {
   const [filter, setFilter] = useState<ScheduleFilter>('all');
   const [sort, setSort] = useState<ScheduleSort>('deadline');
   const group = useId();

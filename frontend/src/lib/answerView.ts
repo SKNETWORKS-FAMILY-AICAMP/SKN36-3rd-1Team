@@ -14,7 +14,7 @@ import {
 
 export const NO_EVIDENCE_GUIDE = {
   title: '공식 문서에서 근거를 찾지 못했어요',
-  text: '근거 없이 답하지 않을게요. 분야 카드를 눌러 보거나, 질문을 조금 더 구체적으로 적어 주세요.',
+  text: '근거 없이 답하지 않을게요. 질문을 조금 더 구체적으로 적거나, 아래 전체 정책 목록에서 찾아 주세요.',
 };
 
 /** backend/rag/pipeline.py가 needs_check 조건이 있을 때 붙이는 일반 보류 안내의 notice.code */

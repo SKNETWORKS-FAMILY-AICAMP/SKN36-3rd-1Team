@@ -174,7 +174,8 @@ export function PolicyExplorer({ response, onAsk, onDemoApply, onOpenMap, active
         {tab === 'saved' && !state?.saved.length ? '관심 있는 정책을 펼쳐 저장해 보세요.'
           : !POLICY_API_URL && filter !== 'all' ? '전체 일정 API가 연결되지 않아 접수 상태로 찾을 수 있는 정책이 제한돼요. 정책 목록을 보려면 접수 상태를 전체로 바꿔 주세요.'
           : region ? '선택한 조건에 해당하는 정책이 없어요. 전국 정책도 보려면 지역을 전체 지역으로 바꿔 주세요.'
-          : '선택한 조건에 해당하는 정책이 없어요. 일정 미확인 정책은 전체에서 볼 수 있어요.'}
+          : filter !== 'all' ? '선택한 조건에 해당하는 정책이 없어요. 일정 미확인 정책은 접수 상태 전체에서 볼 수 있어요.'
+          : '선택한 조건에 해당하는 정책이 없어요.'}
         {(query || region || category || filter !== 'all') && (
           <button type="button" className="chip" onClick={() => resetSearch({})}>필터 초기화</button>
         )}
@@ -186,6 +187,6 @@ export function PolicyExplorer({ response, onAsk, onDemoApply, onOpenMap, active
       <button className="btn btn-p" type="button" disabled={compareInputs.length < COMPARE_MIN} onClick={openCompare}>정책 비교하기</button>
       <button className="btn btn-o" type="button" onClick={stopPicking}>취소</button>
     </div>}
-    {tab === 'saved' && missingSaved.length > 0 && <div className="schedule-empty"><b>현재 목록에서 확인하지 못한 관심 정책</b><p>삭제 또는 목록 변경 여부를 확인할 수 없어 이전 일정은 표시하지 않아요.</p>{missingSaved.map(p => <div key={p.policy_id}>{p.policy_name} {safeHttpUrl(p.source_url) && <a href={safeHttpUrl(p.source_url)!} target="_blank" rel="noopener noreferrer">원문 확인</a>} <button type="button" className="chip" onClick={() => state?.toggle(p)}>저장 해제</button></div>)}</div>}
+    {tab === 'saved' && missingSaved.length > 0 && <div className="schedule-empty"><b>현재 목록에서 확인하지 못한 관심 정책</b><p>삭제 또는 목록 변경 여부를 확인할 수 없어 이전 일정은 표시하지 않아요.</p>{missingSaved.map(p => <div key={p.policy_id}>{p.policy_name} {safeHttpUrl(p.source_url) && <a href={safeHttpUrl(p.source_url)!} target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a>} <button type="button" className="chip" onClick={() => state?.toggle(p)}>저장 해제</button></div>)}</div>}
   </div></section>;
 }

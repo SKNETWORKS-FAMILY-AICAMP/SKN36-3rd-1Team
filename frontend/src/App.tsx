@@ -236,9 +236,10 @@ export default function App() {
   };
 
   /** 생애주기·관계 지도의 '물어보기': 상담 화면으로 넘어가 질문을 보내고, 그 답변 위치를 보여 준다 */
-  const askFromOtherPage = useCallback((question: string) => {
+  const askFromOtherPage = useCallback((question: string, policyId?: string) => {
     showLatestTurn.current = true;
-    ask(question, null);
+    // 정책을 지정한 버튼(이 정책 물어보기·상담에서 물어보기)은 상담 화면의 정책 카드 버튼처럼 그 정책으로 검색을 좁힌다
+    ask(question, null, undefined, null, policyId ?? null);
     location.hash = askHref;
   }, [ask]);
 
@@ -355,7 +356,7 @@ export default function App() {
       <ErrorBoundary resetKey={String(latestResponse?.id ?? 'none')} fallback={<RegionError title="정책 목록을 보여 드리지 못했어요" detail="목록 데이터를 읽는 중에 문제가 생겼어요. 위의 상담과 질문 입력은 그대로 쓸 수 있어요." section />}>
       {latestResponse?.kind === 'qa' && latestResponse.response && (
         <PolicyScheduleList onDemoApply={showDemoApplyNotice} response={latestResponse.response}
-          onAsk={(question, origin) => { ask(question, origin); }} />
+          onAsk={(question, origin, policyId) => { ask(question, origin, profile, null, policyId); }} />
       )}
       <PolicyExplorer onDemoApply={showDemoApplyNotice} response={latestResponse?.kind === 'qa' ? latestResponse.response ?? null : null}
         onOpenMap={() => { explorerScroll.current = window.scrollY; }}

@@ -33,7 +33,7 @@ type LoadState = { kind: 'loading' } | { kind: 'error'; message: string } | { ki
 export default function PolicyMap({ policyId, recent, reduceMotion, onAsk }: {
   policyId: string | null;
   /** 팝업의 '물어보기': 상담 화면으로 가서 질문을 보낸다 (App의 askFromOtherPage) */
-  onAsk: (question: string) => void;
+  onAsk: (question: string, policyId?: string) => void;
   /** 움직임 줄이기 설정 (App에서 한 번 계산해 넘긴다) */
   reduceMotion: boolean;
   /** 상담 화면에서 가장 최근 답변으로 나온 정책. 주소에 정책이 없으면 이 중 첫 정책을 연다 */
@@ -41,14 +41,16 @@ export default function PolicyMap({ policyId, recent, reduceMotion, onAsk }: {
 }) {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [query, setQuery] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setState({ kind: 'loading' });
     loadGraphDataset()
       .then((data) => { if (alive) setState({ kind: 'ready', data }); })
       .catch(() => { if (alive) setState({ kind: 'error', message: '정책 관계 지도를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' }); });
     return () => { alive = false; };
-  }, []);
+  }, [attempt]);
 
   // 방금 상담과 이어지는 정책: 답변의 정책·출처 문서 → (없으면) 질문과 비슷한 정책 검색
   const fromChat = useMemo(() => (state.kind === 'ready' && recent ? chatPolicies(state.data, recent) : null), [state, recent]);
@@ -59,7 +61,8 @@ export default function PolicyMap({ policyId, recent, reduceMotion, onAsk }: {
     return <MapShell><div className="map-msg" role="status">정책 관계 데이터를 불러오고 있어요…</div></MapShell>;
   }
   if (state.kind === 'error') {
-    return <MapShell><div className="notice bad"><Icon name="warning" /><div><b>관계 지도를 열지 못했어요</b><p>{state.message}</p></div></div></MapShell>;
+    return <MapShell><div className="notice bad" role="alert"><Icon name="warning" /><div><b>관계 지도를 열지 못했어요</b><p>{state.message}</p></div></div>
+      <button type="button" className="chip" style={{ marginTop: 12 }} onClick={() => setAttempt((n) => n + 1)}>다시 시도</button></MapShell>;
   }
 
   const { index } = state.data;
@@ -166,7 +169,7 @@ function PolicySearch({ data, query, onQuery, currentId, open }: {
 
 /** 정책 하나의 지도. 정책이 바뀌면 key로 새로 그려서 열린 팝업·선택이 자연스럽게 초기화된다 */
 function PolicyGraph({ data, policy, search, reduceMotion, onAsk }: {
-  data: GraphDataset; policy: GraphNode; search: ReactNode; reduceMotion: boolean; onAsk: (question: string) => void;
+  data: GraphDataset; policy: GraphNode; search: ReactNode; reduceMotion: boolean; onAsk: (question: string, policyId?: string) => void;
 }) {
   // 누른 둘레 원의 번호: 그 원을 강조하고 팝업으로 자세히 보여 준다 (null이면 팝업 닫힘).
   // 같은 노드가 다른 관계로 두 번 놓일 수 있어 노드 ID 대신 놓인 순서로 고른다.
@@ -255,7 +258,7 @@ function PolicyGraph({ data, policy, search, reduceMotion, onAsk }: {
             <p className="pc-meta">{meta}</p>
           </div>
           <div className="pc-actions">
-            <button type="button" className="btn btn-p" onClick={() => onAsk(policyQuestion(policy.label))} title={policyQuestion(policy.label)}>상담에서 물어보기</button>
+            <button type="button" className="btn btn-p" onClick={() => onAsk(policyQuestion(policy.label), policy.id)} title={policyQuestion(policy.label)}>상담에서 물어보기</button>
             <SourceLink policy={policy} />
           </div>
         </header>
@@ -540,7 +543,7 @@ function sourceUrl(node?: GraphNode) {
 function SourceLink({ policy, compact = false }: { policy: GraphNode; compact?: boolean }) {
   const source = sourceUrl(policy);
   return source ? <a className={compact ? 'pd-source' : 'btn btn-o'} href={source} target="_blank" rel="noopener noreferrer"
-    aria-label={compact ? `${policy.label} 공식 원문 (새 탭)` : undefined}>공식 원문 ↗</a> : null;
+    aria-label={compact ? `${policy.label} 공식 원문 보기 (새 탭)` : undefined}>공식 원문 보기 ↗</a> : null;
 }
 
 /** 자격 조건: 원천 데이터에 조건이 정리되지 않은 묶음(UNKNOWN, 비어 있음)만 있으면 트리 대신 한 줄 안내 */

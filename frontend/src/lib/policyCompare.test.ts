@@ -91,16 +91,18 @@ it('상담한 정책은 그 Checker 결과로 요약하고, 추가 확인 조건
   expect(html).toContain(PERSONAL_UNCHECKED_TEXT);
 });
 
-it('불일치가 확정된 정책은 공식 자격기준 확인으로 안내한다', () => {
+it('불일치가 확정된 정책은 공식 원문 보기를 주 버튼으로 안내하고 같은 원문 링크를 두 번 두지 않는다', () => {
   const region = { field: 'region', label: '지역', status: 'ineligible', reason: '가상 사유' } as const;
   // AND 그룹만 있을 때만 불일치를 확정 표시한다(기존 정책 카드와 같은 규칙)
   const failed = policy('A', { conditions: [andGroupResult([region]), region] });
   const html = render([input(open), input(policy('B'))], new Map([['A', { check: failed, tags: [] }]]));
-  expect(html).toContain('공식 자격기준 확인 ↗');
+  expect(html).toMatch(/class="btn btn-p" href="[^"]+"[^>]*>공식 원문 보기 ↗</);
+  // 카드 A는 주 버튼 하나, 카드 B는 보조 버튼 하나
+  expect(html.match(/>공식 원문 보기 ↗</g)).toHaveLength(2);
   expect(html).toContain('조건 불일치');
   // AND 그룹 구조가 없으면 같은 불일치라도 확정하지 않고 개별 비교로만 보여 준다
   const loose = render([input(open), input(policy('B'))], new Map([['A', { check: policy('A', { conditions: [region] }), tags: [] }]]));
-  expect(loose).not.toContain('공식 자격기준 확인 ↗');
+  expect(loose).not.toMatch(/class="btn btn-p" href="[^"]+"[^>]*>공식 원문 보기 ↗</);
   expect(loose).toContain('개별 비교');
 });
 

@@ -446,7 +446,6 @@ nav.tabs a[aria-current="page"]{background:var(--card);color:var(--primary);box-
 .ctree.l-and>.badge{background:var(--ok-bg);color:var(--ok)}
 .ctree.l-or>.badge{background:var(--primary-soft);color:var(--primary)}
 .ctree.l-not>.badge{background:var(--bad-bg);color:var(--bad)}
-.ctree.l-unknown>.badge{background:var(--warn-bg);color:var(--warn)}
 
 /* 지도 노드·선 (색은 :root 토큰) */
 .gl{stroke:var(--map-line);stroke-width:2}

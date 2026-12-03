@@ -31,7 +31,7 @@
         <p class="source">공식 원문 발췌{% if excerpt.source_url %} · <a href="{{ excerpt.source_url }}" target="_blank" rel="noopener noreferrer">기준 원문 ↗</a>{% endif %}</p>
       </article>
       {% empty %}
-      <p class="empty">이 정책에는 확인된 지원 자격 원문 발췌가 없어요.{% if policy.source_url %} <a href="{{ policy.source_url }}" target="_blank" rel="noopener noreferrer">공식 원문에서 확인 ↗</a>{% endif %}</p>
+      <p class="empty">이 정책에는 확인된 지원 자격 원문 발췌가 없어요.{% if policy.source_url %} <a href="{{ policy.source_url }}" target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a>{% endif %}</p>
       {% endfor %}
     </section>
 

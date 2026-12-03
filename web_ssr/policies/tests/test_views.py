@@ -108,6 +108,14 @@ class PolicyDetailViewTests(SimpleTestCase):
         self.assertNotIn("공식 신청 페이지", html)
         self.assertNotIn("data-docs-toggle", html)
 
+    def test_source_link_without_excerpt_uses_common_name(self):
+        # 자격 원문 발췌가 없을 때의 원문 링크도 다른 화면과 같은 이름(공식 원문 보기 ↗)을 쓴다
+        item = make_item(requirement_excerpts=None)
+        html = self.get("POL_TEST_001", response(make_page([item]))).content.decode()
+        empty = html[html.index("확인된 지원 자격 원문 발췌가 없어요"):]
+        self.assertIn(">공식 원문 보기 ↗</a></p>", empty[:400])
+        self.assertNotIn("공식 원문에서 확인 ↗", html)
+
     def test_not_found_policy_is_404(self):
         res = self.get("POL_NOT_EXIST", response(make_page([make_item()])))
         self.assertEqual(res.status_code, 404)

@@ -56,7 +56,7 @@ export function TurnView({ turn, onFollowUp, onRetry, onDemoApply, sampleMode, o
         <div className="qtags">{turn.tags.map((t) => <span key={t.text}><Icon name={t.icon} className="ic" />{t.text}</span>)}</div>
       )}
       <div className={'acard' + (turn.state === 'loading' ? ' thinking' : '')}>
-        <BotHead sub={turn.state === 'done' ? '공식 원문 기반 답변' : ''} sample={r ? r.is_sample : sampleMode} />
+        <BotHead sub={turn.state === 'done' && r?.status !== 'no_evidence' ? '공식 원문 기반 답변' : ''} sample={r ? r.is_sample : sampleMode} />
         <div className="abody">
           {turn.state === 'loading' && <Loading />}
           {turn.state === 'error' && (
@@ -167,7 +167,7 @@ function Answer({ r, onFollowUp, onDemoApply, onAskPolicy }: {
   if (answerText) blocks.push(<AnswerText key="a" text={answerText} sources={r.citations} />);
   if (requestsToShow.length > 0) {
     blocks.push(
-      <Block key="info-requests" title="추가로 확인할 정보" icon="bulb">
+      <Block key="info-requests" title="더 알려 주실 정보" icon="bulb">
         <div className="chips">
           {requestsToShow.map(([field, item]) => (
             <button key={field} type="button" className="chip" onClick={(event) => onFollowUp(item, event.currentTarget)}>
@@ -543,7 +543,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
         {!sample && <a className="btn btn-o" href={mapHref(p.policy_id)} onClick={(event) => {
           if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onOpenMap?.();
         }}>관계 지도</a>}
-        {sourceHref && <a className="btn btn-o" href={sourceHref} target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>}
+        {sourceHref && <a className="btn btn-o" href={sourceHref} target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a>}
         <PolicyPersonalActions policy={p} sample={sample} show="save" />
       </div>
     </details>
@@ -552,7 +552,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
 
 export function NoticeBox({ kind, icon, title, text }: { kind: 'info' | 'warn' | 'bad'; icon: IconName; title: string; text: string }) {
   return (
-    <div className={'notice ' + kind}>
+    <div className={'notice ' + kind} role={kind === 'bad' ? 'alert' : undefined}>
       <Icon name={icon} />
       <div><b>{title}</b><AnswerText text={text} /></div>
     </div>
