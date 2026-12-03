@@ -104,9 +104,9 @@ header.gnb .wrap{display:flex;align-items:center;gap:28px;height:68px}
 .conditions-toggle[aria-expanded="true"]::after{content:' ▴'}
 @media(max-width:520px){.ask .conditions-toggle{height:30px;padding:0 7px;font-size:12px}}
 .go{position:relative;flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--ring-a),var(--ring-b));color:#fff;transition:transform .2s cubic-bezier(.34,1.56,.64,1),opacity .2s}
-.go:disabled{opacity:.35;cursor:default}
-.go:not(:disabled){animation:beat 1.6s ease-in-out infinite}
-.go:not(:disabled):hover{transform:scale(1.1) rotate(-8deg)}
+.go[aria-disabled="true"]{opacity:.35;cursor:default}
+.go:not([aria-disabled="true"]){animation:beat 1.6s ease-in-out infinite}
+.go:not([aria-disabled="true"]):hover{transform:scale(1.1) rotate(-8deg)}
 @keyframes beat{0%,100%{box-shadow:0 0 0 0 var(--glow)}50%{box-shadow:0 0 0 10px transparent}}
 .go svg{width:20px;height:20px}
 .conds-in{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -287,7 +287,7 @@ h1,h2,h3,b,strong,.logo,.btn,.chip,.badge,.ghost,.cat b,.qb,.lbl,.cin input,.cin
 .mini input{flex:1;min-width:0;height:42px;border:0;background:transparent;padding:0 8px;outline:0;font-size:16px}
 .mini-cond{height:42px;padding:0 14px;border-radius:999px;border:1.5px dashed var(--primary);color:var(--primary);background:var(--primary-soft);font-size:14px;white-space:nowrap}
 .mini-go{height:42px;padding:0 18px;border-radius:999px;background:var(--primary);color:var(--on-primary);font-size:15px}
-.mini-go:disabled{opacity:.4;cursor:default}
+.mini-go[aria-disabled="true"]{opacity:.4;cursor:default}
 /* 내 조건 강조 */
 .cond-hint{margin-top:22px;font-size:15px;color:var(--ink-2)}
 .cond-hint b{color:var(--primary)}
@@ -335,7 +335,7 @@ body.has-mini .jump{bottom:100px}
 :root[data-theme="dark"] .deco img{filter:none;animation-duration:8s}
 :root[data-theme="dark"] .cat .em,:root[data-theme="dark"] .empty img,:root[data-theme="dark"] .ahead .bot img,:root[data-theme="dark"] .notice img{filter:brightness(.82) saturate(.85)}
 :root[data-theme="dark"] .btn-p::after{display:none}
-:root[data-theme="dark"] .go:not(:disabled){animation:none}
+:root[data-theme="dark"] .go:not([aria-disabled="true"]){animation:none}
 :root[data-theme="dark"] .util .dot{animation:none}
 :root[data-theme="dark"] .blob{opacity:.6}
 :root[data-theme="dark"] .btn-p{box-shadow:none}
