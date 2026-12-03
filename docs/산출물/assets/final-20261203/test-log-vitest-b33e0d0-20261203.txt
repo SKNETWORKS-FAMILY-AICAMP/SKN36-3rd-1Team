@@ -1,0 +1,81 @@
+# React 단위·DOM 테스트(vitest) 전체 출력
+# 코드: dev b33e0d0(PR #221~#224 머지 후), 로컬 작업본(wt-final-review), 2026-12-03 21:40~22:00 KST, Windows 11 · Python 3.14.7 · Node 24
+# 명령: cd frontend; npx vitest run
+
+
+ RUN  v2.1.8 C:/dev/project/wt-final-review/frontend
+
+ ✓ src/lib/parseProfile.test.ts (21 tests) 47ms
+ ✓ src/lib/answerView.test.ts (13 tests) 22ms
+ ✓ src/lib/applicationSchedule.test.ts (13 tests) 136ms
+ ✓ src/lib/policyCompare.test.ts (10 tests) 143ms
+ ✓ src/graph/lifeStages.test.ts (10 tests) 678ms
+   ✓ 팀 기준 데이터 > 나이 기준이 있는 정책은 그 나이와 겹치는 단계에만, 나머지는 데이터 분류대로 들어가고 빠지는 정책이 없다 659ms
+ ✓ src/graph/graphModel.test.ts (12 tests) 803ms
+   ✓ 팀 기준 데이터 (data/releases/v1.4.0-candidate) > 정책 글에 HTML 문자 코드(&#9312;·&rsquo; 등)가 남지 않는다(원문 파일에는 있다) 655ms
+ ✓ src/components/PolicyDetailLink.test.tsx (12 tests) 124ms
+ ✓ src/components/TurnView.test.tsx (34 tests) 383ms
+ ✓ src/api/policyCatalog.test.ts (11 tests) 33ms
+ ✓ src/mock/mockAsk.test.ts (13 tests) 69ms
+ ✓ src/graph/relatedPolicies.test.ts (8 tests) 386ms
+   ✓ 상담과 관련된 정책 찾기 > 대표 상황 카드 질문은 실제 팀 데이터에서 관련 정책을 하나 이상 찾는다 360ms
+ ✓ src/lib/conditionGroups.test.ts (7 tests) 7ms
+ ✓ src/components/PolicyApplicationInfo.test.tsx (19 tests) 288ms
+ ✓ src/lib/policyPersonal.test.ts (13 tests) 17ms
+ ✓ src/api/client.test.ts (8 tests) 7ms
+ ✓ src/lib/validate.test.ts (11 tests) 13ms
+ ✓ src/config/checkerReasons.test.ts (4 tests) 9ms
+ ✓ src/lib/route.test.ts (4 tests) 10ms
+ ✓ src/components/TurnView.applyButton.test.tsx (5 tests) 69ms
+ ✓ src/lib/recentPolicies.test.ts (2 tests) 5ms
+ ✓ src/components/PolicyNameTitle.test.tsx (3 tests) 16ms
+ ✓ src/lib/policySearch.test.ts (6 tests) 1013ms
+   ✓ 팀 기준 데이터 (data/releases/v1.4.0-candidate) > 여섯 표기는 실제 목록에서 K-패스 정책만 찾고, 붙임표 없는 검색어 결과는 이전 규칙과 같다 1004ms
+ ✓ src/lib/theme.test.ts (5 tests) 7ms
+ ✓ src/lib/htmlEntities.test.ts (4 tests) 7ms
+ ✓ src/lib/profileReply.test.ts (4 tests) 6ms
+ ✓ src/components/TurnView.externalLinks.test.tsx (1 test) 49ms
+ ✓ src/components/TurnView.sixSources.test.tsx (1 test) 73ms
+ ✓ src/api/policyCatalog.url.test.ts (4 tests) 5ms
+ ✓ src/graph/loadGraph.test.ts (1 test) 4ms
+ ✓ src/App.askError.dom.test.tsx (4 tests) 829ms
+   ✓ 빈 입력·입력 길이 (TC-UI-01·02) > 빈 질문은 버튼이 꺼진 상태이고 제출해도 서버로 보내지 않는다 381ms
+ ✓ src/App.emptyQuestion.dom.test.tsx (5 tests) 861ms
+   ✓ 빈 질문 안내 (위 큰 입력칸) > 비어 있으면 버튼이 흐린 상태(aria-disabled)이고, 눌러도 보내지 않고 안내 문장을 띄운 뒤 입력칸으로 돌아간다 350ms
+ ✓ src/components/screenConsistency.dom.test.tsx (16 tests) 819ms
+ ✓ src/App.savedToast.dom.test.tsx (3 tests) 914ms
+   ✓ 관심 정책 저장 알림 > 저장하면 '관심 정책 보기' 버튼이 있는 알림을 보여 준다 477ms
+ ✓ src/App.conditionsFocus.dom.test.tsx (4 tests) 924ms
+   ✓ 하단 바 내 조건 버튼 > 닫힌 조건 패널을 열고 나이 입력칸에 포커스를 준다 322ms
+ ✓ src/components/PolicyExplorer.dom.test.tsx (6 tests) 1160ms
+   ✓ 처음 9개를 보여주고, 9개씩 추가한 뒤 검색이 바뀌면 표시 수를 초기화한다 716ms
+ ✓ src/App.childMonths.dom.test.tsx (14 tests) 1787ms
+   ✓ 자녀 월령 입력 (#39) > 입력칸이 있고, 자녀 한 명 기준 안내를 함께 보여 준다 326ms
+ ✓ src/components/PolicyExplorer.offline.dom.test.tsx (1 test) 129ms
+
+ Test Files  37 passed (37)
+      Tests  312 passed (312)
+   Start at  21:47:29
+   Duration  13.66s (transform 6.41s, setup 0ms, collect 14.27s, tests 11.85s, environment 19.34s, prepare 13.03s)
+
+# ---- 03 문서가 지정한 7개 파일만 실행 ----
+# 명령: npx vitest run src/api/client.test.ts src/components/TurnView.test.tsx src/App.askError.dom.test.tsx src/lib/validate.test.ts src/App.childMonths.dom.test.tsx src/lib/profileReply.test.ts src/App.emptyQuestion.dom.test.tsx
+
+ RUN  v2.1.8 C:/dev/project/wt-final-review/frontend
+
+ ✓ src/lib/profileReply.test.ts (4 tests) 8ms
+ ✓ src/lib/validate.test.ts (11 tests) 13ms
+ ✓ src/api/client.test.ts (8 tests) 9ms
+ ✓ src/components/TurnView.test.tsx (34 tests) 269ms
+ ✓ src/App.askError.dom.test.tsx (4 tests) 444ms
+ ✓ src/App.emptyQuestion.dom.test.tsx (5 tests) 500ms
+ ✓ src/App.childMonths.dom.test.tsx (14 tests) 1032ms
+
+ Test Files  7 passed (7)
+      Tests  80 passed (80)
+   Start at  21:47:46
+   Duration  4.74s (transform 1.66s, setup 0ms, collect 3.79s, tests 2.28s, environment 5.68s, prepare 2.72s)
+
+# ---- 타입 검사 ----
+# 명령: cd frontend; npx tsc --noEmit -p .   (package.json "typecheck"과 같음)
+# 결과: 출력 없음, exit=0 (2026-12-03 22:2x KST, b33e0d0)

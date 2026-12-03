@@ -1,0 +1,18 @@
+# 03 LLM 웹앱 관련 pytest(질문 API·LLM 생성기·오류 종류·결론 안내)
+# 코드: dev b33e0d0(PR #221~#224 머지 후), 로컬 작업본(wt-final-review), 2026-12-03 21:40~22:00 KST, Windows 11 · Python 3.14.7 · Node 24
+# 명령 1: $env:OPENAI_API_KEY=""; .venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/integration/test_ask_api.py tests/unit/test_llm_generator.py tests/unit/test_issue39_generator_profile.py tests/unit/test_llm_profile_followups.py tests/integration/test_rag_pipeline.py tests/unit/test_165_llm_error_kinds.py
+....................................................... [  8%]
+........................................................................ [ 19%]
+........................................................................ [ 30%]
+........................................................................ [ 41%]
+........................................................................ [ 52%]
+........................................................................ [ 63%]
+........................................................................ [ 74%]
+............................................................................................... [ 89%]
+....................s. [ 92%]
+..............................................       [100%]
+649 passed, 1 skipped, 136 subtests passed in 15.97s
+
+# 명령 2: .venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/unit/test_llm_conclusion_guidance.py
+.....                                                                    [100%]
+5 passed in 0.27s

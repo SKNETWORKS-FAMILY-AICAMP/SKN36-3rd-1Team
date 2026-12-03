@@ -1,0 +1,214 @@
+# 오프라인 pytest(05 D-1 명령) 전체 출력, 건너뛴 사유(-rs) 포함
+# 코드: dev b33e0d0(PR #221~#224 머지 후), 로컬 작업본(wt-final-review), 2026-12-03 21:40~22:00 KST, Windows 11 · Python 3.14.7 · Node 24
+# 명령: $env:OPENAI_API_KEY=""; .venv\Scripts\python.exe -m pytest tests/unit tests/integration tests/test_candidate_release.py -q -p no:cacheprovider -rs
+# 건너뜀 132건 = NOT_APPLICABLE 75(옛 데이터 v1.3.2·옛 manifest 전용) + NOT_RUN 54(실서버·덤프 opt-in) + Git 제외 파일 없음 3
+# 메인 작업 폴더(Git 제외 원본 파일이 있음)에서 같은 명령을 돌리면 그중 2건(test_rag_pipeline.py:440, test_candidate_release.py:604)이 통과해 4,000 passed · 130 skipped가 된다.
+#   확인: 메인 폴더에서 tests/test_candidate_release.py tests/integration/test_rag_pipeline.py만 다시 실행 → 131 passed, 1 skipped(:298만 건너뜀)
+
+.................................................................................... [  2%]
+...................................................................................s............................................................... [  5%]
+........................................................... [  7%]
+........................................................................ [  8%]
+.............................................................. [ 10%]
+......................s...s....................................s [ 11%]
+.................ss.................................................................................................. [ 14%]
+...................................................................... [ 16%]
+.................................................... [ 17%]
+................................ssssssssssssssss...............s.s.s..........s.........s.ssssssss.....ss................................................. [ 21%]
+................................... [ 22%]
+.............................................. [ 23%]
+................................................................... [ 24%]
+........................................................................ [ 26%]
+........................................................................ [ 28%]
+.................................................. [ 29%]
+........................................................................ [ 31%]
+........................................................................ [ 33%]
+............................................. [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 37%]
+........................................................................ [ 39%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+........................................................................ [ 46%]
+........................................................................ [ 48%]
+.........ssssssssssss.s............... [ 48%]
+..................................................................................................................................... [ 52%]
+............................................................ [ 53%]
+..s................................................................. [ 55%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 60%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 65%]
+........................................................................ [ 67%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+.......................................................................s......... [ 72%]
+............................................................................................................................................................. [ 76%]
+...................... [ 77%]
+.................................................s.sssssssss........ [ 78%]
+..............................................s............................. [ 80%]
+........................................sss..............................................................sss..........ss [ 83%]
+sssssss...........s...s.................................. [ 84%]
+................sssssssssssss.........sssssssssssssss [ 86%]
+ss.................... [ 86%]
+...............................................................x............................... [ 89%]
+..................................................... [ 90%]
+........................................................x [ 91%]
+xx.......................x..x...x....................................... [ 93%]
+.......................................ssssssssss. [ 94%]
+.............................. [ 95%]
+.........................................sssssssss....... [ 96%]
+................................................s......................................................... [ 99%]
+.....s..s.................                 [100%]
+============================== warnings summary ===============================
+tests/unit/test_build_restore_bundle_r3.py::BuildBundleTests::test_unsafe_zip_entries_are_refused_before_extraction
+  C:\Users\Playdata\AppData\Roaming\uv\python\cpython-3.14-windows-x86_64-none\Lib\zipfile\__init__.py:1730: UserWarning: Duplicate name: 'a'
+    return self._open_to_write(zinfo, force_zip64=force_zip64)
+
+tests/unit/test_hybrid_search.py: 30 warnings
+  C:\dev\project\SKN36-3rd-1Team\.venv\Lib\site-packages\neo4j\_meta.py:213: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    if asyncio.iscoroutinefunction(f):
+
+tests/unit/test_r3_write_gates.py::Stage1PinTests::test_cli_apply_with_stage1_pins_stops_at_the_plan_check_before_docker_or_writes
+  C:\dev\project\SKN36-3rd-1Team\.venv\Lib\site-packages\qdrant_client\qdrant_remote.py:130: UserWarning: Api key is used with an insecure connection.
+    warnings.warn("Api key is used with an insecure connection.")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\unit\test_c1_section_titles.py:197: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_chunking.py:203: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_chunking.py:260: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_chunking.py:676: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_chunking_b3.py:161: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_chunking_b3.py:119: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:66: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:72: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:82: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:51: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:88: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:160: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:112: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:122: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:151: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:167: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:132: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:117: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:219: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:214: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:200: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_full_index.py:208: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_handoff_data.py:135: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_handoff_data.py:147: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_handoff_data.py:163: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_handoff_data.py:294: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:67: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:105: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:134: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:144: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:95: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:117: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:126: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:161: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:154: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:234: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_hybrid_profiles.py:249: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:163: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:149: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:156: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:178: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:209: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:194: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:225: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:185: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:219: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:288: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:267: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:278: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_load_neo4j_r2_isolated.py:317: NOT_APPLICABLE: 현재 릴리스 manifest가 r2 기준(d48ef11b…)이 아님 — r2 실데이터 검증은 r2 ZIP 동봉 소스에서, 최신 릴리스 검증은 r3 테스트에서 수행
+SKIPPED [1] tests\unit\test_plan_r3_vector_reuse.py:256: NOT_RUN: #31 B3 덤프(venv/issue31_20261109)가 이 PC에 없음
+SKIPPED [1] tests\unit\test_release_v140_adapter.py:275: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_eval.py:155: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_eval.py:176: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_run.py:48: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_run.py:53: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_run.py:112: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_run.py:91: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_run.py:102: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_run.py:127: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_run.py:184: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_retrieval_run.py:191: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_seed_b2_from_r1_vectors.py:258: NOT_RUN: 기존 B2 덤프(venv/issue31_20261109)가 이 PC에 없음
+SKIPPED [1] tests\unit\test_update_b2_from_snapshot.py:592: NOT_RUN: 기존 B2 덤프(venv/issue31_20261109)가 이 PC에 없음
+SKIPPED [1] tests\unit\test_update_b2_from_snapshot.py:615: NOT_RUN: 기존 B2 덤프(venv/issue31_20261109)가 이 PC에 없음
+SKIPPED [1] tests\unit\test_update_b2_from_snapshot.py:550: NOT_RUN: 기존 B2 덤프(venv/issue31_20261109)가 이 PC에 없음
+SKIPPED [1] tests\unit\test_vector_store.py:215: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:193: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:202: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:411: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:431: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:377: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:424: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:383: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:415: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:397: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:366: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:373: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:570: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\unit\test_vector_store.py:610: NOT_APPLICABLE: v1.3.2(data/handoff) 실데이터 테스트 — 현재 데이터셋이 v1.3.2가 아님. LIFEPOLICY_DATASET_DIR=data/handoff로 따로 실행
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:187: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:119: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:113: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:163: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:176: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:252: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:304: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:291: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:152: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:182: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:132: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:146: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_final_v140_smoke.py:322: NOT_RUN: final v1.4.0 smoke opt-in required
+SKIPPED [1] tests\integration\test_hybrid_profiles_smoke.py:151: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_profiles_smoke.py:93: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_profiles_smoke.py:127: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_profiles_smoke.py:137: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_profiles_smoke.py:98: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_profiles_smoke.py:81: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_profiles_smoke.py:107: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_profiles_smoke.py:117: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:93: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:161: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:141: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:111: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:101: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:133: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:121: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:175: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_hybrid_search_smoke.py:146: NOT_RUN: RUN_HYBRID_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:94: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:127: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:103: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:113: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:132: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:108: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:120: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:97: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:83: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_neo4j_smoke.py:86: NOT_RUN: RUN_NEO4J_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:76: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:140: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:95: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:106: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:115: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:81: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:88: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:148: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_qdrant_smoke.py:128: NOT_RUN: RUN_QDRANT_SMOKE=1 일 때만 실제 서버에 접속한다
+SKIPPED [1] tests\integration\test_rag_pipeline.py:440: data/raw 원본(gov24 449000000108.json)이 없습니다.
+SKIPPED [1] tests\test_candidate_release.py:298: Git 제외 원본 파일 267개가 없어 원본 대조만 건너뜀 (저장된 본문·청크 대조는 통과): DOC_LH_001, DOC_LH_002, DOC_LH_003, DOC_NHUF_001, DOC_NHUF_002, DOC_NHUF_003, DOC_NHUF_004, DOC_NHUF_005, DOC_NHUF_006, DOC_NHUF_007, DOC_NHUF_010, DOC_NHUF_008, DOC_NHUF_009, DOC_WORK24_001, DOC_MOLIT_001, DOC_MOLIT_002, DOC_MOEL_001, DOC_MOEL_002, DOC_BOK_001, DOC_BOK_002, DOC_BOK_003, DOC_BOK_004, DOC_BOK_005, DOC_BOK_006, DOC_BOK_007, DOC_BOK_008, DOC_BOK_009, DOC_BOK_010, DOC_BOK_011, DOC_BOK_012, DOC_BOK_013, DOC_BOK_014, DOC_BOK_015, DOC_BOK_016, DOC_BOK_017, DOC_BOK_018, DOC_BOK_019, DOC_BOK_020, DOC_BOK_021, DOC_BOK_022, DOC_BOK_023, DOC_BOK_024, DOC_BOK_025, DOC_BOK_026, DOC_BOK_027, DOC_BOK_028, DOC_BOK_029, DOC_BOK_030, DOC_BOK_031, DOC_BOK_032, DOC_BOK_033, DOC_BOK_034, DOC_BOK_035, DOC_BOK_036, DOC_BOK_037, DOC_BOK_038, DOC_BOK_039, DOC_BOK_040, DOC_BOK_041, DOC_BOK_042, DOC_BOK_043, DOC_BOK_044, DOC_BOK_045, DOC_BOK_046, DOC_BOK_047, DOC_BOK_048, DOC_BOK_049, DOC_BOK_050, DOC_BOK_051, DOC_BOK_052, DOC_BOK_053, DOC_BOK_054, DOC_BOK_055, DOC_BOK_056, DOC_BOK_057, DOC_BOK_058, DOC_BOK_059, DOC_BOK_060, DOC_BOK_061, DOC_BOK_062, DOC_BOK_063, DOC_BOK_064, DOC_BOK_065, DOC_BOK_066, DOC_BOK_067, DOC_BOK_068, DOC_BOK_069, DOC_BOK_070, DOC_BOK_071, DOC_BOK_072, DOC_BOK_073, DOC_BOK_074, DOC_BOK_075, DOC_BOK_076, DOC_BOK_077, DOC_BOK_078, DOC_BOK_079, DOC_BOK_080, DOC_BOK_081, DOC_BOK_082, DOC_BOK_083, DOC_BOK_084, DOC_BOK_085, DOC_BOK_086, DOC_BOK_087, DOC_BOK_088, DOC_BOK_089, DOC_BOK_090, DOC_BOK_091, DOC_BOK_092, DOC_BOK_093, DOC_BOK_094, DOC_BOK_095, DOC_BOK_096, DOC_BOK_097, DOC_BOK_098, DOC_GOV_001, DOC_GOV_002, DOC_GOV_003, DOC_GOV_004, DOC_GOV_005, DOC_GOV_006, DOC_GOV_007, DOC_GOV_008, DOC_GOV_009, DOC_GOV_010, DOC_GOV_011, DOC_GOV_012, DOC_GOV_013, DOC_GOV_014, DOC_GOV_015, DOC_GOV_016, DOC_GOV_017, DOC_GOV_018, DOC_GOV_019, DOC_GOV_020, DOC_GOV_021, DOC_GOV_022, DOC_GOV_023, DOC_GOV_024, DOC_GOV_025, DOC_GOV_026, DOC_GOV_027, DOC_GOV_028, DOC_GOV_029, DOC_GOV_030, DOC_GOV_031, DOC_GOV_032, DOC_GOV_033, DOC_GOV_034, DOC_GOV_035, DOC_GOV_036, DOC_GOV_037, DOC_GOV_038, DOC_GOV_039, DOC_GOV_040, DOC_GOV_041, DOC_GOV_042, DOC_GOV_043, DOC_GOV_044, DOC_GOV_045, DOC_GOV_046, DOC_GOV_047, DOC_GOV_048, DOC_GOV_049, DOC_GOV_050, DOC_GOV_051, DOC_GOV_052, DOC_GOV_053, DOC_GOV_054, DOC_GOV_055, DOC_GOV_056, DOC_GOV_057, DOC_GOV_058, DOC_GOV_059, DOC_GOV_060, DOC_GOV_061, DOC_GOV_062, DOC_GOV_063, DOC_GOV_064, DOC_GOV_065, DOC_YC_001, DOC_YC_002, DOC_YC_003, DOC_YC_004, DOC_YC_005, DOC_YC_006, DOC_YC_007, DOC_YC_008, DOC_YC_009, DOC_YC_010, DOC_YC_011, DOC_YC_012, DOC_YC_013, DOC_YC_014, DOC_YC_015, DOC_YC_016, DOC_YC_017, DOC_YC_018, DOC_YC_019, DOC_YC_020, DOC_YC_021, DOC_YC_022, DOC_YC_023, DOC_YC_024, DOC_YC_025, DOC_YC_026, DOC_YC_027, DOC_YC_028, DOC_YC_029, DOC_YC_030, DOC_YC_031, DOC_YC_032, DOC_YC_033, DOC_YC_034, DOC_YC_035, DOC_YC_036, DOC_YC_037, DOC_YC_038, DOC_YC_039, DOC_YC_040, DOC_YC_041, DOC_YC_042, DOC_YC_043, DOC_YC_044, DOC_YC_045, DOC_YC_046, DOC_YC_047, DOC_YC_048, DOC_YC_049, DOC_YC_050, DOC_YC_051, DOC_YC_052, DOC_YC_053, DOC_YC_054, DOC_YC_055, DOC_YC_056, DOC_YC_057, DOC_YC_058, DOC_YC_059, DOC_YC_060, DOC_YC_061, DOC_YC_062, DOC_YC_063, DOC_YC_064, DOC_YC_065, DOC_STG_001_FAQ, DOC_STG_MOLIT_002_GOV24, DOC_STG_MOHW_001_GOV24, DOC_STG_DGU_001_GOV24, DOC_STG_MOIS_001_GOV24, DOC_STG_EX_001_GOV24, DOC_STG_MOLIT_001_GOV24, DOC_STG_ICN_001_GOV24, DOC_STG_SEOUL_001_YC, DOC_BOK_031_MOE_2026, DOC_GOV_006_MOF_NOTICE_2024, DOC_STG_ICN_001_NOTICE_2026, DOC_STG_MOLIT_001_FAQ_2026, DOC_STG_NTS_001_FAQ_2026, DOC_STG_SEOUL_001_FAQ_2026, DOC_STG_SEOUL_001_INTRO_2026, DOC_GOV_059_SEJONG_NOTICE_2026, DOC_YC_029_SAHA_GUIDE_2026, DOC_BOK_099, DOC_BOK_101, DOC_BOK_104
+SKIPPED [1] tests\test_candidate_release.py:604: Git 제외 파일 2개가 없어 그 해시 대조만 건너뜀 (추적 파일은 모두 확인): data/releases/v1/gov24_public_services.jsonl, data/releases/v1/gov24_merged_services.jsonl
+3998 passed, 132 skipped, 7 xfailed, 32 warnings, 19319 subtests passed in 317.78s (0:05:17)
+exit=0
