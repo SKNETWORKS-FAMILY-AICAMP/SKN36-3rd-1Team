@@ -42,7 +42,7 @@
 
 | 파일 | 내용 | 참고 |
 | --- | --- | --- |
-| [`DATA_COLLECTION_REPORT.md`](DATA_COLLECTION_REPORT.md) | 데이터 수집·전처리 검증(초안) | 더 자세한 최종판은 [산출물 01](reports/README.md) |
+| [`DATA_COLLECTION_REPORT.md`](DATA_COLLECTION_REPORT.md) | 데이터 수집·전처리 검증(초안) | 더 자세한 최종판은 [3차 산출물 01](reports/README.md) |
 | [`CROSSCHECK_REPORT.md`](CROSSCHECK_REPORT.md) | GPT 수집 자료 대조·독립 검증 | 산출물 01의 세부 근거 |
 | [`reports/ssok-deliverables/SSOK 발표.pdf`](<reports/ssok-deliverables/SSOK 발표.pdf>) | 발표 PPT | 발표 자료 |
 
