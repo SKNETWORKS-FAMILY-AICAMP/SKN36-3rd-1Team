@@ -31,7 +31,7 @@ SK네트웍스 Family AI 캠프 36기 · 3차 단위 프로젝트(LLM)에서 시
 | [데이터와 평가 결과](#데이터와-평가-결과) | 데이터 규모와 검증 범위 |
 | [실행 방법](#실행-방법) | 예시 모드와 실제 API 연동 |
 | [프로젝트 일정](#프로젝트-일정) | 3차 WBS와 4차 진행 |
-| [팀원과 산출물](#팀원과-산출물) | 담당 영역·3차 산출물 01~05·4차 산출물(작성 예정)·발표 PDF |
+| [팀원과 산출물](#팀원과-산출물) | 담당 영역·3차 산출물 01~05·4차 최종 산출물 01~05·발표 PDF |
 | [한계와 후속 계획](#한계와-후속-계획) | 구현 범위와 남은 과제 |
 | [데이터 출처와 라이선스](#데이터-출처와-라이선스) | 원문 출처와 이용조건 |
 
@@ -284,13 +284,13 @@ npm run dev
 | 04 | [RAG·LLM·DB 연동 코드](docs/reports/ssok-deliverables/04%20%C2%B7%20RAG%C2%B7LLM%C2%B7DB%20%EC%97%B0%EB%8F%99%20%EC%BD%94%EB%93%9C.md) |
 | 05 | [테스트 계획 및 결과 보고서](docs/reports/ssok-deliverables/05%20%C2%B7%20%ED%85%8C%EC%8A%A4%ED%8A%B8%20%EA%B3%84%ED%9A%8D%20%EB%B0%8F%20%EA%B2%B0%EA%B3%BC%20%EB%B3%B4%EA%B3%A0%EC%84%9C.md) |
 
-| 산출물 | 4차 제출본 |
+| 산출물 | 4차 제출본 (최종, [`docs/산출물/`](docs/%EC%82%B0%EC%B6%9C%EB%AC%BC/)) |
 | --- | --- |
-| 01 | 작성 예정 |
-| 02 | 작성 예정 |
-| 03 | 작성 예정 |
-| 04 | 작성 예정 |
-| 05 | 작성 예정 |
+| 01 | [요구사항 정의서](docs/%EC%82%B0%EC%B6%9C%EB%AC%BC/01%20%C2%B7%20%EC%9A%94%EA%B5%AC%EC%82%AC%ED%95%AD%20%EC%A0%95%EC%9D%98%EC%84%9C%20%284%EC%B0%A8%29.md) |
+| 02 | [화면설계서](docs/%EC%82%B0%EC%B6%9C%EB%AC%BC/02%20%C2%B7%20%ED%99%94%EB%A9%B4%EC%84%A4%EA%B3%84%EC%84%9C%20%284%EC%B0%A8%29.md) |
+| 03 | [개발된 LLM 연동 웹 애플리케이션](docs/%EC%82%B0%EC%B6%9C%EB%AC%BC/03%20%C2%B7%20%EA%B0%9C%EB%B0%9C%EB%90%9C%20LLM%20%EC%97%B0%EB%8F%99%20%EC%9B%B9%20%EC%95%A0%ED%94%8C%EB%A6%AC%EC%BC%80%EC%9D%B4%EC%85%98%20%284%EC%B0%A8%29.md) |
+| 04 | [시스템 구성도](docs/%EC%82%B0%EC%B6%9C%EB%AC%BC/04%20%C2%B7%20%EC%8B%9C%EC%8A%A4%ED%85%9C%20%EA%B5%AC%EC%84%B1%EB%8F%84%20%284%EC%B0%A8%29.md) |
+| 05 | [테스트 계획 및 결과 보고서](docs/%EC%82%B0%EC%B6%9C%EB%AC%BC/05%20%C2%B7%20%ED%85%8C%EC%8A%A4%ED%8A%B8%20%EA%B3%84%ED%9A%8D%20%EB%B0%8F%20%EA%B2%B0%EA%B3%BC%20%EB%B3%B4%EA%B3%A0%EC%84%9C%20%284%EC%B0%A8%29.md) |
 
 [SSOK 발표 자료 PDF](docs/reports/ssok-deliverables/SSOK%20%EB%B0%9C%ED%91%9C.pdf)
 
