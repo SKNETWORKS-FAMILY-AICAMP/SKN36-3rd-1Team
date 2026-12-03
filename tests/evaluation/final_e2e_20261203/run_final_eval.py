@@ -33,6 +33,10 @@ LEDGER = OUT / "ledger.json"
 COST_CAP_USD = 2.0
 EST_COST_PER_CALL_USD = 0.006
 TIMEOUT_SECONDS = 90
+# 부하 단계 사이에 서버가 앞 단계 요청을 다 정리하도록 쉬는 시간
+LOAD_LEVEL_PAUSE_SECONDS = 5
+# 측정용 서버의 단계 기록(/__eval/stages)을 받는 시간 제한. LLM을 부르지 않는 짧은 요청이다
+STAGES_TIMEOUT_SECONDS = 30
 KST = timezone(timedelta(hours=9))
 
 REPEAT_IDS = ["Q01", "Q02", "Q04", "Q08", "Q09", "Q10", "Q16", "Q19", "Q20", "Q21", "Q24", "Q38"]
@@ -180,12 +184,12 @@ def run_load(base: str, qs: dict) -> None:
         with ThreadPoolExecutor(max_workers=users) as pool:
             list(pool.map(worker, range(users)))
         print(f"동시 {users}명 완료: {time.perf_counter() - t0:.1f}초", flush=True)
-        time.sleep(5)
+        time.sleep(LOAD_LEVEL_PAUSE_SECONDS)
     try:  # 측정용 서버(profiled_server.py)일 때만 단계 기록이 있다
-        with urllib.request.urlopen(base + "/__eval/stages", timeout=30) as resp:
+        with urllib.request.urlopen(base + "/__eval/stages", timeout=STAGES_TIMEOUT_SECONDS) as resp:
             (OUT / "load_stages.json").write_text(resp.read().decode("utf-8"), encoding="utf-8")
-    except urllib.error.URLError:
-        print("단계 기록 없음(일반 서버)", flush=True)
+    except (urllib.error.URLError, TimeoutError):
+        print("단계 기록 없음(일반 서버이거나 응답 시간 초과)", flush=True)
 
 
 def slim(payload):

@@ -1,5 +1,5 @@
-# vitest — PR #221~#224를 dev 36a6a95에 합친 코드(머지 확인용 작업본), 2026-12-03 20:52 KST
+# vitest — PR #221~#224를 dev 36a6a95에 합친 코드(머지 확인용 작업본) + PR #224 후속(공식 원문 버튼 문구 상수·비교 분기 정리·화면 테스트 3건 추가), 2026-12-03 21:20 KST
 # 명령: cd frontend; npx vitest run
  Test Files  37 passed (37)
-      Tests  309 passed (309)
-   Duration  14.29s (transform 7.37s, setup 0ms, collect 16.40s, tests 12.47s, environment 19.71s, prepare 12.93s)
+      Tests  312 passed (312)
+   Duration  11.66s (transform 4.96s, setup 0ms, collect 12.34s, tests 10.35s, environment 15.03s, prepare 10.76s)

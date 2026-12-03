@@ -112,7 +112,9 @@ React(:18321) → FastAPI(:18320), 프로필 미입력, 창 너비 약 800px.
 | `profiled_server.py` | 단계별 시간을 기록하는 평가 전용 서버 |
 | `results/summary.json` | 전체 요약 |
 | `results/*.jsonl` | 요청·응답 전문(워밍업·40문항·반복), 부하 요청별 결과 |
-| `results/*.log` | 실행 로그 |
+| `results/*.log` | 실행 로그(실행한 PC에만 있음. 저장소 `.gitignore`의 `*.log` 규칙 때문에 커밋되지 않음) |
 | `review_sheet.md` | 문항별 기대 결과·자동 채점·AI 1차 검토·사람 검수(40문항, 반복) |
 | `review_evidence.md` | 사람 검수용 근거 묶음: 문항별 질문·가상 프로필·답변 전문·Checker 조건 판정·자동 채점·AI 1차 검토·'사람 확인'(`review_sheet.md` 사람 검수 칸을 옮김, 판단이 갈린 20문항 먼저) |
 | `make_review_evidence.py` | 저장 결과에서 `review_evidence.md`를 다시 만드는 스크립트(LLM·DB 호출 없음) |
+
+> 12/03 평가를 실행한 뒤 `run_final_eval.py`에서 이름 없이 쓰던 숫자(부하 단계 사이 5초 쉼, 단계 기록 요청 30초 제한)를 상수 `LOAD_LEVEL_PAUSE_SECONDS`·`STAGES_TIMEOUT_SECONDS`로 옮기고, 단계 기록 요청의 시간 초과(`TimeoutError`)도 '단계 기록 없음'으로 처리하게 했습니다. 값과 LLM 호출 방식은 바뀌지 않아 저장된 결과에는 영향이 없습니다(CODING_STYLE §3).
