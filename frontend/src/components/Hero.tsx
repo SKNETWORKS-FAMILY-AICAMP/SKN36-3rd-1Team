@@ -165,8 +165,9 @@ function AskForm({ examples, onAsk, inputRef, reduceMotion, conditionsOpen, onTo
   const placeholder = useTypewriter(examples, reduceMotion || text.length > 0);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    // 빈 질문도 onAsk로 넘겨 안내를 띄우고, 바로 다시 입력할 수 있게 입력칸으로 돌아간다
     if (onAsk(text, e.currentTarget.querySelector('.go'))) setText('');
+    else if (!text.trim()) inputRef.current?.focus();
   };
   return (
     <form onSubmit={submit}>
@@ -175,7 +176,7 @@ function AskForm({ examples, onAsk, inputRef, reduceMotion, conditionsOpen, onTo
         aria-expanded={conditionsOpen} aria-controls="profile-conditions" onClick={onToggleConditions}>
         내 조건
       </button>
-      <button className="go" type="submit" aria-label="질문하기" disabled={!text.trim()}>
+      <button className="go" type="submit" aria-label="질문하기" aria-disabled={!text.trim()}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
       </button>
     </form>

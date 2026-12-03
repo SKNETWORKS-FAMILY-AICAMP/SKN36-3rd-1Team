@@ -9,8 +9,9 @@ export function BottomBar({ visible, condText, placeholder, inputRef, onAsk, onC
   const [text, setText] = useState('');
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    // 빈 질문도 onAsk로 넘겨 안내를 띄우고, 바로 다시 입력할 수 있게 입력칸으로 돌아간다
     if (onAsk(text, e.currentTarget.querySelector('.mini-go'))) setText('');
+    else if (!text.trim()) inputRef.current?.focus();
   };
   const tab = visible ? 0 : -1;
   return (
@@ -19,7 +20,7 @@ export function BottomBar({ visible, condText, placeholder, inputRef, onAsk, onC
         <form onSubmit={submit}>
           <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="이어서 질문하기" autoComplete="off" tabIndex={tab} />
           <button type="button" className="mini-cond" onClick={onCondClick} tabIndex={tab}>{condText}</button>
-          <button type="submit" className="mini-go" disabled={!text.trim()} tabIndex={tab}>질문하기</button>
+          <button type="submit" className="mini-go" aria-disabled={!text.trim()} tabIndex={tab}>질문하기</button>
         </form>
       </div>
     </div>

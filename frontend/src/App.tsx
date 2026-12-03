@@ -34,6 +34,7 @@ const pendingKey = (question: string) => question.trim().replace(/\r\n?/g, '\n')
 const SCROLL_TO_NEW_TURN_MS = 80;
 const SCROLL_TO_LATEST_TURN_MS = 60;
 const TOAST_VISIBLE_MS = 2000;
+const EMPTY_QUESTION_NOTICE = '질문을 입력해 주세요.';
 // 버튼이 있는 알림은 누를 시간을 주려고 더 오래 보여 준다
 const TOAST_ACTION_VISIBLE_MS = 5000;
 const FOCUS_AFTER_SCROLL_TOP_MS = 400;
@@ -181,7 +182,8 @@ export default function App() {
 
   const ask = useCallback((raw: string, origin: HTMLElement | null, next: UserProfile = profile, field: string | null = null, selectedPolicyId: string | null = null) => {
     let question = raw.trim();
-    if (!question) return false;
+    // 빈 질문·공백만 보낸 경우: 서버로 보내지 않고, 무엇을 하면 되는지 알려 준다
+    if (!question) { showToast(EMPTY_QUESTION_NOTICE); return false; }
 
     // "난 26살이야"처럼 조건만 알려 주는 답은 새 질문으로 검색하지 않는다 (#64).
     // 내 조건에 넣고, 바로 앞 질문을 바뀐 조건으로 다시 보낸다 (조건 입력칸으로 답한 것과 같은 동작).
