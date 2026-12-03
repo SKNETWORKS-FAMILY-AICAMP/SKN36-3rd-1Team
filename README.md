@@ -81,8 +81,13 @@ SSOK은 자연어 질문과 사용자가 제공한 조건을 바탕으로 관련
 
 ```mermaid
 flowchart TD
-    UI["React 시연 화면"] --> API["FastAPI 상담 API"]
+    USER["브라우저"] --> CADDY["Caddy · HTTPS·Basic Auth<br>(AWS 배포)"]
+    CADDY --> UI["React 시연 화면"]
+    CADDY --> SSR["Django 정책 상세 (SSR)"]
+    UI --> API["FastAPI 상담 API"]
+    SSR -->|"GET /api/policies"| API
     API --> SEARCH["Graph + Vector 결합 검색"]
+    SEARCH --> EMB["Ollama · 질문 임베딩"]
     SEARCH <--> N["Neo4j 정책 관계"]
     SEARCH <--> Q["Qdrant 공식 원문 검색"]
     SEARCH --> CHECK["자격 조건 확인"]
@@ -92,12 +97,15 @@ flowchart TD
     VALIDATE --> RESULT["답변·조건 결과·출처 표시"]
     classDef app fill:#eeefe8,stroke:#708477,color:#35443d
     classDef data fill:#fff4dc,stroke:#b78027,color:#49351d
-    class UI,API,SEARCH,CHECK,EVIDENCE,LLM,VALIDATE,RESULT app
+    classDef edge fill:#f3ece7,stroke:#805746,color:#3f2c23
+    class UI,SSR,API,SEARCH,EMB,CHECK,EVIDENCE,LLM,VALIDATE,RESULT app
+    class USER,CADDY edge
     class N,Q data
 ```
 
 Neo4j는 정책에 연결된 대상·생애단계·자격 조건을 조회하고, Qdrant는 질문과 의미상 관련된 공식 원문 청크를 검색합니다. 
 검색 결과를 결합한 뒤 조건 확인 모듈이 사용자 입력과 정책 조건을 비교합니다. 답변 생성에는 검색 근거와 조건 확인 결과를 사용합니다.
+Django 정책 상세는 DB에 직접 접속하지 않고 FastAPI 정책 목록 API만 호출합니다. AWS 배포에서는 Caddy가 HTTPS·Basic Auth를 맡아 React·FastAPI·Django로 요청을 나누고, 로컬 실행에서는 Caddy 없이 각 서버에 바로 접속합니다.
 
 [상담 API 계약](docs/api/ask_contract.md) · [시연 모델 비교 PR #56](https://github.com/SKNETWORKS-FAMILY-AICAMP/SKN36-3rd-1Team/pull/56)
 
