@@ -72,7 +72,7 @@ graph TD
         P -->|SUPPORTED_BY| Doc[Document: DOC_LH_001]
     end
 
-    subgraph Condition Group DAG (복합 조건 계층)
+    subgraph CGDAG["Condition Group DAG (복합 조건 계층)"]
         P -->|HAS_ROOT_CONDITION_GROUP| RootGrp["ConditionGroup: GRP_ROOT<br>(logic: AND)"]
         
         RootGrp -->|CONTAINS_CONDITION| Cond1["EligibilityCondition: COND_HOUS_무주택자<br>(무주택세대구성원)"]

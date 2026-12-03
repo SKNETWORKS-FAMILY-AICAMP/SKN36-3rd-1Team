@@ -89,7 +89,7 @@ pie title 30개 평가 벤치마크 질의 유형별 분포
 | **Recall@5 (재현율, Simulation)** | 71.7% | **95.0%** | 75.0% |
 | **근거 조문 인용률 (Citation, Simulation)** | 23.3% | **80.0%** | 66.7% |
 | **사실 정확도 추정 (Factual Score, Estimated)** | 48.3% | **88.3%** | 71.7% |
-| **이론적 추정 지연 (Estimated Latency)** | **~18 ms** | ~24 ms | ~31 ms |
+| **이론적 추정 지연 (Estimated Latency)** | **\~18 ms** | \~24 ms | \~31 ms |
 | **1,000 질의당 추정 비용 (Estimated Cost)** | **\$0.068** | \$0.127 | \$0.138 |
 | **실제 DB 서버 실측 여부** | **NOT_TESTED** | **NOT_TESTED** | **NOT_TESTED** |
 

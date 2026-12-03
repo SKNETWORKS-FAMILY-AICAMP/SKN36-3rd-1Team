@@ -102,7 +102,7 @@
 
 ## 6. 남은 일
 
-1. ~~LH FAQ HWP 재추출~~ — 완료 (olefile 설치 승인, 2026-11-06)
+1. \~\~LH FAQ HWP 재추출\~\~ — 완료 (olefile 설치 승인, 2026-11-06)
 2. **FAQ 원문 수집:** 공식 FAQ 페이지를 수동으로 확인하고, 원문이 있으면 추가한다. 대상은 K-패스(korea-pass.kr), 서울청년수당(youth.seoul.go.kr), 한국도로공사, 국세청, 주택도시보증공사이다.
 3. **조건 구조화:** 신규 정책 9건의 자격 조건을 원문 기준으로 구조화한다(현재 `UNKNOWN`).
 4. **평가 재실행:** 이전 검색 평가(`docs/data/poc/graphrag_retrieval_evaluation.md`, `data/staging/evaluation/`)는 대조 전 요약 문서로 측정한 결과라 다시 실행해야 한다.

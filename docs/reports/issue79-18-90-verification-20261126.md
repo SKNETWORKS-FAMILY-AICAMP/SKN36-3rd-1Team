@@ -36,11 +36,11 @@ Runbook 권장 번들은 `rag-final-v140-r3-57d90f23308a.zip`, source `57d90f233
 
 ## C. #90 인천 연령
 
-**요청문과 실제 동결 데이터 상태가 다르다.** 현재 실제 DB는 `COND_AGE_19_39`, 두 연령 관계 `review_status=verified`, `evidence_document_id=DOC_STG_ICN_001_NOTICE_2026`이다. 이번 작업이 검수 상태를 바꾼 것이 아니다. PR #89 당시의 `needs_review`를 현재 상태로 가정하지 않았다. 정부24 원문의 18~39세와 공고문 19~39세 표현 차이는 여전히 실제 LLM 입력에 공존한다. 이 검증으로 공식 기준을 새로 확정하거나 #90을 종료하지 않는다.
+**요청문과 실제 동결 데이터 상태가 다르다.** 현재 실제 DB는 `COND_AGE_19_39`, 두 연령 관계 `review_status=verified`, `evidence_document_id=DOC_STG_ICN_001_NOTICE_2026`이다. 이번 작업이 검수 상태를 바꾼 것이 아니다. PR #89 당시의 `needs_review`를 현재 상태로 가정하지 않았다. 정부24 원문의 18\~39세와 공고문 19\~39세 표현 차이는 여전히 실제 LLM 입력에 공존한다. 이 검증으로 공식 기준을 새로 확정하거나 #90을 종료하지 않는다.
 
 | 입력 나이 | DB 조건·검수 | 개별 `_condition` | 공개 Checker 나이 / 종합 | API 조건 | 출처·실제 LLM | 결과 |
 |---|---|---|---|---|---|---|
-| 18 | 19~39 / verified | ineligible | needs_check / needs_check | needs_check 유지 | 정부24 18~39만 설명, 충돌 설명 누락 | 구조 PASS / 설명 FAIL |
+| 18 | 19\~39 / verified | ineligible | needs_check / needs_check | needs_check 유지 | 정부24 18\~39만 설명, 충돌 설명 누락 | 구조 PASS / 설명 FAIL |
 | 19 | 동일 | eligible | needs_check / needs_check | needs_check 유지 | 18~39만 설명; null인 신청 URL을 정부24 상세로 표현 | 구조 PASS / 설명 FAIL |
 | 39 | 동일 | eligible | needs_check / needs_check | needs_check 유지 | 18·19 충돌은 설명; 상세 출처를 신청 주소로 표현 | 연령 PASS / URL FAIL |
 | 40 | 동일 | ineligible | needs_check / needs_check | needs_check 유지 | 충돌 설명; 상세 출처를 신청 링크로 표현 | 연령 설명 일부 확인 / URL FAIL |

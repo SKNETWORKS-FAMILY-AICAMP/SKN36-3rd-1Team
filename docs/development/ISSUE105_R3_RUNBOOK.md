@@ -1421,8 +1421,8 @@ Assert-R3PayloadIndexes $ver 'post_verify.payload_indexes.verify_only' $canonica
 ## 7. 미검증·남은 작업
 
 - build 환경의 Docker 실행·snapshot 복원·갱신·임베딩은 완료했다(§5.5).
-- ~~**미실행:** Neo4j 적재(`--load`), `--cross-db` 교차 검증, `--create-snapshot`, ZIP 생성(`--build`), verify 환경 독립 복원~~
-  → **현재 상태 (2026-11-23):** Issue #105 r3b 기준(#110 데이터 정정 반영)으로 모두 실행·PASS (§5.5.5 보고서 13~18, §5.7 보고서 19~21, 번들 `a233264e…4eb5`).
+- \~\~**미실행:** Neo4j 적재(`--load`), `--cross-db` 교차 검증, `--create-snapshot`, ZIP 생성(`--build`), verify 환경 독립 복원\~\~
+  → **현재 상태 (2026-11-23):** Issue #105 r3b 기준(#110 데이터 정정 반영)으로 모두 실행·PASS (§5.5.5 보고서 13\~18, §5.7 보고서 19\~21, 번들 `a233264e…4eb5`).
   - (C2 인계 당시 기록) 위 56677의 빈 DB 설명은 #104 보존 기록이다. 현재 r3b Neo4j(`bolt://127.0.0.1:56697`)의 상태는 이번 C2 인계에서 접속 확인하지 않았다. 다음 실행은 §5.5.4의 dry-run부터 시작한다.
     → 이후 §5.5.4 절차대로 dry-run부터 실행해 적재·검증·교차 검증이 PASS했다(§5.5.5). 이 줄은 당시 시점의 기록으로 남긴다.
 - 실제 `docker ps`·`docker inspect` 출력 형식과 FakeDocker의 일치(테스트 더블 기준. r2 verify 래퍼는 실제 환경에서 동작 확인됨)
@@ -1453,7 +1453,7 @@ Assert-R3PayloadIndexes $ver 'post_verify.payload_indexes.verify_only' $canonica
   - alias TOCTOU·부분 공개를 잔여 위험으로 수용할지 팀장 판단 (미결)
     → **갱신 (2026-11-24):** PR #111 리뷰어가 운영 통제(A 방식)로 진행을 승인했다. 절차는 §5.10이다. 기술적으로 해결된 것은 아니며 §5.8 남은 위험은 그대로다.
   - 모두의카드·K-패스 6개 표기 검색 회귀: 12개 조합 관심 정책 1위, B3 혼입 4건 기록 — 품질 기준 미확정 (§5.9.5)
-  - ~~dev(#106·#109) 통합 시 `test_issue79_pending_review_remains_separate`의 의미 충돌(`needs_review` ↔ #90 `verified`)은 아직 처리하지 않았다.~~
+  - \~\~dev(#106·#109) 통합 시 `test_issue79_pending_review_remains_separate`의 의미 충돌(`needs_review` ↔ #90 `verified`)은 아직 처리하지 않았다.\~\~
     → **처리 완료 (PR #111 리뷰 P1-1, 커밋 `3b0505b`, 현재 HEAD에 포함):** 테스트를 `test_issue79_incheon_age_evidence_verified`로 바꿔, 인천 연령 관계 2개가 공식 안내문(`DOC_STG_ICN_001_NOTICE_2026`) 근거로 `verified`인지 확인한다(`tests/unit/test_issue79_age_corrections_fullscan.py`). 옛 테스트 이름은 저장소에 남아 있지 않다.
   - verify 환경(`issue105-r3-verify`)은 복원 1회용이다. 컨테이너·볼륨을 유지할지 정리할지는 별도 승인 사항이다(삭제 명령은 이 문서에 넣지 않음).
 - **R3D 최종 번들(`rag-final-v140-r3-57d90f23308a.zip`) 이후 남은 작업 (2026-11-25):** 독립 복원은 PASS했다(§5.12). 다음은 완료가 아니다(§5.12.5).
