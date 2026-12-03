@@ -1,0 +1,55 @@
+# React vitest — frontend/, 2026-12-03 12:47 KST (App.askError.dom.test.tsx 추가 후 전체)
+# 명령: cd frontend; npx vitest run
+
+ RUN  v2.1.8 C:/dev/project/SKN36-3rd-1Team/frontend
+
+ ✓ src/lib/parseProfile.test.ts (21 tests) 56ms
+ ✓ src/graph/lifeStages.test.ts (10 tests) 1181ms
+   ✓ 팀 기준 데이터 > 나이 기준이 있는 정책은 그 나이와 겹치는 단계에만, 나머지는 데이터 분류대로 들어가고 빠지는 정책이 없다 1165ms
+ ✓ src/lib/answerView.test.ts (13 tests) 12ms
+ ✓ src/graph/graphModel.test.ts (12 tests) 1358ms
+   ✓ 팀 기준 데이터 (data/releases/v1.4.0-candidate) > 정책 글에 HTML 문자 코드(&#9312;·&rsquo; 등)가 남지 않는다(원문 파일에는 있다) 1158ms
+ ✓ src/lib/policyCompare.test.ts (10 tests) 217ms
+ ✓ src/lib/applicationSchedule.test.ts (13 tests) 125ms
+ ✓ src/components/PolicyDetailLink.test.tsx (12 tests) 215ms
+ ✓ src/components/TurnView.test.tsx (34 tests) 472ms
+ ✓ src/api/policyCatalog.test.ts (11 tests) 29ms
+ ✓ src/lib/conditionGroups.test.ts (7 tests) 8ms
+ ✓ src/mock/mockAsk.test.ts (13 tests) 58ms
+ ✓ src/components/PolicyApplicationInfo.test.tsx (19 tests) 123ms
+ ✓ src/graph/relatedPolicies.test.ts (8 tests) 437ms
+   ✓ 상담과 관련된 정책 찾기 > 대표 상황 카드 질문은 실제 팀 데이터에서 관련 정책을 하나 이상 찾는다 424ms
+ ✓ src/api/client.test.ts (8 tests) 8ms
+ ✓ src/lib/policyPersonal.test.ts (13 tests) 18ms
+ ✓ src/lib/validate.test.ts (11 tests) 13ms
+ ✓ src/config/checkerReasons.test.ts (4 tests) 8ms
+ ✓ src/lib/route.test.ts (4 tests) 11ms
+ ✓ src/lib/recentPolicies.test.ts (2 tests) 7ms
+ ✓ src/components/TurnView.applyButton.test.tsx (5 tests) 131ms
+ ✓ src/components/PolicyNameTitle.test.tsx (3 tests) 17ms
+ ✓ src/lib/theme.test.ts (5 tests) 6ms
+ ✓ src/lib/policySearch.test.ts (6 tests) 1260ms
+   ✓ 팀 기준 데이터 (data/releases/v1.4.0-candidate) > 여섯 표기는 실제 목록에서 K-패스 정책만 찾고, 붙임표 없는 검색어 결과는 이전 규칙과 같다 1252ms
+ ✓ src/lib/htmlEntities.test.ts (4 tests) 8ms
+ ✓ src/components/TurnView.externalLinks.test.tsx (1 test) 59ms
+ ✓ src/lib/profileReply.test.ts (4 tests) 7ms
+ ✓ src/components/TurnView.sixSources.test.tsx (1 test) 65ms
+ ✓ src/api/policyCatalog.url.test.ts (4 tests) 6ms
+ ✓ src/graph/loadGraph.test.ts (1 test) 5ms
+ ✓ src/components/PolicyExplorer.offline.dom.test.tsx (1 test) 295ms
+ ✓ src/App.askError.dom.test.tsx (4 tests) 845ms
+   ✓ 빈 입력·입력 길이 (TC-UI-01·02) > 빈 질문은 버튼이 비활성이고 제출해도 서버로 보내지 않는다 363ms
+ ✓ src/App.savedToast.dom.test.tsx (3 tests) 900ms
+   ✓ 관심 정책 저장 알림 > 저장하면 '관심 정책 보기' 버튼이 있는 알림을 보여 준다 481ms
+ ✓ src/App.conditionsFocus.dom.test.tsx (4 tests) 918ms
+   ✓ 하단 바 내 조건 버튼 > 닫힌 조건 패널을 열고 나이 입력칸에 포커스를 준다 457ms
+ ✓ src/components/PolicyExplorer.dom.test.tsx (6 tests) 1203ms
+   ✓ 처음 9개를 보여주고, 9개씩 추가한 뒤 검색이 바뀌면 표시 수를 초기화한다 820ms
+ ✓ src/App.childMonths.dom.test.tsx (14 tests) 1899ms
+   ✓ 자녀 월령 입력 (#39) > 입력칸이 있고, 자녀 한 명 기준 안내를 함께 보여 준다 369ms
+
+ Test Files  35 passed (35)
+      Tests  291 passed (291)
+   Start at  12:47:17
+   Duration  15.93s (transform 11.86s, setup 0ms, collect 24.32s, tests 11.98s, environment 22.05s, prepare 12.54s)
+
