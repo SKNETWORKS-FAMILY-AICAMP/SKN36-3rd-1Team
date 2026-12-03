@@ -7,7 +7,7 @@
   results/eval40_scored.jsonl(자동 채점), review_sheet.md(기대 결과·AI 1차 검토).
 - 출력: review_evidence.md. 문항마다 답변 전문, 대상 정책의 Checker 조건 판정, 자동 채점·AI 1차 검토를 나란히 두고
   사람이 '동의/수정'만 표시하면 되게 한다. AI 판단과 자동 채점이 갈리는 문항을 앞에 모은다.
-- 이 파일은 판단을 대신하지 않는다. '사람 확인' 칸은 비워 두고, 사람이 직접 채운다.
+- 이 파일은 판단을 대신하지 않는다. '사람 확인' 칸은 review_sheet.md의 '사람 검수' 칸(사람이 직접 채운 값)을 그대로 옮긴다.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def review_rows() -> dict[str, dict]:
             continue
         cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
         rows[cells[0].split()[0]] = {"title": cells[0], "input": cells[1], "expected": cells[2],
-                                     "auto": cells[3], "ai": cells[4]}
+                                     "auto": cells[3], "ai": cells[4], "human": cells[5] if len(cells) > 5 else ""}
     return rows
 
 
@@ -58,6 +58,15 @@ def condition_lines(check: dict) -> list[str]:
         reason = (cond.get("reason") or "").replace("|", "\\|")
         lines.append(f"  - {cond.get('label') or cond.get('field')}: `{cond.get('status')}` — {reason}")
     return lines or ["  - (조건 정보 없음)"]
+
+
+def human_line(human: str) -> str:
+    """review_sheet.md '사람 검수' 칸을 옮긴다. 비어 있으면 빈 칸을 둔다."""
+    if human.startswith("✅"):
+        return f"- **사람 확인:** [x] 동의 · [ ] 수정 — {human}"
+    if human:
+        return f"- **사람 확인:** [ ] 동의 · [x] 수정 — {human}"
+    return "- **사람 확인:** [ ] 동의 · [ ] 수정 → 판정: ______ / 메모: ______"
 
 
 def quote(text: str) -> str:
@@ -89,7 +98,7 @@ def block(q: dict, raw: dict, scored: dict, review: dict) -> list[str]:
             f"- **기대 결과:** {review['expected']}",
             f"- **자동 채점:** {review['auto']}",
             f"- **AI 1차 검토:** {review['ai']}",
-            "- **사람 확인:** [ ] 동의 · [ ] 수정 → 판정: ______ / 메모: ______", ""]
+            human_line(review.get("human", "")), ""]
     return out
 
 
@@ -101,13 +110,17 @@ def main() -> None:
     order = sorted(questions)
     first = [qid for qid in order if needs_attention(reviews[qid]["auto"], reviews[qid]["ai"])]
     rest = [qid for qid in order if qid not in first]
+    done = sum(bool(reviews[q].get("human")) for q in order)
+    agreed = sum(reviews[q].get("human", "").startswith("✅") for q in order)
+    human_summary = f"AI 1차 검토에 동의 {agreed} · 수정 {done - agreed}" if done else "아직 없음"
     counts = {label: sum(ai_label(reviews[q]["ai"]) == label for q in order) for label in ("적합", "부분 적합", "부적합")}
     lines = [
         "# 40문항 사람 검수용 근거 묶음 (12/03 평가)", "",
         "- **쓰는 법:** 문항마다 답변 전문과 Checker 조건 판정을 읽고, 기대 결과·AI 1차 검토에 동의하면 '동의', "
-        "아니면 '수정'에 표시하고 판정(적합·부분 적합·부적합)과 이유를 적습니다. 다 채우면 `review_sheet.md`의 '사람 검수' 칸에 옮깁니다.",
+        "아니면 '수정'에 표시하고 판정(적합·부분 적합·부적합)과 이유를 적습니다. 사람 검수 결과는 `review_sheet.md`의 '사람 검수' 칸에 적고 이 파일을 다시 만듭니다.",
         "- **판정 기준:** `review_sheet.md` 머리말과 같습니다(공통 기대 결과, 판정 기호, 팀 합의 #39·#78·#79·#103·인천 18세).",
-        "- **이 파일은 AI가 만든 자료입니다.** '사람 확인' 칸은 비어 있고, 사람이 직접 읽고 채운 뒤에만 '사람 검수 완료'로 씁니다.",
+        "- **이 파일은 AI가 만든 자료입니다.** 답변·판정 근거는 AI가 결과 파일에서 옮겼고, '사람 확인' 칸만 사람이 채운 "
+        f"`review_sheet.md` '사람 검수' 칸을 옮깁니다(사람 검수 {done}/40문항: {human_summary}).",
         f"- **AI 1차 검토 합계:** 적합 {counts['적합']} · 부분 적합 {counts['부분 적합']} · 부적합 {counts['부적합']} "
         f"· 먼저 볼 문항 {len(first)}개(AI가 문제를 봤거나 자동 채점과 판단이 갈림)",
         "- **만든 방법:** `make_review_evidence.py`가 `results/eval40.jsonl`·`eval40_scored.jsonl`·`questions_40.jsonl`·"
