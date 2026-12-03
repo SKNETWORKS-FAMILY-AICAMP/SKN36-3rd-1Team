@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * 상담 화면의 빈 입력·LLM 요청 실패·다시 시도 흐름을 실제 App 화면에서 확인한다 (산출물 05 TC-UI-01~03).
- * - 빈 질문·공백만 있는 질문은 보내지 않는다(버튼 비활성, 제출해도 요청 없음).
+ * - 빈 질문·공백만 있는 질문은 보내지 않는다(버튼이 꺼진 상태로 보이고, 제출해도 요청 없음).
+ *   PR #223 뒤로는 버튼을 disabled 대신 aria-disabled로 흐리게 두고 안내 알림을 띄운다. 안내 알림은 App.emptyQuestion.dom.test.tsx에서 본다.
  * - 2,000자를 넘는 질문은 보내지 않고 알림으로 안내한다.
  * - LLM 요청이 실패하면 이유와 다음 행동을 보여 주고, '다시 시도'는 같은 요청을 다시 보낸다.
  * 서버 호출은 가짜 함수로 바꾸고, 오류 문구는 실제 client의 serverErrorMessage로 만든다. 응답은 sample_only 가상 값이다.
@@ -55,12 +56,14 @@ function type(input: HTMLInputElement, value: string) {
 const questionInput = () => host.querySelector<HTMLInputElement>('input[aria-label="정책 질문"]')!;
 const submitButton = () => host.querySelector<HTMLButtonElement>('button[aria-label="질문하기"]')!;
 const submit = () => act(async () => { host.querySelector<HTMLFormElement>('.ask form')!.requestSubmit(); });
+/** 버튼이 꺼진 상태인지. disabled(PR #223 전)와 aria-disabled(PR #223 뒤) 어느 쪽이든 꺼진 것으로 본다 */
+const looksOff = (b: HTMLButtonElement) => b.disabled || b.getAttribute('aria-disabled') === 'true';
 const retryButton = () => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === '다시 시도');
 
 describe('빈 입력·입력 길이 (TC-UI-01·02)', () => {
-  it.each([['빈 질문', ''], ['공백만', '   ']])('%s은 버튼이 비활성이고 제출해도 서버로 보내지 않는다', async (_label, value) => {
+  it.each([['빈 질문', ''], ['공백만', '   ']])('%s은 버튼이 꺼진 상태이고 제출해도 서버로 보내지 않는다', async (_label, value) => {
     type(questionInput(), value);
-    expect(submitButton().disabled).toBe(true);
+    expect(looksOff(submitButton())).toBe(true);
     await submit();
     expect(askPolicy).not.toHaveBeenCalled();
   });
@@ -79,7 +82,7 @@ describe('LLM 요청 실패와 다시 시도 (TC-UI-03)', () => {
     askPolicy.mockRejectedValueOnce(new Error(failure)).mockResolvedValueOnce(SAMPLE);
 
     type(questionInput(), '청년 월세 지원 받을 수 있나요?');
-    expect(submitButton().disabled).toBe(false);
+    expect(looksOff(submitButton())).toBe(false);
     await submit();
 
     expect(askPolicy).toHaveBeenCalledTimes(1);

@@ -1,0 +1,5 @@
+# vitest — PR #221~#224를 dev 36a6a95에 합친 코드(머지 확인용 작업본), 2026-12-03 20:52 KST
+# 명령: cd frontend; npx vitest run
+ Test Files  37 passed (37)
+      Tests  309 passed (309)
+   Duration  14.29s (transform 7.37s, setup 0ms, collect 16.40s, tests 12.47s, environment 19.71s, prepare 12.93s)

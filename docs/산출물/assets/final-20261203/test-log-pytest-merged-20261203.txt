@@ -1,0 +1,5 @@
+# 오프라인 pytest — PR #221~#224를 dev 36a6a95에 합친 코드(백엔드 변경 없음, 머지 확인용 작업본), 2026-12-03 20:52 KST, Windows 11 · Python 3.14.7
+# 명령: $env:OPENAI_API_KEY=""; .venv\Scripts\python.exe -m pytest tests/unit tests/integration tests/test_candidate_release.py -q -p no:cacheprovider
+3998 passed, 132 skipped, 7 xfailed, 19319 subtests passed in 329.95s (0:05:29)
+exit=0
+# 참고: 같은 작업본에서 경로를 지정하지 않고 전체를 모은 실행(GitHub CI 방식)은 4052 passed, 132 skipped, 7 xfailed, 19357 subtests passed(12/03 20:05 KST 무렵, CI 4,048 + PR #224 Django 테스트 4건)
