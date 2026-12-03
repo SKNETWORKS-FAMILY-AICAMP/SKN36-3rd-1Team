@@ -1,0 +1,9 @@
+# Django 정책 상세 테스트 — web_ssr/, 2026-12-03 12:48 KST
+# 명령: cd web_ssr; ..\.venv\Scripts\python.exe manage.py test policies --settings=config.settings_test
+..................................................
+----------------------------------------------------------------------
+Ran 50 tests in 0.325s
+
+OK
+Found 50 test(s).
+System check identified no issues (0 silenced).

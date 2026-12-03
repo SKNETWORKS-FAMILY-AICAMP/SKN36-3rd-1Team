@@ -1,0 +1,7 @@
+# Django — PR #221~#224를 dev 36a6a95에 합친 코드, 2026-12-03 20:52 KST
+# 명령: cd web_ssr; ..\.venv\Scripts\python.exe manage.py test policies --settings=config.settings_test
+Ran 54 tests in 0.432s
+
+OK
+Found 54 test(s).
+System check identified no issues (0 silenced).

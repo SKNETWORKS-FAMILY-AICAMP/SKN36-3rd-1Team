@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SSOK 상담 요청 데이터 흐름 순서도 (그림 2-2)</title>
+<!--
+  산출물 04 그림 2-2 원본. PNG 다시 만들기:
+  chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=2000,1500
+         --screenshot=v4-02-3-ssok-ask-sequence.png v4-02-3-ssok-ask-sequence.html
+  기준: dev 36a6a95(12/02) — backend/api/main.py(ask·search), backend/rag/pipeline.py(_run_ask_pipeline 순서),
+        backend/llm/generator.py, frontend/src/api/client.ts(오류 문구·60초), frontend/src/App.tsx(빈 질문 차단·다시 시도)
+-->
+<style>
+  html, body { margin: 0; background: #ffffff; }
+  svg { display: block; font-family: "Malgun Gothic", "맑은 고딕", sans-serif; }
+</style>
+</head>
+<body>
+<svg id="svg" xmlns="http://www.w3.org/2000/svg" width="2000" height="1500" viewBox="0 0 2000 1500"></svg>
+<script>
+const S = document.getElementById('svg');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, parent = S) {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  parent.appendChild(n);
+  return n;
+}
+function text(x, y, s, o = {}) {
+  const t = el('text', { x, y, 'font-size': o.size || 13, 'font-weight': o.weight || 400, fill: o.fill || '#1f2937',
+    'text-anchor': o.anchor || 'start', 'dominant-baseline': 'middle' });
+  if (o.halo !== false) { t.setAttribute('stroke', '#ffffff'); t.setAttribute('stroke-width', 5); t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke-linejoin', 'round'); }
+  t.textContent = s;
+  return t;
+}
+const FLOW = '#1e3a8a', RET = '#475569', ERR = '#dc2626';
+const defs = el('defs');
+function marker(id, color) {
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', fill: color }, m);
+}
+marker('m-flow', FLOW); marker('m-ret', RET); marker('m-err', ERR);
+
+/* 참여자(생명선) */
+const L = {
+  user:  { x: 135,  name: '사용자',         sub: '브라우저',                 c: '#1d4ed8' },
+  react: { x: 395,  name: 'React 웹 화면',   sub: 'frontend/src',             c: '#2563eb' },
+  api:   { x: 660,  name: 'FastAPI 서버',    sub: '배포 시 Caddy HTTPS 경유',  c: '#047857' },
+  rag:   { x: 960,  name: 'RAG Pipeline',    sub: 'Hybrid·Checker·Generator', c: '#6d28d9' },
+  oll:   { x: 1240, name: 'Ollama',          sub: 'qwen3-embedding:0.6b',     c: '#c2410c' },
+  qd:    { x: 1460, name: 'Qdrant',          sub: 'Vector DB',                c: '#0e7490' },
+  neo:   { x: 1680, name: 'Neo4j',           sub: 'Graph DB + 품질 플래그',    c: '#0e7490' },
+  llm:   { x: 1890, name: 'OpenAI API',      sub: 'gpt-5.4-mini (외부 LLM)',   c: '#c2410c' },
+};
+const TOP = 104, HEAD_H = 58, END = 1488;
+
+text(40, 34, 'SSOK 상담 요청 데이터 흐름 순서도', { size: 27, weight: 800, fill: '#0f172a', halo: false });
+text(520, 36, '사용자 입력 → 서버 → 검색 → 판정 → LLM 호출 → 응답 검증 → 화면 표시 (번호 순서 = 실제 코드 실행 순서)', { size: 15, fill: '#334155', halo: false });
+text(40, 70, '기준: dev 36a6a95 · POST /api/ask 한 번의 처리. 실선 = 요청, 회색 점선 = 결과 반환, 보라 상자 = 서버 내부 처리, 빨간색 = 실패 시 처리. 시간 제한: 화면 60초 · 서버 55초 예산 · Qdrant 10초 · Neo4j 10초 · LLM 25초', { size: 12.5, fill: '#64748b', halo: false });
+
+Object.values(L).forEach((p) => {
+  el('line', { x1: p.x, y1: TOP + HEAD_H, x2: p.x, y2: END, stroke: p.c, 'stroke-opacity': 0.45, 'stroke-width': 1.6, 'stroke-dasharray': '6 6' });
+  const w = p.x > 1200 ? 196 : 230;
+  el('rect', { x: p.x - w / 2, y: TOP, width: w, height: HEAD_H, rx: 10, fill: '#ffffff', stroke: p.c, 'stroke-width': 2 });
+  el('rect', { x: p.x - w / 2, y: TOP, width: w, height: 5, rx: 2, fill: p.c });
+  text(p.x, TOP + 24, p.name, { size: 15.5, weight: 800, fill: p.c, anchor: 'middle', halo: false });
+  text(p.x, TOP + 44, p.sub, { size: 12, fill: '#475569', anchor: 'middle', halo: false });
+});
+
+function badge(x, y, n, color = FLOW) {
+  el('circle', { cx: x, cy: y, r: 12.5, fill: color, stroke: '#fff', 'stroke-width': 2 });
+  text(x, y + 1, n, { size: n.length > 1 ? 11 : 12.5, weight: 700, fill: '#fff', anchor: 'middle', halo: false });
+}
+/* 메시지 화살표 */
+function msg(a, b, y, n, label, sub, o = {}) {
+  const x1 = L[a].x, x2 = L[b].x;
+  const color = o.color || (o.ret ? RET : FLOW);
+  const mk = o.color === ERR ? 'm-err' : o.ret ? 'm-ret' : 'm-flow';
+  const dir = x2 > x1 ? 1 : -1;
+  const attrs = { x1: x1 + dir * 4, y1: y, x2: x2 - dir * 4, y2: y, stroke: color, 'stroke-width': o.ret ? 2 : 2.6, 'marker-end': `url(#${mk})` };
+  if (o.ret || o.dash) attrs['stroke-dasharray'] = '7 5';
+  el('line', attrs);
+  const mid = o.labelX || (x1 + x2) / 2;
+  if (n) badge(x1 + dir * 24, y - 15, n, color === RET ? FLOW : color);
+  text(mid, y - 12, label, { size: 13.5, weight: 700, fill: color === RET ? '#334155' : color, anchor: 'middle' });
+  if (sub) text(mid, y + 15, sub, { size: 12, fill: o.color === ERR ? '#b91c1c' : '#475569', anchor: 'middle' });
+}
+/* 내부 처리 상자 */
+function self(lane, y, n, title, sub, o = {}) {
+  const p = L[lane];
+  const w = o.w || 520, h = sub ? 46 : 32;
+  const x = o.x != null ? o.x : p.x - w / 2;
+  const c = o.color || '#6d28d9';
+  el('rect', { x, y: y - h / 2, width: w, height: h, rx: 8, fill: o.fill || '#f5f3ff', stroke: c, 'stroke-width': 1.5 });
+  if (n) badge(x, y - h / 2 + 2, n, o.badgeColor || FLOW);
+  text(x + 22, sub ? y - 10 : y, title, { size: 13, weight: 700, fill: c, halo: false });
+  if (sub) text(x + 22, y + 11, sub, { size: 12, fill: '#374151', halo: false });
+}
+function phase(y, label, color) {
+  el('line', { x1: 20, y1: y, x2: 1980, y2: y, stroke: '#cbd5e1', 'stroke-width': 1.2 });
+  const w = label.length * 13 + 22;
+  el('rect', { x: 20, y: y + 6, width: w, height: 24, rx: 12, fill: '#ffffff' });
+  el('rect', { x: 20, y: y + 6, width: w, height: 24, rx: 12, fill: color, 'fill-opacity': 0.12 });
+  text(20 + w / 2, y + 18.5, label, { size: 12.5, weight: 800, fill: color, anchor: 'middle', halo: false });
+}
+
+/* ───── 1. 입력 ───── */
+let y = 182;
+phase(y, '1. 입력', '#2563eb');
+msg('user', 'react', y + 56, '1', '질문 · 내 조건 입력', '질문 + 나이·거주 지역·소득·자녀 월령(선택)');
+self('react', y + 104, null, '전송 전 확인 (App.tsx)', '빈 질문·공백만 있으면 보내지 않음 · 같은 질문 답변 대기 중이면 막음', { w: 470, x: 165, color: '#2563eb', fill: '#eff6ff' });
+msg('react', 'api', y + 164, '2', 'POST /api/ask · 60초 타이머', '{question, profile, history(최근 10개), selected_policy_id?}', { labelX: 555 });
+self('api', y + 226, null, 'Pydantic 요청 검증 (schemas.py)', '통과 못 하면 ⑫로 바로 422 INVALID_REQUEST', { w: 400, x: 470, color: '#047857', fill: '#ecfdf5' });
+msg('api', 'rag', y + 290, '3', 'run_ask_pipeline(요청)', '55초 요청 예산 시작 · 프로필 정규화');
+
+/* ───── 2. 검색 ───── */
+y = 510;
+phase(y, '2. 검색 (Hybrid Search)', '#0e7490');
+msg('rag', 'oll', y + 52, '4', '질문 임베딩', '질문 텍스트');
+msg('oll', 'rag', y + 96, null, '1,024차원 질문 벡터', null, { ret: true });
+msg('rag', 'qd', y + 146, '5', '의미 검색', '벡터 + 지역·선택 정책 필터', { labelX: 1210 });
+msg('qd', 'rag', y + 190, null, '원문 청크 Top-10 · 유사도 · policy_id · chunk_id · source_url', null, { ret: true, labelX: 1210 });
+msg('rag', 'neo', y + 240, '6', '정책 문맥 조회', '검색된 policy_id 목록', { labelX: 1320 });
+msg('neo', 'rag', y + 284, null, '조건 트리(AND·OR·NOT) · 정책 관계 · 근거 문서 + 정적 품질 경고', null, { ret: true, labelX: 1320 });
+
+/* ───── 3. 판정·근거 ───── */
+y = 826;
+phase(y, '3. 판정 · 근거 선정', '#6d28d9');
+msg('rag', 'api', y + 42, null, '', null, { ret: true });
+msg('api', 'react', y + 42, null, '⑫ HTTP 200 (no_evidence)', null, { ret: true, labelX: 528 });
+text(L.api.x - 6, y + 62, 'FastAPI가 그대로 응답', { size: 11.5, fill: '#475569', anchor: 'end' });
+self('rag', y + 42, null, '⑦ 앞 단계 — 인용할 원문 확인 (rank_citable_contexts)', '인용 가능한 원문이 없으면 Checker·LLM 없이 바로 no_evidence 응답', { w: 520, color: '#475569', fill: '#f8fafc' });
+self('rag', y + 98, '7', 'Checker — 규칙 기반 자격 판정 (LLM 사용 안 함)', '프로필 × 조건 트리 → eligible·ineligible·needs_check + 접수 상태', { w: 520 });
+self('rag', y + 154, '8', 'Context Builder — LLM에 줄 공식 근거 선정', '기본 5개 · 연령 근거 누락 시 최대 6개 · 마감 정책은 뒤로 미룸', { w: 520 });
+
+/* ───── 4. LLM 생성 ───── */
+y = 1010;
+phase(y, '4. LLM 답변 생성', '#c2410c');
+msg('rag', 'llm', y + 52, '9', '답변 생성 요청 (Generator → chat.completions)', '질문 + 공식 근거 + Checker 판정 + 프로필 + 최근 대화 · 남은 시간 약 7초 미만이면 호출 안 함', { labelX: 1425 });
+msg('llm', 'rag', y + 100, '10', 'JSON 응답', 'answer · 사용한 출처 ID · follow_up_questions', { ret: true, labelX: 1425 });
+
+/* ───── 5. 응답·표시 ───── */
+y = 1134;
+phase(y, '5. 응답 검증 · 화면 표시', '#047857');
+self('rag', y + 44, '11', '출력 검증 · 정합성 보정 → AskResponse 조립', '자격·접수·나이·월령 문장을 판정에 맞춤 · 신청 링크·접수 안내 보정 · 실제 쓴 출처만 citations', { w: 640, x: 760 });
+msg('api', 'react', y + 104, '12', 'HTTP 200 AskResponse JSON', 'answer · citations · policy_checks · follow_up_questions · notice', { labelX: 515 });
+msg('rag', 'api', y + 104, null, 'AskResponse', null, { ret: true });
+msg('react', 'user', y + 152, '13', '화면 표시 (TurnView)', '답변 · 정책 카드 · 조건 판정 · 출처 · 신청 일정 · 후속 질문 버튼');
+
+/* ───── 실패 시 ───── */
+y = 1318;
+el('rect', { x: 20, y, width: 1960, height: 170, rx: 12, fill: '#fef2f2', 'fill-opacity': 0.55, stroke: ERR, 'stroke-width': 1.5, 'stroke-dasharray': '8 5' });
+el('rect', { x: 20, y, width: 150, height: 28, rx: 10, fill: ERR });
+text(95, y + 15, '실패할 때', { size: 13.5, weight: 800, fill: '#fff', anchor: 'middle', halo: false });
+msg('api', 'react', y + 52, null, '422 INVALID_REQUEST', '"질문이나 내 조건을 다시 확인해 주세요" 안내', { color: ERR, dash: true, labelX: 532 });
+msg('api', 'react', y + 112, null, '503 · 504 · 502 오류 코드', null, { color: ERR, dash: true, labelX: 532 });
+text(532, y + 132, '검색 DB·LLM 실패, 시간 초과', { size: 12, fill: '#b91c1c', anchor: 'middle' });
+text(730, y + 46, '검색 단계(④~⑥) 실패 → 503 SEARCH_BACKEND_UNAVAILABLE · 504 SEARCH_TIMEOUT', { size: 12.5, weight: 700, fill: '#b91c1c' });
+text(730, y + 72, 'LLM 단계(⑨~⑩) 실패 → 502 LLM_UNAVAILABLE · LLM_OUTPUT_INVALID · 503 LLM_RATE_LIMITED · 504 LLM_TIMEOUT', { size: 12.5, weight: 700, fill: '#b91c1c' });
+text(730, y + 98, '5xx·연결 실패는 남은 시간 안에서 LLM 1회 재시도 · 내부 예외·API 키·입력 원문은 응답에 넣지 않음', { size: 12.5, fill: '#7f1d1d' });
+text(730, y + 124, '화면에서 60초 초과·연결 실패도 따로 안내 (client.ts requestErrorMessage)', { size: 12.5, fill: '#7f1d1d' });
+msg('react', 'user', y + 112, null, '오류 안내 + [다시 시도]', '다시 시도 → 같은 질문으로 ②부터 재요청', { color: ERR, dash: true });
+</script>
+</body>
+</html>
