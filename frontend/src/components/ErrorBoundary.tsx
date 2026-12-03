@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<Props, { failed: boolean }> {
             <Icon name="warning" />
             <div><b>이 화면을 보여 드리지 못했어요</b><p>데이터를 읽는 중에 문제가 생겼어요. 상담 화면은 그대로 쓸 수 있어요.</p></div>
           </div>
-          <a className="btn btn-o err-back" href={askHref}>상담 화면으로</a>
+          <a className="btn btn-p err-back" href={askHref}>상담 화면으로</a>
         </div>
       </section>
     );

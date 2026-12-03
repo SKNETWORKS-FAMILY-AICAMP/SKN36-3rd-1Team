@@ -36,8 +36,8 @@ it('마감 임박·마감순 순위는 서버 값(closing_soon·deadline_rank)�
 
 // Django 정책 상세(web_ssr/policies/views.py)와 같은 문구여야 한다. 지난 응답 안내에 상담 전용 표현('다시 질문')을 넣지 않는다.
 it('지난 날짜·상태 불일치 일정 안내는 Django 상세와 같은 문구',()=>{
-  expect(STALE_SCHEDULE_PERIOD).toBe('이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요.');
-  expect(MISMATCH_SCHEDULE_PERIOD).toBe('접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요.');
+  expect(STALE_SCHEDULE_PERIOD).toBe('이전 기준의 접수 안내예요. 공식 원문에서 현재 일정을 확인해 주세요.');
+  expect(MISMATCH_SCHEDULE_PERIOD).toBe('접수 상태와 일정이 일치하지 않아 공식 원문 확인이 필요해요.');
   const stale=scheduleView(policy('A',3),'2026-11-23');
   expect([stale.label,stale.period]).toEqual(['일정 재확인 필요',STALE_SCHEDULE_PERIOD]);
   expect(stale.period).not.toContain('다시 질문');

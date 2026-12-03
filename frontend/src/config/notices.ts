@@ -8,3 +8,6 @@ export const DEMO_APPLY_NOTICE = '시연용 버튼이에요. 실제 신청 주�
 
 /** 자격·신청 가능 여부를 확정하지 않는다는 공통 안내 (바닥글·생애주기·관계 지도) */
 export const FINAL_CHECK_NOTICE = '최종 자격과 신청 가능 여부는 담당 기관의 공식 원문에서 확인해 주세요.';
+
+/** 정책 원문으로 가는 버튼 이름 (정책 카드·비교·생애주기·관계 지도·관심 정책). Django 상세 화면은 템플릿에 같은 문구를 따로 둔다 */
+export const SOURCE_LINK_LABEL = '공식 원문 보기 ↗';

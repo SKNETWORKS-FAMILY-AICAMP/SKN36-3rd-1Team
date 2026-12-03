@@ -59,7 +59,7 @@ it.each([123, {}, [{ label: '기준', value: 123 }], [{ label: '기준', value: 
 it('검수된 공식 기준이 없으면 지원대상 원문 발췌를 같은 자리에 원문 링크와 함께 보여 준다', () => {
   const p = policy(); p.requirement_excerpts = [{ label: '지원대상', text: '만 19~34세 (sample_only)', document_id: 'D9', chunk_id: 'C9', source_url: 'https://example.org/excerpt' }];
   const section = render(p).split('aria-label="공식 자격기준"')[1].split('</section>')[0];
-  expect(section).toContain('공식 자격기준 · 원문 발췌'); expect(section).toContain('만 19~34세 (sample_only)');
+  expect(section).toContain('<h4>공식 자격기준</h4>'); expect(section).toContain('만 19~34세 (sample_only)');
   expect(section).toContain('href="https://example.org/excerpt"'); expect(isAskResponse(response(p))).toBe(true);
 });
 it('검수된 공식 기준(#76)이 있으면 원문 발췌보다 그것을 보여 준다', () => {

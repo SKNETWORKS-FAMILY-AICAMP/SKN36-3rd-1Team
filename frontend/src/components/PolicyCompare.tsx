@@ -3,8 +3,9 @@ import {
   buildComparison, detailFromNode, MISSING_TEXT, orderByDeadline, PERSONAL_UNCHECKED_TEXT,
   type CompareCell, type CompareInput, type ConsultedCheck, type PolicyDetail,
 } from '../lib/policyCompare';
-import { RECEPTION_CLASS, scheduleView, SOON_WINDOW_DAYS } from '../lib/applicationSchedule';
+import { NO_PERIOD_TEXT, RECEPTION_CLASS, scheduleView, SOON_WINDOW_DAYS } from '../lib/applicationSchedule';
 import { policyQuestion } from '../config/request';
+import { SOURCE_LINK_LABEL } from '../config/notices';
 import { mapHref, policyDetailHref } from '../lib/route';
 import { useTheme } from '../lib/theme';
 import { safeHttpUrl } from '../lib/validate';
@@ -21,8 +22,8 @@ function personalSummary(consulted: ConsultedCheck | undefined) {
   const groups = Array.from(s.labelsByBadge, ([badge, { cls, labels }]) => ({ badge, cls, labels: [...labels] }));
   const needs = s.displayedConditions.filter(c => c.status === 'needs_check').map(c => c.label);
   const failed = s.confirmedFailure || (s.showVerdict && s.displayedConditions.some(c => c.status === 'ineligible'));
-  const cell: CompareCell = s.unjudged ? { text: '자동 판정 안 함', tone: 'muted' }
-    : !groups.length ? { text: '비교한 조건 없음', tone: 'muted' }
+  // 자동 판정을 하지 않았거나 보여 줄 조건 묶음이 없으면 같은 '자동 판정 안 함' 칸이다
+  const cell: CompareCell = s.unjudged || !groups.length ? { text: '자동 판정 안 함', tone: 'muted' }
     : { text: groups.map(g => `${g.badge}: ${g.labels.join('·')}`).join(' / '), tone: failed || s.excluded ? 'bad' : needs.length || !s.showVerdict ? 'warn' : 'ok' };
   return { ...s, groups, needs: [...new Set(needs)], failed, cell, tags: consulted.tags };
 }
@@ -30,8 +31,8 @@ function personalSummary(consulted: ConsultedCheck | undefined) {
 /** 정책마다 다음 행동 하나. 확정 표현('신청 가능', '추천')은 쓰지 않는다. */
 function nextAction(name: string, source: string | null, personal: ReturnType<typeof personalSummary>) {
   if (!personal) return { label: '내 조건으로 확인하기', question: policyQuestion(name) };
-  if ((personal.failed || personal.excluded) && source) return { label: '공식 자격기준 확인 ↗', href: source };
-  if (personal.needs.length) return { label: `${personal.needs[0]} 조건 확인하기`, question: `${name}의 ${personal.needs[0]} 조건을 내 조건으로 확인해 주세요.` };
+  if ((personal.failed || personal.excluded) && source) return { label: SOURCE_LINK_LABEL, href: source };
+  if (personal.needs.length) return { label: `${personal.needs[0]} 확인하기`, question: `${name}의 ${personal.needs[0]} 조건을 내 조건으로 확인해 주세요.` };
   return { label: '신청 방법 물어보기', question: `${name} 신청 방법과 필요 서류를 알려 주세요.` };
 }
 
@@ -95,10 +96,10 @@ export function PolicyCompare({ inputs, consulted, onBack, onAsk, onOpenMap, ini
     <div className="compare-view">
       <div className="compare-head">
         <button className="btn btn-o" type="button" onClick={onBack}>← 목록으로</button>
-        <span className="schedule-count">관심 정책 비교 · {inputs.length}개</span>
+        <span className="schedule-count">정책 비교 · {inputs.length}개</span>
       </div>
       <h3 className="compare-title" ref={titleRef} tabIndex={-1}>어떤 정책부터 확인할까요?</h3>
-      <p className="schedule-scope">마감이 가까운 순으로 놓았어요(추천 순서가 아니에요). 내 조건은 상담에서 확인한 정책만 그 결과를 보여 드리고, 최종 신청 자격은 공식 공고에서 확인해 주세요.</p>
+      <p className="schedule-scope">마감이 가까운 순으로 놓았어요(추천 순서가 아니에요). 내 조건은 상담에서 확인한 정책만 그 결과를 보여 드리고, 최종 신청 자격은 공식 원문에서 확인해 주세요.</p>
       <ul className="compare-stats" aria-label="비교 요약">
         <li><span>비교 중</span><b>{inputs.length}개</b></li>
         <li className="ok"><span>접수 중</span><b>{counts.open}개</b></li>
@@ -133,8 +134,8 @@ export function PolicyCompare({ inputs, consulted, onBack, onAsk, onOpenMap, ini
                 <span className="compare-k">내 조건</span>
                 {!p ? <p className="compare-muted">{PERSONAL_UNCHECKED_TEXT} · 상담에서 이 정책을 선택해 확인할 수 있어요.</p> : <>
                   <small className="compare-muted">최근 상담 기준 · 입력: {p.tags.join(' · ') || '조건 미입력'}</small>
-                  {p.unjudged ? <p className="compare-muted">이 정책은 자동 판정하지 않았어요. 자격 요건은 공식 원문에서 확인해 주세요.</p>
-                    : !p.groups.length ? <p className="compare-muted">상담에서 비교한 조건이 없어요.</p>
+                  {p.unjudged || !p.groups.length
+                    ? <p className="compare-muted"><span className="badge b-muted">자동 판정 안 함</span> 자격 요건은 공식 원문에서 확인해 주세요.</p>
                     : <ul className="compare-conds">{p.groups.map(g => <li key={g.badge}><span className={'badge ' + g.cls}>{g.badge}</span> {g.labels.join(' · ')}</li>)}</ul>}
                   {p.hidesVerdict && <p className="compare-muted">조건이 어떻게 결합되는지 확인되지 않아 개별 비교 결과만 보여 드려요.</p>}
                   {p.excluded && <p className="exclusion-warn">지원 제외 대상 조건에 해당할 수 있어요. 공식 원문을 확인해 주세요.</p>}
@@ -158,7 +159,8 @@ export function PolicyCompare({ inputs, consulted, onBack, onAsk, onOpenMap, ini
                   {/* 다른 카드와 같은 Django 정책 상세(SSR). 새 탭으로 열어 비교 화면과 체크 표시를 지킨다 */}
                   {detailHref && <a className="btn btn-o" href={detailHref} target="_blank" rel="noopener noreferrer"
                     aria-label={`${policy.policy_name} 정책 상세보기 (새 탭)`}>정책 상세보기 ↗</a>}
-                  {source && <a className="btn btn-o" href={source} target="_blank" rel="noopener noreferrer">공식 공고 ↗</a>}
+                  {/* 주 버튼이 이미 같은 원문으로 가면 보조 버튼 줄에 다시 두지 않는다 */}
+                  {source && !('href' in action) && <a className="btn btn-o" href={source} target="_blank" rel="noopener noreferrer">{SOURCE_LINK_LABEL}</a>}
                 </div>
               </div>
             </li>
@@ -218,11 +220,11 @@ function PolicyDetailBody({ input: { policy, regions }, detail, today, personal,
   const source = safeHttpUrl(policy.source_url);
   const facts: [string, string][] = [
     ['접수 상태', view.badge ? `${view.label} · ${view.badge}` : view.label],
-    ['신청 기간', view.period && view.period !== view.label ? view.period : MISSING_TEXT],
+    ['신청 기간', view.period && view.period !== view.label ? view.period : NO_PERIOD_TEXT],
     ['담당 기관', policy.agency || MISSING_TEXT],
     ['지역', regions.join(' · ') || MISSING_TEXT],
     ['지원 내용', detail.benefit || MISSING_TEXT],
-    ['지원 대상 (공고 기준)', detail.eligibility || MISSING_TEXT],
+    ['공식 자격기준', detail.eligibility || MISSING_TEXT],
     ['신청 방법', detail.application_method || MISSING_TEXT],
     ['내 조건', personal ? `최근 상담 기준 · ${personal.text}` : `${PERSONAL_UNCHECKED_TEXT} · 상담에서 확인해 주세요.`],
   ];
@@ -235,7 +237,7 @@ function PolicyDetailBody({ input: { policy, regions }, detail, today, personal,
         <a className="btn btn-o" href={mapHref(policy.policy_id)} onClick={(event) => {
           if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onOpenMap?.();
         }}>관계 지도</a>
-        {source && <a className="btn btn-o" href={source} target="_blank" rel="noopener noreferrer">공식 공고 ↗</a>}
+        {source && <a className="btn btn-o" href={source} target="_blank" rel="noopener noreferrer">{SOURCE_LINK_LABEL}</a>}
       </div>
     </>
   );

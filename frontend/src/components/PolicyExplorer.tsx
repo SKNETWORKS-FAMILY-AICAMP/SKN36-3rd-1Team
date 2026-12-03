@@ -10,6 +10,7 @@ import { useScheduleDay } from './ScheduleClock';
 import { loadPolicyCatalog, POLICY_API_URL } from '../api/policyCatalog';
 import { COMPARE_MAX, COMPARE_MIN, type ConsultedCheck } from '../lib/policyCompare';
 import { PolicyCompare } from './PolicyCompare';
+import { SOURCE_LINK_LABEL } from '../config/notices';
 
 // 처음 표시하는 정책과 더 보기로 추가하는 정책의 개수
 const PAGE_SIZE = 9;
@@ -155,7 +156,7 @@ export function PolicyExplorer({ response, onAsk, onDemoApply, onOpenMap, active
     {tab === 'saved' && <p className="schedule-scope">저장은 이 브라우저·기기에서만 유지돼요. 재방문·탭 복귀 시 일정을 다시 확인하고, 확인에 실패하면 마감 안내를 숨겨요.</p>}
     {state?.error && <p role="alert">{state.error}</p>}
     {phase === 'loading' && <p role="status">정책 목록을 불러오고 있어요…</p>}
-    {phase === 'error' && <div role="alert">정책 목록을 불러오지 못했어요. <button className="chip" type="button" onClick={() => setAttempt(x => x + 1)}>다시 시도</button></div>}
+    {phase === 'error' && <div role="alert">정책 목록을 불러오지 못했어요. <button className="btn btn-p" type="button" onClick={() => setAttempt(x => x + 1)}>다시 시도</button></div>}
     {phase === 'list' && <><p className="schedule-count" role="status">정책 {rows.length}개 · {Math.min(limit, rows.length)}개 표시</p>
       <div className="schedule-grid">{rows.slice(0, limit).map(({ policy, schedule }) => (
         <div key={policy.policy_id} className={'explorer-item' + (picked.includes(policy.policy_id) ? ' picked' : '')}>
@@ -174,7 +175,8 @@ export function PolicyExplorer({ response, onAsk, onDemoApply, onOpenMap, active
         {tab === 'saved' && !state?.saved.length ? '관심 있는 정책을 펼쳐 저장해 보세요.'
           : !POLICY_API_URL && filter !== 'all' ? '전체 일정 API가 연결되지 않아 접수 상태로 찾을 수 있는 정책이 제한돼요. 정책 목록을 보려면 접수 상태를 전체로 바꿔 주세요.'
           : region ? '선택한 조건에 해당하는 정책이 없어요. 전국 정책도 보려면 지역을 전체 지역으로 바꿔 주세요.'
-          : '선택한 조건에 해당하는 정책이 없어요. 일정 미확인 정책은 전체에서 볼 수 있어요.'}
+          : filter !== 'all' ? '선택한 조건에 해당하는 정책이 없어요. 일정 미확인 정책은 접수 상태 전체에서 볼 수 있어요.'
+          : '선택한 조건에 해당하는 정책이 없어요.'}
         {(query || region || category || filter !== 'all') && (
           <button type="button" className="chip" onClick={() => resetSearch({})}>필터 초기화</button>
         )}
@@ -186,6 +188,6 @@ export function PolicyExplorer({ response, onAsk, onDemoApply, onOpenMap, active
       <button className="btn btn-p" type="button" disabled={compareInputs.length < COMPARE_MIN} onClick={openCompare}>정책 비교하기</button>
       <button className="btn btn-o" type="button" onClick={stopPicking}>취소</button>
     </div>}
-    {tab === 'saved' && missingSaved.length > 0 && <div className="schedule-empty"><b>현재 목록에서 확인하지 못한 관심 정책</b><p>삭제 또는 목록 변경 여부를 확인할 수 없어 이전 일정은 표시하지 않아요.</p>{missingSaved.map(p => <div key={p.policy_id}>{p.policy_name} {safeHttpUrl(p.source_url) && <a href={safeHttpUrl(p.source_url)!} target="_blank" rel="noopener noreferrer">원문 확인</a>} <button type="button" className="chip" onClick={() => state?.toggle(p)}>저장 해제</button></div>)}</div>}
+    {tab === 'saved' && missingSaved.length > 0 && <div className="schedule-empty"><b>현재 목록에서 확인하지 못한 관심 정책</b><p>삭제 또는 목록 변경 여부를 확인할 수 없어 이전 일정은 표시하지 않아요.</p>{missingSaved.map(p => <div key={p.policy_id}>{p.policy_name} {safeHttpUrl(p.source_url) && <a href={safeHttpUrl(p.source_url)!} target="_blank" rel="noopener noreferrer">{SOURCE_LINK_LABEL}</a>} <button type="button" className="chip" onClick={() => state?.toggle(p)}>★ 저장 해제</button></div>)}</div>}
   </div></section>;
 }

@@ -108,6 +108,52 @@ class PolicyDetailViewTests(SimpleTestCase):
         self.assertNotIn("공식 신청 페이지", html)
         self.assertNotIn("data-docs-toggle", html)
 
+    def test_source_link_without_excerpt_uses_common_name(self):
+        # 자격 원문 발췌가 없을 때의 원문 링크도 다른 화면과 같은 이름(공식 원문 보기 ↗)을 쓴다
+        item = make_item(requirement_excerpts=None)
+        html = self.get("POL_TEST_001", response(make_page([item]))).content.decode()
+        empty = html[html.index("확인된 지원 자격 원문 발췌가 없어요"):]
+        self.assertIn(">공식 원문 보기 ↗</a></p>", empty[:400])
+        self.assertNotIn("공식 원문에서 확인 ↗", html)
+
+    def test_names_match_react_card(self):
+        # 화면설계서 §6 기준 표기: React 정책 카드와 같은 제목·이름(공식 자격기준·필요 서류·정책 상세보기·신청하기 ↗)
+        item = make_item(official_apply_url="https://apply.example.org/POL_TEST_001")
+        html = _visible_text(self.get("POL_TEST_001", response(make_page([item]))).content.decode())
+        for text in ('id="req-title">공식 자격기준</h2>', 'id="docs-title">필요 서류</h2>', '</span> 정책 상세보기</p>', ">신청하기 ↗</a>"):
+            self.assertIn(text, html)
+        for old in ("지원 자격 원문", "제출서류 원문", "정책 상세정보", "공식 신청 페이지", "공식 공고에서"):
+            self.assertNotIn(old, html)
+
+    def test_apply_button_follows_react_rule(self):
+        # React '신청하기 ↗'와 같은 조건: 출처와 다른 신청 주소 + 일정이 확인된 접수 중일 때만 보이고, 그때 원문 버튼은 테두리 버튼
+        apply = "https://apply.example.org/POL_TEST_001"
+        cases = {
+            "open": (make_item(official_apply_url=apply), True),
+            "closed": (make_item(official_apply_url=apply, reception_status="closed",
+                                 application_schedule={"evaluated_on": today(), "start_date": None, "end_date": "2000-01-01",
+                                                       "is_ongoing": False, "days_to_start": None, "days_to_end": -1}), False),
+            "unknown": (make_item(official_apply_url=apply, reception_status="unknown", application_schedule=None), False),
+            "same as source": (make_item(official_apply_url="https://example.org/notice/POL_TEST_001"), False),
+        }
+        for name, (item, shown) in cases.items():
+            with self.subTest(name):
+                html = self.get("POL_TEST_001", response(make_page([item]))).content.decode()
+                self.assertEqual(">신청하기 ↗</a>" in html, shown)
+                source_class = "btn-o" if shown else "btn-p"
+                self.assertRegex(html, rf'<a class="btn {source_class}" href="https://example.org/notice/POL_TEST_001"')
+                if not shown and name != "same as source":
+                    self.assertIn("접수 중인 일정이 확인되지 않아 신청 버튼 대신 공식 원문으로 안내해요.", html)
+
+    def test_theme_button_and_narrow_menu(self):
+        # React 상단처럼 테마 버튼을 두고(주소의 ?theme=로 바꿈), 좁은 화면에서는 '정책'을 줄인 '관계 지도'로 보인다
+        light = self.get("POL_TEST_001", response(make_page([make_item()]))).content.decode()
+        self.assertIn('href="?theme=dark" aria-label="화면 테마 바꾸기"', light)
+        self.assertIn('<span class="long">정책&nbsp;</span>관계 지도</a>', light)
+        with patch_get(response(make_page([make_item()]))):
+            dark = self.client.get("/policies/POL_TEST_001/?theme=dark").content.decode()
+        self.assertIn('href="?theme=light" aria-label="화면 테마 바꾸기"', dark)
+
     def test_not_found_policy_is_404(self):
         res = self.get("POL_NOT_EXIST", response(make_page([make_item()])))
         self.assertEqual(res.status_code, 404)
@@ -182,10 +228,10 @@ class ScheduleViewTests(SimpleTestCase):
         stale = schedule_view("open", self.schedule(evaluated_on="2000-01-01", is_ongoing=True), today())
         self.assertEqual((stale["status"], stale["label"]), ("unknown", "일정 재확인 필요"))
         # React(frontend/src/lib/applicationSchedule.ts STALE_SCHEDULE_PERIOD)와 같은 문구다.
-        self.assertEqual(stale["period"], "이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요.")
+        self.assertEqual(stale["period"], "이전 기준의 접수 안내예요. 공식 원문에서 현재 일정을 확인해 주세요.")
         wrong = schedule_view("closed", self.schedule(is_ongoing=True), today())
         self.assertEqual((wrong["status"], wrong["label"]), ("unknown", "일정 확인 필요"))
-        self.assertEqual(wrong["period"], "접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요.")
+        self.assertEqual(wrong["period"], "접수 상태와 일정이 일치하지 않아 공식 원문 확인이 필요해요.")
 
     def test_no_schedule_keeps_reception_without_dates(self):
         view = schedule_view("before", None, today())

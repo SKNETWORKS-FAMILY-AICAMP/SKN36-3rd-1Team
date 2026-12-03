@@ -30,14 +30,15 @@ it('상담하지 않은 정책은 판정을 만들지 않고 확인 전으로 �
   expect(rows.flatMap(r => r.cells.map(c => c.text)).join('\n')).not.toMatch(/충족|적합|신청 가능|추천/);
 });
 
-it('목록·공고 요약에 있는 값만 쓰고, 없는 값은 데이터 미확인으로 둔다', () => {
+it('목록·공고 요약에 있는 값만 쓰고, 없는 값은 데이터 미확인(신청 기간은 카드와 같은 원문 확인 안내)으로 둔다', () => {
   const { rows } = buildComparison([input(open), input(policy('B'), [], [])], details, day);
   const cell = (key: string, i: number) => rows.find(r => r.key === key)!.cells[i].text;
   expect(rows[0].key).toBe('benefit');
   expect(cell('reception', 0)).toBe('접수 중 · 마감 D-3');
   expect(cell('period', 0)).toBe('2026-11-01 ~ 2026-11-25');
   expect(cell('benefit', 0)).toBe('가상 월 10만 원');
-  for (const key of ['benefit', 'region', 'period', 'documents']) expect(cell(key, 1)).toBe(MISSING_TEXT);
+  for (const key of ['benefit', 'region', 'documents']) expect(cell(key, 1)).toBe(MISSING_TEXT);
+  expect(cell('period', 1)).toBe('공식 원문에서 확인해 주세요.');
 });
 
 it('차이점 표시는 값이 다른 행에만 붙고 원본 배열은 바꾸지 않는다', () => {
@@ -85,22 +86,24 @@ it('상담한 정책은 그 Checker 결과로 요약하고, 추가 확인 조건
   const html = render([input(open), input(policy('B'))], new Map([['A', { check: checked, tags: ['29세', '경기'] }]]));
   expect(html).toContain('최근 상담 기준 · 입력: 29세 · 경기');
   expect(html).toContain('추가 확인 필요');
-  expect(html).toContain('소득 조건 확인하기');
+  expect(html).toContain('>소득 확인하기</button>');
   expect(html).toContain('<b>1/2개</b>');
   // 상담하지 않은 B는 여전히 확인 전
   expect(html).toContain(PERSONAL_UNCHECKED_TEXT);
 });
 
-it('불일치가 확정된 정책은 공식 자격기준 확인으로 안내한다', () => {
+it('불일치가 확정된 정책은 공식 원문 보기를 주 버튼으로 안내하고 같은 원문 링크를 두 번 두지 않는다', () => {
   const region = { field: 'region', label: '지역', status: 'ineligible', reason: '가상 사유' } as const;
   // AND 그룹만 있을 때만 불일치를 확정 표시한다(기존 정책 카드와 같은 규칙)
   const failed = policy('A', { conditions: [andGroupResult([region]), region] });
   const html = render([input(open), input(policy('B'))], new Map([['A', { check: failed, tags: [] }]]));
-  expect(html).toContain('공식 자격기준 확인 ↗');
+  expect(html).toMatch(/class="btn btn-p" href="[^"]+"[^>]*>공식 원문 보기 ↗</);
+  // 카드 A는 주 버튼 하나, 카드 B는 보조 버튼 하나
+  expect(html.match(/>공식 원문 보기 ↗</g)).toHaveLength(2);
   expect(html).toContain('조건 불일치');
   // AND 그룹 구조가 없으면 같은 불일치라도 확정하지 않고 개별 비교로만 보여 준다
   const loose = render([input(open), input(policy('B'))], new Map([['A', { check: policy('A', { conditions: [region] }), tags: [] }]]));
-  expect(loose).not.toContain('공식 자격기준 확인 ↗');
+  expect(loose).not.toMatch(/class="btn btn-p" href="[^"]+"[^>]*>공식 원문 보기 ↗</);
   expect(loose).toContain('개별 비교');
 });
 

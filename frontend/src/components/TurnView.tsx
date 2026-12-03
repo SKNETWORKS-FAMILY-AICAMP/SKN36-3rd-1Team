@@ -9,8 +9,9 @@ import { useTheme } from '../lib/theme';
 import { answerView, freshnessNote, sourceDetail } from '../lib/answerView';
 import { LOADING_STAGES, policyQuestion } from '../config/request';
 import { CHECKER_HOLD_REASONS, hasHoldReason, isMissingAgeReason } from '../config/checkerReasons';
+import { SOURCE_LINK_LABEL } from '../config/notices';
 import type { GraphIndex } from '../graph/graphModel';
-import { RECEPTION_CLASS, scheduleView, scheduledPolicies } from '../lib/applicationSchedule';
+import { NO_PERIOD_TEXT, RECEPTION_CLASS, scheduleView, scheduledPolicies } from '../lib/applicationSchedule';
 import { useScheduleDay } from './ScheduleClock';
 import { PolicyPersonalActions, useSavedPolicies } from './SavedPolicies';
 import { policyLifeStages } from '../graph/lifeStages';
@@ -34,9 +35,11 @@ interface Props {
   sampleMode: boolean;
   /** 정책 카드의 '이 정책 물어보기': 만든 질문을 상담 질문 흐름(App의 ask)으로 보낸다. */
   onAskPolicy?: (question: string, origin: HTMLElement, policyId?: string) => void;
+  /** '더 알려 주실 정보' 버튼을 누르면 App이 만든 입력 폼. 요청 버튼 바로 아래에 보여 준다 */
+  infoForm?: ReactNode;
 }
 
-export function TurnView({ turn, onFollowUp, onRetry, onDemoApply, sampleMode, onAskPolicy }: Props) {
+export function TurnView({ turn, onFollowUp, onRetry, onDemoApply, sampleMode, onAskPolicy, infoForm }: Props) {
   if (turn.kind === 'prompt') {
     return (
       <div className="turn">
@@ -56,17 +59,17 @@ export function TurnView({ turn, onFollowUp, onRetry, onDemoApply, sampleMode, o
         <div className="qtags">{turn.tags.map((t) => <span key={t.text}><Icon name={t.icon} className="ic" />{t.text}</span>)}</div>
       )}
       <div className={'acard' + (turn.state === 'loading' ? ' thinking' : '')}>
-        <BotHead sub={turn.state === 'done' ? '공식 원문 기반 답변' : ''} sample={r ? r.is_sample : sampleMode} />
+        <BotHead sub={turn.state === 'done' && r?.status !== 'no_evidence' ? '공식 원문 기반 답변' : ''} sample={r ? r.is_sample : sampleMode} />
         <div className="abody">
           {turn.state === 'loading' && <Loading />}
           {turn.state === 'error' && (
             <>
               <NoticeBox kind="bad" icon="warning" title="답변을 불러오지 못했어요"
                 text={turn.error ?? '잠시 후 다시 시도해 주세요.'} />
-              <button type="button" className="chip stag" style={{ marginTop: 12, animationDelay: '.12s' }} onClick={() => onRetry(turn.id)}>다시 시도</button>
+              <button type="button" className="btn btn-p stag" style={{ marginTop: 12, animationDelay: '.12s' }} onClick={() => onRetry(turn.id)}>다시 시도</button>
             </>
           )}
-          {turn.state === 'done' && r && <Answer r={r} onFollowUp={onFollowUp} onDemoApply={onDemoApply} onAskPolicy={onAskPolicy} />}
+          {turn.state === 'done' && r && <Answer r={r} onFollowUp={onFollowUp} onDemoApply={onDemoApply} onAskPolicy={onAskPolicy} infoForm={infoForm} />}
         </div>
       </div>
     </div>
@@ -135,8 +138,8 @@ function AnswerText({ text, sources }: { text: string; sources?: AskResponse['ci
   );
 }
 
-function Answer({ r, onFollowUp, onDemoApply, onAskPolicy }: {
-  r: AskResponse; onFollowUp: Props['onFollowUp']; onDemoApply: () => void; onAskPolicy?: Props['onAskPolicy'];
+function Answer({ r, onFollowUp, onDemoApply, onAskPolicy, infoForm }: {
+  r: AskResponse; onFollowUp: Props['onFollowUp']; onDemoApply: () => void; onAskPolicy?: Props['onAskPolicy']; infoForm?: ReactNode;
 }) {
   const policyGroup = useId();
   const today = useScheduleDay();
@@ -167,7 +170,7 @@ function Answer({ r, onFollowUp, onDemoApply, onAskPolicy }: {
   if (answerText) blocks.push(<AnswerText key="a" text={answerText} sources={r.citations} />);
   if (requestsToShow.length > 0) {
     blocks.push(
-      <Block key="info-requests" title="추가로 확인할 정보" icon="bulb">
+      <Block key="info-requests" title="더 알려 주실 정보" icon="bulb">
         <div className="chips">
           {requestsToShow.map(([field, item]) => (
             <button key={field} type="button" className="chip" onClick={(event) => onFollowUp(item, event.currentTarget)}>
@@ -175,6 +178,7 @@ function Answer({ r, onFollowUp, onDemoApply, onAskPolicy }: {
             </button>
           ))}
         </div>
+        {infoForm}
       </Block>,
     );
   }
@@ -309,7 +313,7 @@ function StageChips({ stages }: { stages: string[] }) {
   );
 }
 
-const OFFICIAL_ELIGIBILITY_NOTICE = '신청 자격은 공식 공고에서 확인해 주세요.';
+const OFFICIAL_ELIGIBILITY_NOTICE = '신청 자격은 공식 원문에서 확인해 주세요.';
 /** 제외(NOT) 그룹에 입력 정보가 해당할 때(lib/conditionGroups `matchesExclusion`). 어떤 조건인지는 원문에서 확인하게 한다. */
 const EXCLUSION_NOTICE = '입력하신 정보가 이 정책의 지원 제외 대상 조건에 해당해요. 공식 원문의 제외 대상을 확인해 주세요.';
 /**
@@ -405,7 +409,8 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
   const failureCause = labelsByBadge.has(CONDITION_LABEL.ineligible[1]);
   // 조건 불일치(확정된 미충족·제외 사유)인 정책은 '신청하기'를 주 버튼으로 권하지 않고 보조 버튼으로 낮춘다
   const ineligible = failureCause || confirmedFailure || !!p.exclusion_reasons?.length;
-  const applyButtonClass = 'btn ' + (ineligible ? 'btn-o' : 'btn-p');
+  // 목록 카드는 '내 조건으로 확인하기'가 주 버튼이라 '신청하기'를 테두리 버튼으로 둔다(한 카드에 진한 버튼 1개)
+  const applyButtonClass = 'btn ' + (ineligible || askAsPrimary ? 'btn-o' : 'btn-p');
   const schedule = scheduleView(p, useScheduleDay());
   const rcls = RECEPTION_CLASS[schedule.status];
   const rlabel = schedule.label;
@@ -428,7 +433,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
       <summary className="ptop">
         <b>{isSaved && <span className="saved-mark" aria-label="관심 정책">★ </span>}{p.policy_name}</b>
         {schedule.badge && <span className="schedule-countdown">{schedule.badge}</span>}
-        <span className={'badge ' + rcls + (schedule.status === 'unknown' ? ' badge-quiet' : '')}>{rlabel}{sample ? ' (예시)' : ''}</span>
+        <span className={'badge ' + rcls}>{rlabel}{sample ? ' (예시)' : ''}</span>
       </summary>
       <div className="policy-meta">
         {p.agency && <small>{p.agency}</small>}
@@ -438,16 +443,16 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
         <li>
           <span className="k">신청 기간</span>
           {/* 제목 옆 배지와 같은 '일정 확인 필요'를 두 번 쓰지 않고, 어디서 확인할지만 안내한다 */}
-          <span className="why">{!period || period === rlabel ? '공식 원문에서 확인해 주세요.' : period}
+          <span className="why">{!period || period === rlabel ? NO_PERIOD_TEXT : period}
             <PolicyPersonalActions policy={p} sample={sample} show="calendar" /></span>
         </li>
-        <li><span className="k">신청 기관</span><span className="why">{p.agency || '공식 공고에서 확인해 주세요.'}</span></li>
+        <li><span className="k">담당 기관</span><span className="why">{p.agency || '공식 원문에서 확인해 주세요.'}</span></li>
         {!p.required_documents?.length && <li><span className="k">필요 서류</span><span className="why">이 카드에는 확인된 서류 목록이 제공되지 않았어요.
           {sourceHref && <> <a href={sourceHref} target="_blank" rel="noopener noreferrer">공식 원문에서 서류 확인 ↗</a></>}
         </span></li>}
-        {p.required_documents?.map((doc, i) => <li key={`${doc.document_id}-${doc.chunk_id}-${i}`}><span className="k">서류 발췌</span><span className="why source-excerpt">{doc.text}
+        {p.required_documents?.map((doc, i) => <li key={`${doc.document_id}-${doc.chunk_id}-${i}`}><span className="k">필요 서류</span><span className="why source-excerpt">{doc.text}
           {safeHttpUrl(doc.source_url) && <> · <a href={safeHttpUrl(doc.source_url)!} target="_blank" rel="noopener noreferrer">서류 원문 ↗</a></>}
-          <small> 제출 대상별 추가 서류·전체 목록은 공식 공고에서 확인해 주세요.</small></span></li>)}
+          <small> 제출 대상별 추가 서류·전체 목록은 공식 원문에서 확인해 주세요.</small></span></li>)}
         {/* phone은 항상 깨끗한 전화번호 형식이 아닐 수 있다(예: "각 기관 120 센터"). 원문 그대로 보여 준다. */}
         {p.contacts?.map((c, i) => {
           const href = safeHttpUrl(c.source_url);
@@ -456,7 +461,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
             <span className="k">문의처</span>
             <span className="why">
               {c.agency}{c.phone ? ` · ${c.phone}` : ''}
-              {href && <> · <a href={href} target="_blank" rel="noopener noreferrer">문의처 원문</a></>}
+              {href && <> · <a href={href} target="_blank" rel="noopener noreferrer">문의처 원문 ↗</a></>}
             </span>
           </li>
           );
@@ -470,7 +475,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
         </div>
       )}
       {!!requirementRows.length && <section className="policy-official" aria-label="공식 자격기준">
-        <h4>{p.official_requirements?.length ? '공식 자격기준' : '공식 자격기준 · 원문 발췌'}</h4><p className="policy-condition-note">원문의 일부를 보여 드려요. 전체 조건·적용 연도는 원문에서 확인해 주세요. 내 신청 자격을 확정한 결과는 아니에요.</p>
+        <h4>공식 자격기준</h4><p className="policy-condition-note">원문의 일부를 보여 드려요. 전체 조건·적용 연도는 원문에서 확인해 주세요. 내 신청 자격을 확정한 결과는 아니에요.</p>
         <ul className="rows">{requirementRows.map((requirement, i) => {
           // 대표 원문으로 대체하면 다른 문서의 기준을 가리킬 수 있다. 동일 문서 ID의 출처만 연결한다.
           const source = requirement.document_id ? sources.find(s => s.document_id === requirement.document_id && safeHttpUrl(s.url)) : null;
@@ -543,7 +548,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
         {!sample && <a className="btn btn-o" href={mapHref(p.policy_id)} onClick={(event) => {
           if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onOpenMap?.();
         }}>관계 지도</a>}
-        {sourceHref && <a className="btn btn-o" href={sourceHref} target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>}
+        {sourceHref && <a className="btn btn-o" href={sourceHref} target="_blank" rel="noopener noreferrer">{SOURCE_LINK_LABEL}</a>}
         <PolicyPersonalActions policy={p} sample={sample} show="save" />
       </div>
     </details>
@@ -552,7 +557,7 @@ export function PolicyCard({ p, group, period, stages, sample, onDemoApply, onAs
 
 export function NoticeBox({ kind, icon, title, text }: { kind: 'info' | 'warn' | 'bad'; icon: IconName; title: string; text: string }) {
   return (
-    <div className={'notice ' + kind}>
+    <div className={'notice ' + kind} role={kind === 'bad' ? 'alert' : undefined}>
       <Icon name={icon} />
       <div><b>{title}</b><AnswerText text={text} /></div>
     </div>

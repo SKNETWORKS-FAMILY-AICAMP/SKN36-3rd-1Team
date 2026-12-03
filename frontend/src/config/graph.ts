@@ -22,12 +22,12 @@ export const RELATIONSHIP_FILE = 'relationships.jsonl';
 
 /** 화면 표시 이름. 관계 지도 범례와 상세 정보에 쓴다 */
 export const KIND_LABEL: Record<NodeKind, string> = {
-  policy: '정책', organization: '소관 기관', region: '지역', target: '대상', lifestage: '생애단계',
+  policy: '정책', organization: '담당 기관', region: '지역', target: '대상', lifestage: '생애단계',
   category: '분야', document: '근거 문서', group: '자격 조건', condition: '조건',
 };
 
 export const RELATION_LABEL: Record<string, string> = {
-  ADMINISTERED_BY: '소관 기관', AVAILABLE_IN: '지원 지역', HAS_CATEGORY: '정책 분야', TARGETS: '지원 대상',
+  ADMINISTERED_BY: '담당 기관', AVAILABLE_IN: '지원 지역', HAS_CATEGORY: '정책 분야', TARGETS: '지원 대상',
   APPLIES_TO_LIFESTAGE: '생애단계', SUPPORTED_BY: '근거 문서', HAS_ROOT_CONDITION_GROUP: '자격 조건',
   MODIFIES_CONDITION_OF: '조건 변경 관계', REQUIRES_CONDITION: '필요 조건', CONTAINS_GROUP: '하위 조건 묶음',
   CONTAINS_CONDITION: '조건 포함',
@@ -35,7 +35,7 @@ export const RELATION_LABEL: Record<string, string> = {
 
 /** 조건 묶음 논리. UNKNOWN은 원천 데이터에 조건이 없거나 결합 방식을 몰라 자동 판정하지 않는 묶음이다 */
 export const LOGIC_LABEL: Record<string, string> = {
-  AND: '모두 충족', OR: '하나 이상 충족', NOT: '해당하면 제외', UNKNOWN: '자동 판정 안 함 (원문 확인)',
+  AND: '모두 충족', OR: '하나 이상 충족', NOT: '해당하면 제외', UNKNOWN: '자동 판정 안 함',
 };
 
 /**
