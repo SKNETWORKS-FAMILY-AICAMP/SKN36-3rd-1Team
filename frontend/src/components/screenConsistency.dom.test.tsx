@@ -30,7 +30,7 @@ import { PolicyCard } from './TurnView';
 import { Hero } from './Hero';
 import { PolicyScheduleList } from './PolicyScheduleList';
 import { CATEGORIES } from '../config/categories';
-import { applicationPeriodText } from '../lib/applicationSchedule';
+import { applicationPeriodText, kstDay } from '../lib/applicationSchedule';
 import { REGION_FULL_NAME, REGIONS } from '../lib/parseProfile';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -173,8 +173,9 @@ describe('§6 기준 표기 나머지 항목', () => {
     expect(applicationPeriodText('매년 1월, 6월경')).toBe('매년 1월, 6월경');
   });
   it('목록 카드는 진한 버튼이 하나(내 조건으로 확인하기)이고, 신청하기는 테두리 버튼', () => {
+    // 신청 일정은 기준일이 오늘(한국 시간)과 같을 때만 신청 링크를 그리므로, 날짜를 고정하지 않고 오늘로 둔다
     const p = { policy_id: 'POL_TEST_001', policy_name: '가상 정책(sample_only)', agency: '가상 기관', reception_status: 'open' as const,
-      application_schedule: { evaluated_on: '2026-12-03', start_date: null, end_date: null, is_ongoing: true, days_to_start: null, days_to_end: null },
+      application_schedule: { evaluated_on: kstDay(), start_date: null, end_date: null, is_ongoing: true, days_to_start: null, days_to_end: null },
       source_url: 'https://example.org/notice', official_apply_url: 'https://apply.example.org', conditions: [] };
     const card = (askAsPrimary: boolean) => renderToStaticMarkup(<SavedPoliciesProvider><PolicyCard p={p as never} group="g" period="상시 접수" stages={[]} sample={false}
       onDemoApply={noop} onAskPolicy={noop} askAsPrimary={askAsPrimary} /></SavedPoliciesProvider>);
