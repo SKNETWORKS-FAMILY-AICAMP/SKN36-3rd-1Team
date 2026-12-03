@@ -48,9 +48,23 @@ const UNKNOWN_DEADLINE_RANK = 3;
  * 지난 날짜의 일정 안내 문구. 상담 응답·전체 정책 목록에 함께 쓰여 '다시 질문' 같은 상담 전용 표현은 넣지 않는다.
  * Django 정책 상세(web_ssr/policies/views.py STALE_SCHEDULE_PERIOD)와 같은 문구다. 한쪽을 바꾸면 다른 쪽도 같이 바꾼다.
  */
-export const STALE_SCHEDULE_PERIOD = '이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요.';
+export const STALE_SCHEDULE_PERIOD = '이전 기준의 접수 안내예요. 공식 원문에서 현재 일정을 확인해 주세요.';
 /** 접수 상태와 일정이 어긋날 때의 안내. Django(web_ssr/policies/views.py MISMATCH_SCHEDULE_PERIOD)와 같은 문구다. */
-export const MISMATCH_SCHEDULE_PERIOD = '접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요.';
+export const MISMATCH_SCHEDULE_PERIOD = '접수 상태와 일정이 일치하지 않아 공식 원문 확인이 필요해요.';
+
+/** 신청 기간을 알 수 없을 때 신청 기간 칸에 쓰는 문구. 정책 카드·비교·생애주기·관계 지도, Django(views.py NO_DATE_PERIOD)가 같이 쓴다 */
+export const NO_PERIOD_TEXT = '공식 원문에서 확인해 주세요.';
+
+/**
+ * 생애주기·관계 지도가 보여 주는 데이터의 신청 기간 원문 값. 값 없음('미확인')과 상시는
+ * 정책 카드·비교·Django와 같은 문구(NO_PERIOD_TEXT·'상시 접수')로 바꾸고, 나머지 원문은 그대로 둔다.
+ */
+export function applicationPeriodText(raw: string): string {
+  const value = raw.trim();
+  if (!value || value === '미확인') return NO_PERIOD_TEXT;
+  if (/^상시\s*(신청|접수)?$/.test(value)) return '상시 접수';
+  return raw;
+}
 
 /**
  * 접수 판정·마감 임박·마감순 순위는 Checker 결과(서버 값)를 사용한다(#165, 계약 v1.13).

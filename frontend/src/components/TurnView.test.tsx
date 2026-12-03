@@ -51,7 +51,7 @@ it('keeps reception and eligibility separate for each policy', () => {
   expect(html).toContain('접수 중</span>');
   expect(html).toContain('일정 확인 필요</span>');
   expect(html).toContain('만 나이를 알려 주세요.');
-  expect(html).toContain('신청 자격은 공식 공고에서 확인해 주세요.');
+  expect(html).toContain('신청 자격은 공식 원문에서 확인해 주세요.');
   expect(html).toContain('href="https://example.org/notice"');
   expect(html).toMatch(/<strong>.*현재 접수 중.*<a .*?>1<\/a>.*<\/strong>/);
   expect(html).toContain('<strong><span>접수 여부</span></strong>');
@@ -410,7 +410,8 @@ it('둘러보기 카드는 상태 미확인 문구를 한 번만 쓰고, 주 버
     onDemoApply={() => {}} onAskPolicy={() => {}} askAsPrimary />);
   // 제목 옆 배지에만 '일정 확인 필요'가 있고, 신청 기간 행은 확인할 곳만 안내한다
   expect(html.match(/일정 확인 필요/g)).toHaveLength(1);
-  expect(html).toContain('badge-quiet');
+  // 접수 상태 미확인 배지는 비교·Django와 같은 채운 흐린 배지(§6 표 16)
+  expect(html).toContain('<span class="badge b-muted">일정 확인 필요</span>');
   expect(html).toContain('공식 원문에서 확인해 주세요.');
   // 둘러보기에서는 '내 조건으로 확인하기'가 주 버튼이고 '이 정책 물어보기'는 중복으로 두지 않는다
   expect(html).toContain('내 조건으로 확인하기');
@@ -446,8 +447,8 @@ it('reads reason kinds from reason_code even when the checker wording changes', 
     ] });
   expect(html).toContain('만 나이를 알려 주세요.');
   expect(html).not.toContain('바뀐 나이 미입력 문구');
-  // 보류 문장을 못 지워도(문구가 바뀜) 코드로 보류임을 알고 공식 공고 확인 안내를 붙인다.
-  expect(html).toContain('바뀐 품질 확인 문구 신청 자격은 공식 공고에서 확인해 주세요.');
+  // 보류 문장을 못 지워도(문구가 바뀜) 코드로 보류임을 알고 공식 원문 확인 안내를 붙인다.
+  expect(html).toContain('바뀐 품질 확인 문구 신청 자격은 공식 원문에서 확인해 주세요.');
 });
 
 it('does not treat the missing-age wording as a missing input when the code says quality hold', () => {
@@ -459,9 +460,9 @@ it('does not treat the missing-age wording as a missing input when the code says
   // 코드 없음(옛 서버)·missing_age: 입력 버튼과 같은 요청이라 요약에서 반복하지 않는다.
   expect(render(null).match(/만 나이를 알려 주세요\./g)).toHaveLength(1);
   expect(render('missing_age').match(/만 나이를 알려 주세요\./g)).toHaveLength(1);
-  // quality_hold: 입력만으로는 해결되지 않는 보류라 요약에 공식 공고 확인 안내가 남는다.
+  // quality_hold: 입력만으로는 해결되지 않는 보류라 요약에 공식 원문 확인 안내가 남는다.
   expect(render('quality_hold')).toContain('정책별로 확인할 조건');
-  expect(render('quality_hold')).toContain('신청 자격은 공식 공고에서 확인해 주세요.');
+  expect(render('quality_hold')).toContain('신청 자격은 공식 원문에서 확인해 주세요.');
 });
 
 /** 테스트용: Checker 규칙(backend/eligibility/checker.py)대로 옛 응답 행에 사유 코드를 붙인다. */

@@ -1,5 +1,5 @@
 import type { PolicyCheck } from '../api/types';
-import { RECEPTION_TONE, scheduledPolicies, scheduleView } from './applicationSchedule';
+import { NO_PERIOD_TEXT, RECEPTION_TONE, scheduledPolicies, scheduleView } from './applicationSchedule';
 import { safeHttpUrl } from './validate';
 
 /** 정책 비교에 담을 수 있는 개수 */
@@ -60,9 +60,9 @@ export function buildComparison(inputs: CompareInput[], details: Map<string, Pol
 
   add('benefit', '지원 내용', fromDetail(d => d.benefit ?? ''));
   add('reception', '접수 상태', views.map(v => ({ text: v.badge ? `${v.label} · ${v.badge}` : v.label, tone: RECEPTION_TONE[v.status] })));
-  add('period', '신청 기간', views.map(v => plain(v.period && v.period !== v.label ? v.period : '')));
+  add('period', '신청 기간', views.map(v => plain(v.period && v.period !== v.label ? v.period : NO_PERIOD_TEXT)));
   add('personal', '내 조건', inputs.map(({ policy }) => personal.get(policy.policy_id) ?? { text: PERSONAL_UNCHECKED_TEXT, tone: 'muted' }));
-  add('eligibility', '지원 대상 (공고 기준)', fromDetail(d => d.eligibility ?? ''));
+  add('eligibility', '공식 자격기준', fromDetail(d => d.eligibility ?? ''));
   add('target', '대상 그룹', fromDetail(d => list(d.target_groups).join(' · ')));
   add('region', '지역', inputs.map(({ regions }) => plain(list(regions).join(' · '))));
   add('category', '분야', inputs.map(({ categories }) => plain(list(categories).join(' · '))));

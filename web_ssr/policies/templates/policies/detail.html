@@ -1,7 +1,7 @@
 {% extends "policies/base.html" %}{% load static %}
 {% block title %}{{ policy.policy_name }} · SSOK 정책 상세{% endblock %}
 {% block content %}
-<p class="crumb">전체 정책 <span aria-hidden="true">›</span> 정책 상세정보</p>
+<p class="crumb">전체 정책 <span aria-hidden="true">›</span> 정책 상세보기</p>
 
 <section class="detail-hero" aria-labelledby="policy-title">
   <div class="pills">
@@ -21,7 +21,7 @@
 <div class="detail-grid">
   <div>
     <section class="panel" aria-labelledby="req-title">
-      <h2 id="req-title">지원 자격 원문</h2>
+      <h2 id="req-title">공식 자격기준</h2>
       <p class="warning">정책 원문의 지원대상·선정기준 발췌예요. 개인의 신청 가능 여부를 판정한 결과가 아니에요.</p>
       {# 내부 식별자(document_id·chunk_id)는 화면 글자로 보여 주지 않고, 근거 추적용 data 속성으로만 남긴다(React 카드와 같음). #}
       {% for excerpt in policy.requirement_excerpts %}
@@ -37,7 +37,7 @@
 
     <section class="panel" aria-labelledby="docs-title">
       <div class="panel-head">
-        <h2 id="docs-title">제출서류 원문</h2>
+        <h2 id="docs-title">필요 서류</h2>
         {% if policy.required_documents %}
         {# JavaScript가 동작할 때만 보이는 버튼. 꺼져 있으면 서류 전체가 그대로 보인다. #}
         <button type="button" class="btn btn-o btn-sm docs-toggle" data-docs-toggle aria-controls="docs-body" aria-expanded="true" hidden>접기</button>
@@ -52,7 +52,7 @@
         </div>
         {% endfor %}
       </div>
-      <p class="caption">제출 대상별 추가 서류와 전체 목록은 공식 공고에서 확인해 주세요.</p>
+      <p class="caption">제출 대상별 추가 서류와 전체 목록은 공식 원문에서 확인해 주세요.</p>
       {% else %}
       <p class="empty">이 정책에는 확인된 서류 목록이 제공되지 않았어요.{% if policy.source_url %} <a href="{{ policy.source_url }}" target="_blank" rel="noopener noreferrer">공식 원문에서 서류 확인 ↗</a>{% endif %}</p>
       {% endif %}
@@ -61,15 +61,15 @@
 
   <aside class="panel side" aria-labelledby="links-title">
     <h2 id="links-title">공식 정보 확인</h2>
-    {% if policy.official_apply_url %}
-    <a class="btn btn-p" href="{{ policy.official_apply_url }}" target="_blank" rel="noopener noreferrer">공식 신청 페이지 ↗</a>
+    {% if can_apply %}
+    <a class="btn btn-p" href="{{ policy.official_apply_url }}" target="_blank" rel="noopener noreferrer">신청하기 ↗</a>
     {% endif %}
     {% if policy.source_url %}
-    <a class="btn {% if policy.official_apply_url %}btn-o{% else %}btn-p{% endif %}" href="{{ policy.source_url }}" target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a>
+    <a class="btn {% if can_apply %}btn-o{% else %}btn-p{% endif %}" href="{{ policy.source_url }}" target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a>
     {% endif %}
     {% if links.map %}<a class="btn btn-o" href="{{ links.map }}">정책 관계 지도</a>{% endif %}
     {% if links.home %}<a class="btn btn-o" href="{{ links.home }}">맞춤 정책 찾기로</a>{% endif %}
-    {% if not policy.official_apply_url %}<p>확인된 별도 신청 주소가 없어 공식 원문으로 안내해요.</p>{% endif %}
+    {% if not can_apply %}<p>{% if policy.official_apply_url and policy.official_apply_url != policy.source_url %}접수 중인 일정이 확인되지 않아 신청 버튼 대신 공식 원문으로 안내해요.{% else %}확인된 별도 신청 주소가 없어 공식 원문으로 안내해요.{% endif %}</p>{% endif %}
     {% if not policy.source_url %}<p>확인된 공식 원문 주소가 없어요.</p>{% endif %}
     <p>내 조건으로 자격을 확인하려면 맞춤 정책 찾기에서 이 정책을 물어보세요.</p>
   </aside>

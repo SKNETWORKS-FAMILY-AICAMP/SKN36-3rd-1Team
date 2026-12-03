@@ -29,8 +29,8 @@ def _days_between(start: str, end: str) -> int:
 
 # 일정 안내 문구는 React(frontend/src/lib/applicationSchedule.ts STALE_SCHEDULE_PERIOD·MISMATCH_SCHEDULE_PERIOD)와
 # 같은 기준이다. 한쪽을 바꾸면 다른 쪽도 같이 바꾼다.
-STALE_SCHEDULE_PERIOD = "이전 기준의 접수 안내예요. 공식 공고에서 현재 일정을 확인해 주세요."
-MISMATCH_SCHEDULE_PERIOD = "접수 상태와 일정이 일치하지 않아 공식 공고 확인이 필요해요."
+STALE_SCHEDULE_PERIOD = "이전 기준의 접수 안내예요. 공식 원문에서 현재 일정을 확인해 주세요."
+MISMATCH_SCHEDULE_PERIOD = "접수 상태와 일정이 일치하지 않아 공식 원문 확인이 필요해요."
 # 날짜가 없을 때의 안내. React는 period에 '일정 확인 필요'를 두고 화면(TurnView PolicyCard)이 이 문구로 바꿔 보여 준다.
 # Django는 화면 변환 단계가 없어 최종 문구를 바로 쓴다.
 NO_DATE_PERIOD = "공식 원문에서 확인해 주세요."
@@ -137,6 +137,9 @@ def policy_detail(request: HttpRequest, policy_id: str) -> HttpResponse:
         "schedule": schedule,
         "reception_badge": RECEPTION_BADGE[schedule["status"]],
         "links": react_links(policy["policy_id"]),
+        # React 정책 카드의 '신청하기 ↗'와 같은 조건: 신청 주소가 출처 주소와 다르고, 일정이 확인된 접수 중일 때만
+        "can_apply": bool(policy.get("official_apply_url")) and policy.get("official_apply_url") != policy.get("source_url")
+        and bool(policy.get("application_schedule")) and schedule["status"] == "open",
         "react_base": react_base(),
         "dataset_version": result.dataset_version,
         "evaluated_on": result.evaluated_on,

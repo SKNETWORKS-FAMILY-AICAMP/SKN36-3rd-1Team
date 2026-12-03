@@ -5,7 +5,7 @@ import { CATEGORIES } from './config/categories';
 import { infoField } from './config/infoFields';
 import { DEMO_APPLY_NOTICE, FINAL_CHECK_NOTICE } from './config/notices';
 import { HISTORY_MAX_ITEMS, QUESTION_MAX_LENGTH } from './config/request';
-import { describeProfile, readProfileReply, REGIONS } from './lib/parseProfile';
+import { describeProfile, readProfileReply, REGION_FULL_NAME, REGIONS } from './lib/parseProfile';
 import { planProfileReply } from './lib/profileReply';
 import { askHref, lifeHref, mapHref, useRoute } from './lib/route';
 import { readStoredTheme, THEME_KEY, type Theme } from './lib/theme';
@@ -211,6 +211,7 @@ export default function App() {
     const tags: { icon: IconName; text: string }[] = [];
     if (next.age != null) tags.push({ icon: 'cake', text: `${next.age}세` });
     if (next.region) tags.push({ icon: 'pin', text: next.region });
+    if (next.income != null) tags.push({ icon: 'money', text: `연 ${next.income.toLocaleString('ko-KR')}만 원` });
     if (next.child_age_months != null) tags.push({ icon: 'bottle', text: `자녀 ${next.child_age_months}개월` });
 
     const request: AskRequest = { question, profile: next, history: history(turnsRef.current), awaiting_field: field, selected_policy_id: selectedPolicyId };
@@ -258,6 +259,44 @@ export default function App() {
     }
     return map;
   }, [turns]);
+
+  // '더 알려 주실 정보' 입력 폼: 요청 버튼이 있는 그 답변 안, 버튼 바로 아래에 보여 준다(TurnView infoForm)
+  const infoForm = awaiting && (
+            <form key={awaiting.turnId + ":" + awaiting.field} className="conds-in" onSubmit={(event) => {
+              event.preventDefault();
+              const value = String(new FormData(event.currentTarget).get('condition') ?? '');
+              if (!value) return;
+              const { field, question } = awaiting;
+              const numeric = Number(value);
+              const next = { ...profile };
+              if (field === 'age') {
+                const parsedAge = checkAge(String(numeric));
+                if (!parsedAge.ok || parsedAge.value == null) return;
+                next.age = parsedAge.value;
+              } else if (field === 'region') {
+                next.region = value;
+              } else {
+                if (!Number.isFinite(numeric) || numeric < 0) return;
+                next.income = numeric;
+              }
+              if (!ask(question, null, next, field, requests.current.get(awaiting.turnId)?.selected_policy_id)) return;
+              applyProfileState(field === 'age' ? { age: next.age } : field === 'region' ? { region: next.region } : { income: next.income });
+            }}>
+              <label htmlFor="follow-up-condition">{infoField(awaiting.field).label}{awaiting.field === 'income' ? ' (만 원)' : ''}</label>
+              {awaiting.field === 'region' ? (
+                <select autoFocus required id="follow-up-condition" name="condition" defaultValue="">
+                  <option value="">선택</option>
+                  {REGIONS.map((value) => <option key={value} value={value}>{REGION_FULL_NAME[value]}</option>)}
+                </select>
+              ) : (
+                <input autoFocus required id="follow-up-condition" name="condition" type="number" min={0}
+                  max={awaiting.field === 'age' ? AGE_MAX : undefined} step={awaiting.field === 'age' ? 1 : 'any'} />
+              )}
+              <button type="submit" className="btn btn-p">다시 확인</button>
+              <button type="button" className="btn btn-o" onClick={() => setAwaiting(null)}>나중에 입력</button>
+              <p className="policy-condition-note">필요한 정보만 선택해서 입력해 주세요. 입력하지 않은 정보로 자격을 추정하지 않아요.</p>
+            </form>
+  );
 
   const profileText = describeProfile(profile);
   const condText = profileText ? `내 조건 · ${profileText}` : '내 조건 없음';
@@ -309,46 +348,11 @@ export default function App() {
               {/* 답변 한 건을 그리다 오류가 나도 다른 답변과 질문 입력은 계속 쓸 수 있게 한 건씩 감싼다 */}
               <ErrorBoundary resetKey={String(t.id)} fallback={<RegionError title="이 답변을 보여 드리지 못했어요" detail="응답 형식을 읽는 중에 문제가 생겼어요. 같은 질문을 다시 보내 주세요." />}>
                 <TurnView turn={t} onFollowUp={(f, origin) => { if (t.kind === 'qa') followUp(f, origin, t.question, t.id); }} onRetry={retry} onDemoApply={showDemoApplyNotice} sampleMode={usingSample}
-                  onAskPolicy={(question, origin, policyId) => { ask(question, origin, profile, null, policyId); }} />
+                  onAskPolicy={(question, origin, policyId) => { ask(question, origin, profile, null, policyId); }}
+                  infoForm={awaiting?.turnId === t.id ? infoForm : undefined} />
               </ErrorBoundary>
             </div>
           ))}
-          {awaiting && (
-            <form key={awaiting.turnId + ":" + awaiting.field} className="conds-in" onSubmit={(event) => {
-              event.preventDefault();
-              const value = String(new FormData(event.currentTarget).get('condition') ?? '');
-              if (!value) return;
-              const { field, question } = awaiting;
-              const numeric = Number(value);
-              const next = { ...profile };
-              if (field === 'age') {
-                const parsedAge = checkAge(String(numeric));
-                if (!parsedAge.ok || parsedAge.value == null) return;
-                next.age = parsedAge.value;
-              } else if (field === 'region') {
-                next.region = value;
-              } else {
-                if (!Number.isFinite(numeric) || numeric < 0) return;
-                next.income = numeric;
-              }
-              if (!ask(question, null, next, field, requests.current.get(awaiting.turnId)?.selected_policy_id)) return;
-              applyProfileState(field === 'age' ? { age: next.age } : field === 'region' ? { region: next.region } : { income: next.income });
-            }}>
-              <label htmlFor="follow-up-condition">{infoField(awaiting.field).label}{awaiting.field === 'income' ? ' (만 원)' : ''}</label>
-              {awaiting.field === 'region' ? (
-                <select autoFocus required id="follow-up-condition" name="condition" defaultValue="">
-                  <option value="">선택</option>
-                  {REGIONS.map((value) => <option key={value}>{value}</option>)}
-                </select>
-              ) : (
-                <input autoFocus required id="follow-up-condition" name="condition" type="number" min={0}
-                  max={awaiting.field === 'age' ? AGE_MAX : undefined} step={awaiting.field === 'age' ? 1 : 'any'} />
-              )}
-              <button type="submit">다시 확인</button>
-              <button type="button" onClick={() => setAwaiting(null)}>나중에 입력</button>
-              <p className="policy-condition-note">필요한 정보만 선택해서 입력해 주세요. 입력하지 않은 정보로 자격을 추정하지 않아요.</p>
-            </form>
-          )}
         </div>
       </section>
       {/* 질문하러 온 사람이 상담 결과를 먼저 보도록 둘러보기·일정은 상담 결과 아래에 둔다.

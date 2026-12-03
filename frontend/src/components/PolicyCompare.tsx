@@ -3,7 +3,7 @@ import {
   buildComparison, detailFromNode, MISSING_TEXT, orderByDeadline, PERSONAL_UNCHECKED_TEXT,
   type CompareCell, type CompareInput, type ConsultedCheck, type PolicyDetail,
 } from '../lib/policyCompare';
-import { RECEPTION_CLASS, scheduleView, SOON_WINDOW_DAYS } from '../lib/applicationSchedule';
+import { NO_PERIOD_TEXT, RECEPTION_CLASS, scheduleView, SOON_WINDOW_DAYS } from '../lib/applicationSchedule';
 import { policyQuestion } from '../config/request';
 import { mapHref, policyDetailHref } from '../lib/route';
 import { useTheme } from '../lib/theme';
@@ -31,7 +31,7 @@ function personalSummary(consulted: ConsultedCheck | undefined) {
 function nextAction(name: string, source: string | null, personal: ReturnType<typeof personalSummary>) {
   if (!personal) return { label: '내 조건으로 확인하기', question: policyQuestion(name) };
   if ((personal.failed || personal.excluded) && source) return { label: '공식 원문 보기 ↗', href: source };
-  if (personal.needs.length) return { label: `${personal.needs[0]} 조건 확인하기`, question: `${name}의 ${personal.needs[0]} 조건을 내 조건으로 확인해 주세요.` };
+  if (personal.needs.length) return { label: `${personal.needs[0]} 확인하기`, question: `${name}의 ${personal.needs[0]} 조건을 내 조건으로 확인해 주세요.` };
   return { label: '신청 방법 물어보기', question: `${name} 신청 방법과 필요 서류를 알려 주세요.` };
 }
 
@@ -95,10 +95,10 @@ export function PolicyCompare({ inputs, consulted, onBack, onAsk, onOpenMap, ini
     <div className="compare-view">
       <div className="compare-head">
         <button className="btn btn-o" type="button" onClick={onBack}>← 목록으로</button>
-        <span className="schedule-count">관심 정책 비교 · {inputs.length}개</span>
+        <span className="schedule-count">정책 비교 · {inputs.length}개</span>
       </div>
       <h3 className="compare-title" ref={titleRef} tabIndex={-1}>어떤 정책부터 확인할까요?</h3>
-      <p className="schedule-scope">마감이 가까운 순으로 놓았어요(추천 순서가 아니에요). 내 조건은 상담에서 확인한 정책만 그 결과를 보여 드리고, 최종 신청 자격은 공식 공고에서 확인해 주세요.</p>
+      <p className="schedule-scope">마감이 가까운 순으로 놓았어요(추천 순서가 아니에요). 내 조건은 상담에서 확인한 정책만 그 결과를 보여 드리고, 최종 신청 자격은 공식 원문에서 확인해 주세요.</p>
       <ul className="compare-stats" aria-label="비교 요약">
         <li><span>비교 중</span><b>{inputs.length}개</b></li>
         <li className="ok"><span>접수 중</span><b>{counts.open}개</b></li>
@@ -219,11 +219,11 @@ function PolicyDetailBody({ input: { policy, regions }, detail, today, personal,
   const source = safeHttpUrl(policy.source_url);
   const facts: [string, string][] = [
     ['접수 상태', view.badge ? `${view.label} · ${view.badge}` : view.label],
-    ['신청 기간', view.period && view.period !== view.label ? view.period : MISSING_TEXT],
+    ['신청 기간', view.period && view.period !== view.label ? view.period : NO_PERIOD_TEXT],
     ['담당 기관', policy.agency || MISSING_TEXT],
     ['지역', regions.join(' · ') || MISSING_TEXT],
     ['지원 내용', detail.benefit || MISSING_TEXT],
-    ['지원 대상 (공고 기준)', detail.eligibility || MISSING_TEXT],
+    ['공식 자격기준', detail.eligibility || MISSING_TEXT],
     ['신청 방법', detail.application_method || MISSING_TEXT],
     ['내 조건', personal ? `최근 상담 기준 · ${personal.text}` : `${PERSONAL_UNCHECKED_TEXT} · 상담에서 확인해 주세요.`],
   ];

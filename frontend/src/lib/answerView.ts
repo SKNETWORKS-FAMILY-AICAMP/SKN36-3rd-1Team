@@ -27,7 +27,7 @@ const HOLD_NOTICE_CODE = 'condition_hold';
 export const HOLD_NOTICE_DISPLAY: Notice = {
   kind: 'warn',
   title: '신청 자격은 추가 확인이 필요해요',
-  text: '자동 판정을 보류한 조건이 있어요. 공식 공고에서 확인해 주세요.',
+  text: '자동 판정을 보류한 조건이 있어요. 공식 원문에서 확인해 주세요.',
 };
 
 /**

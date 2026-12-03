@@ -10,6 +10,7 @@ import {
 import { lifeHref, mapHref } from '../lib/route';
 import type { RecentPolicies } from '../lib/recentPolicies';
 import { safeHttpUrl } from '../lib/validate';
+import { applicationPeriodText } from '../lib/applicationSchedule';
 import { Icon } from './Icon';
 
 type LoadState = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: GraphDataset };
@@ -50,8 +51,8 @@ export default function LifeTimeline({ stageName, myAge, onAsk, recent }: {
         </div>
         {state.kind === 'loading' && <div className="map-msg" role="status">정책 데이터를 불러오고 있어요…</div>}
         {state.kind === 'error' && <>
-          <div className="notice bad" role="alert"><Icon name="warning" /><div><b>타임라인을 열지 못했어요</b><p>{state.message}</p></div></div>
-          <button type="button" className="chip" style={{ marginTop: 12 }} onClick={() => setAttempt((n) => n + 1)}>다시 시도</button>
+          <div className="notice bad" role="alert"><Icon name="warning" /><div><b>생애주기를 열지 못했어요</b><p>{state.message}</p></div></div>
+          <button type="button" className="btn btn-p" style={{ marginTop: 12 }} onClick={() => setAttempt((n) => n + 1)}>다시 시도</button>
         </>}
         {state.kind === 'ready' && summary && (
           <Timeline data={state.data} summary={summary} stageName={stageName} myAge={myAge} onAsk={onAsk} recent={recent} />
@@ -205,7 +206,8 @@ export function PolicyRow({ item, fromChat, open, onToggle, onAsk }: {
   const text = (key: string) => (typeof policy.data[key] === 'string' && (policy.data[key] as string).trim() ? policy.data[key] as string : null);
   const region = text('region');
   const source = safeHttpUrl(text('source_url'));
-  const rows: [string, string | null][] = [['지원 대상', text('eligibility')], ['지원 내용', text('benefit')], ['신청 기간', text('application_period')]];
+  const period = text('application_period');
+  const rows: [string, string | null][] = [['공식 자격기준', text('eligibility')], ['지원 내용', text('benefit')], ['신청 기간', period && applicationPeriodText(period)]];
   const detailId = `life-${policy.id}`;
   return (
     <li className={open ? 'open' : undefined}>

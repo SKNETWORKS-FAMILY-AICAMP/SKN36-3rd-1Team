@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react';
-import { REGIONS } from '../lib/parseProfile';
+import { REGION_FULL_NAME, REGIONS } from '../lib/parseProfile';
 import { Icon, type IconName } from './Icon';
 import { MascotPeek } from './Logo';
 import type { Category } from '../config/categories';
@@ -103,14 +103,18 @@ export function Hero({ age, ageError, region, income, onIncome, onAge, onRegion,
         </div>
 
         {showCategories && (
-          <div className="cats" id="cats">
-            {categories.map((c, i) => (
-              <button key={c.key} type="button" className={`cat k${i + 1}`} aria-label={`${c.title} 정책 질문하기`}
-                onClick={(event) => onAsk(c.question, event.currentTarget.querySelector('.em'))}>
-                <b>{c.title}</b><Icon name={c.icon} className="em" hideFace />
-              </button>
-            ))}
-          </div>
+          <>
+            {/* 분야 카드는 데이터 분류(목록의 분야 선택)가 아니라 대표 질문을 바로 보내는 바로가기다 */}
+            <p className="cats-title" id="cats-title">대표 질문으로 바로 물어보기</p>
+            <div className="cats" id="cats" role="group" aria-labelledby="cats-title">
+              {categories.map((c, i) => (
+                <button key={c.key} type="button" className={`cat k${i + 1}`} aria-label={`${c.title} 대표 질문 보내기`} title={c.question}
+                  onClick={(event) => onAsk(c.question, event.currentTarget.querySelector('.em'))}>
+                  <b>{c.title}</b><Icon name={c.icon} className="em" hideFace />
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </section>
@@ -141,7 +145,7 @@ function RegionPicker({ region, onRegion }: Pick<Props, 'region' | 'onRegion'>) 
             onRegion(value);
             setOpen(false);
             trigger.current?.focus();
-          }}>{value || '선택 안 함'}</button>
+          }}>{value ? REGION_FULL_NAME[value as keyof typeof REGION_FULL_NAME] : '선택 안 함'}</button>
         ))}
       </div>
     </div>

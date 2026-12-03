@@ -19,7 +19,7 @@ export function BottomBar({ visible, condText, placeholder, inputRef, onAsk, onC
         <form onSubmit={submit}>
           <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="이어서 질문하기" autoComplete="off" tabIndex={tab} />
           <button type="button" className="mini-cond" onClick={onCondClick} tabIndex={tab}>{condText}</button>
-          <button type="submit" className="mini-go" disabled={!text.trim()} tabIndex={tab}>질문</button>
+          <button type="submit" className="mini-go" disabled={!text.trim()} tabIndex={tab}>질문하기</button>
         </form>
       </div>
     </div>

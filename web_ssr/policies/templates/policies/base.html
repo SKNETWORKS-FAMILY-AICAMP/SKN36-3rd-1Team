@@ -21,9 +21,11 @@
       <nav class="tabs" aria-label="SSOK 화면">
         <a href="{{ react_base }}#/">맞춤 정책 찾기</a>
         <a href="{{ react_base }}#/life">생애주기</a>
-        <a href="{{ react_base }}#/map">정책 관계 지도</a>
+        <a href="{{ react_base }}#/map"><span class="long">정책&nbsp;</span>관계 지도</a>
       </nav>
       {% endif %}
+      {# React 상단의 테마 버튼과 같은 자리. Django는 React 저장소를 읽을 수 없어 주소의 ?theme=로 바꾼다 #}
+      <div class="right"><a class="ghost" href="?theme={% if theme == 'dark' %}light{% else %}dark{% endif %}" aria-label="화면 테마 바꾸기"><span class="sp" aria-hidden="true">◐</span><span class="t">테마</span></a></div>
     </div>
   </header>
   <main class="wrap detail-wrap">

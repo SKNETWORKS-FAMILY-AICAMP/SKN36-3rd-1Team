@@ -25,6 +25,11 @@ import { SavedPoliciesProvider } from './SavedPolicies';
 import { TurnView } from './TurnView';
 import LifeTimeline, { PolicyRow } from './LifeTimeline';
 import PolicyMap from './PolicyMap';
+import { PolicyCard } from './TurnView';
+import { Hero } from './Hero';
+import { CATEGORIES } from '../config/categories';
+import { applicationPeriodText } from '../lib/applicationSchedule';
+import { REGION_FULL_NAME, REGIONS } from '../lib/parseProfile';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -95,11 +100,11 @@ describe('생애주기·관계 지도 불러오기 실패', () => {
     loadGraph.mockRejectedValueOnce(new Error('가상 실패')).mockResolvedValueOnce(graphData());
     await act(async () => { root.render(<LifeTimeline stageName={null} myAge={null} recent={null} onAsk={noop} />); });
     const alert = host.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('타임라인을 열지 못했어요');
+    expect(alert?.textContent).toContain('생애주기를 열지 못했어요');
     const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === '다시 시도')!;
     await act(async () => { retry.click(); });
     expect(loadGraph).toHaveBeenCalledTimes(2);
-    expect(host.textContent).not.toContain('타임라인을 열지 못했어요');
+    expect(host.textContent).not.toContain('생애주기를 열지 못했어요');
   });
   it('관계 지도: 오류는 role=alert, 다시 시도하면 다시 불러온다', async () => {
     loadGraph.mockRejectedValueOnce(new Error('가상 실패')).mockResolvedValueOnce(graphData());
@@ -154,5 +159,42 @@ describe('전체 정책 목록 빈 결과', () => {
     const chip = [...host.querySelectorAll('button')].find((b) => b.textContent === '접수 중')!;
     await act(async () => { chip.click(); });
     expect(host.querySelector('.schedule-empty')!.textContent).toContain('일정 미확인 정책은 접수 상태 전체에서 볼 수 있어요.');
+  });
+});
+
+describe('§6 기준 표기 나머지 항목', () => {
+  it('생애주기·관계 지도의 신청 기간 값 없음·상시는 카드와 같은 문구로 바꾸고 나머지 원문은 그대로 둔다', () => {
+    expect(applicationPeriodText('미확인')).toBe('공식 원문에서 확인해 주세요.');
+    expect(applicationPeriodText('  ')).toBe('공식 원문에서 확인해 주세요.');
+    expect(applicationPeriodText('상시신청')).toBe('상시 접수');
+    expect(applicationPeriodText('상시')).toBe('상시 접수');
+    expect(applicationPeriodText('매년 1월, 6월경')).toBe('매년 1월, 6월경');
+  });
+  it('목록 카드는 진한 버튼이 하나(내 조건으로 확인하기)이고, 신청하기는 테두리 버튼', () => {
+    const p = { policy_id: 'POL_TEST_001', policy_name: '가상 정책(sample_only)', agency: '가상 기관', reception_status: 'open' as const,
+      application_schedule: { evaluated_on: '2026-12-03', start_date: null, end_date: null, is_ongoing: true, days_to_start: null, days_to_end: null },
+      source_url: 'https://example.org/notice', official_apply_url: 'https://apply.example.org', conditions: [] };
+    const card = (askAsPrimary: boolean) => renderToStaticMarkup(<SavedPoliciesProvider><PolicyCard p={p as never} group="g" period="상시 접수" stages={[]} sample={false}
+      onDemoApply={noop} onAskPolicy={noop} askAsPrimary={askAsPrimary} /></SavedPoliciesProvider>);
+    expect(card(true)).toContain('<a class="btn btn-o" href="https://apply.example.org/"');
+    expect(card(true).match(/btn btn-p/g)).toHaveLength(1);
+    expect(card(false)).toContain('<a class="btn btn-p" href="https://apply.example.org/"');
+    // 정책 카드 이름표: 담당 기관 · 필요 서류(§6 표 5·7)
+    expect(card(false)).toContain('<span class="k">담당 기관</span>');
+  });
+  it('지역 목록은 정식 이름으로 보이고, 고른 값은 줄임 이름 그대로 넘긴다', async () => {
+    const onRegion = vi.fn();
+    await act(async () => {
+      root.render(<Hero age="" ageError="" region="" income={null} onIncome={noop} onAge={noop} onRegion={onRegion} childMonths="" childMonthsError=""
+        onChildMonths={noop} categories={CATEGORIES} showCategories onAsk={() => true} askBoxRef={{ current: null }} inputRef={{ current: null }}
+        reduceMotion conditionsOpen onConditionsOpen={noop} />);
+    });
+    const options = [...host.querySelectorAll('#region-options button')].map((b) => b.textContent);
+    expect(options).toEqual(['선택 안 함', ...REGIONS.map((r) => REGION_FULL_NAME[r])]);
+    act(() => { (host.querySelectorAll<HTMLButtonElement>('#region-options button')[1]).click(); });
+    expect(onRegion).toHaveBeenCalledWith('서울');
+    // 분야 카드는 '대표 질문' 바로가기로 묶어 보여 준다(§6 표 20)
+    expect(host.querySelector('#cats')?.getAttribute('aria-labelledby')).toBe('cats-title');
+    expect(host.querySelector('#cats-title')?.textContent).toBe('대표 질문으로 바로 물어보기');
   });
 });

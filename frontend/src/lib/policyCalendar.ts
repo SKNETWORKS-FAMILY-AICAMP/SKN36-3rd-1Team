@@ -28,7 +28,7 @@ export function policyCalendar(policy: PolicyCheck, today: string, now = new Dat
     `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
     `DTSTART;VALUE=DATE:${end.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${next.replace(/-/g, '')}`,
     `SUMMARY:${escapeText(policy.policy_name + ' 신청 마감')}`,
-    `DESCRIPTION:${escapeText('공식 공고에서 마감 시각과 변경 여부를 확인해 주세요. 알림은 캘린더 설정에 따릅니다.' + (url ? '\n' + url : ''))}`,
+    `DESCRIPTION:${escapeText('공식 원문에서 마감 시각과 변경 여부를 확인해 주세요. 알림은 캘린더 설정에 따릅니다.' + (url ? '\n' + url : ''))}`,
     ...(url ? [`URL:${url}`] : []), 'END:VEVENT', 'END:VCALENDAR'];
   return lines.map(foldLine).join('\r\n') + '\r\n';
 }

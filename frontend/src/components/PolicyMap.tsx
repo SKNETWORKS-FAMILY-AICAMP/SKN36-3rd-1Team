@@ -22,6 +22,7 @@ import {
 import { lifeHref, mapHref } from '../lib/route';
 import type { RecentPolicies } from '../lib/recentPolicies';
 import { safeHttpUrl } from '../lib/validate';
+import { applicationPeriodText } from '../lib/applicationSchedule';
 import { Icon } from './Icon';
 
 type LoadState = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: GraphDataset };
@@ -62,7 +63,7 @@ export default function PolicyMap({ policyId, recent, reduceMotion, onAsk }: {
   }
   if (state.kind === 'error') {
     return <MapShell><div className="notice bad" role="alert"><Icon name="warning" /><div><b>관계 지도를 열지 못했어요</b><p>{state.message}</p></div></div>
-      <button type="button" className="chip" style={{ marginTop: 12 }} onClick={() => setAttempt((n) => n + 1)}>다시 시도</button></MapShell>;
+      <button type="button" className="btn btn-p" style={{ marginTop: 12 }} onClick={() => setAttempt((n) => n + 1)}>다시 시도</button></MapShell>;
   }
 
   const { index } = state.data;
@@ -465,7 +466,7 @@ function ZoomCanvas({ resetKey, label, children }: { resetKey: string; label: st
 
 /** 조건 묶음 노드는 이름 대신 논리(모두 충족 등)를 보여 준다 */
 function nodeTitle(node: GraphNode): string {
-  return node.kind === 'group' ? `${KIND_LABEL.group} · ${LOGIC_LABEL[node.label] ?? '공식 공고 확인 필요'}` : node.label;
+  return node.kind === 'group' ? `${KIND_LABEL.group} · ${LOGIC_LABEL[node.label] ?? '공식 원문 확인 필요'}` : node.label;
 }
 
 function MapNode({ x, y, r, kind, label, title, active, onSelect, center }: {
@@ -490,7 +491,7 @@ function EdgeLabel({ n, cx, cy }: { n: PlacedNeighbor; cx: number; cy: number })
 }
 
 /** 정책 요약 항목: 화면 이름 → 정책 노드의 필드 (data_contract의 정책 필드) */
-const POLICY_FACTS: [string, string][] = [['지원 대상', 'eligibility'], ['지원 내용', 'benefit'], ['신청 기간', 'application_period']];
+const POLICY_FACTS: [string, string][] = [['공식 자격기준', 'eligibility'], ['지원 내용', 'benefit'], ['신청 기간', 'application_period']];
 
 function PolicyFacts({ policy }: { policy: GraphNode }) {
   const rows = POLICY_FACTS
@@ -503,7 +504,7 @@ function PolicyFacts({ policy }: { policy: GraphNode }) {
         <div key={label}>
           <dt>{label}</dt>
           <dd><Clamp label={label} text={label === '신청 기간'
-            ? text.replace(/(?<!\d)(\d{4})-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])(?!\d)/g, '$1.$2.$3')
+            ? applicationPeriodText(text).replace(/(?<!\d)(\d{4})-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])(?!\d)/g, '$1.$2.$3')
             : text} /></dd>
         </div>
       ))}
@@ -596,7 +597,7 @@ function NodeDetail({ n, data, policy, children }: { n: PlacedNeighbor; data: Gr
   const { index } = data;
   const relation = RELATION_LABEL[edge.relation] ?? '관련 정보';
   // 머리에 종류('자격 조건')가 이미 있으니 조건 묶음은 논리만 제목으로 쓴다
-  const title = node.kind === 'group' ? LOGIC_LABEL[node.label] ?? '공식 공고 확인 필요' : node.label;
+  const title = node.kind === 'group' ? LOGIC_LABEL[node.label] ?? '공식 원문 확인 필요' : node.label;
   // 근거 문서 원이면 그 문서가 곧 근거라 문서 이름을 또 쓰지 않는다
   const evidence = edge.evidenceDocumentId && edge.evidenceDocumentId !== node.id ? index.nodes.get(edge.evidenceDocumentId) : undefined;
   const evidenceUrl = sourceUrl(evidence);
@@ -782,7 +783,7 @@ export function SimilarPolicies({ similar }: { similar: SimilarPolicy[] }) {
 function TreeView({ tree }: { tree: ConditionTree }) {
   return (
     <div className={`ctree l-${tree.logic.toLowerCase()}`}>
-      <span className="badge b-muted">{LOGIC_LABEL[tree.logic] ?? '공식 공고 확인 필요'}</span>
+      <span className="badge b-muted">{LOGIC_LABEL[tree.logic] ?? '공식 원문 확인 필요'}</span>
       {(tree.conditions.length > 0 || tree.groups.length > 0) && (
         <ul>
           {tree.conditions.map((c) => <li key={c.id}>{c.label}</li>)}
