@@ -10,6 +10,7 @@
 | [`integration/test_rag_pipeline.py`](integration/test_rag_pipeline.py) | RAG 처리 흐름 테스트 |
 | [`integration/test_final_v140_smoke.py`](integration/test_final_v140_smoke.py) | 최종 데이터가 적재된 DB 확인 |
 | [`evaluation/llm_comparison/`](evaluation/llm_comparison/) | 답변 생성 모델 비교 코드와 결과 |
+| [`evaluation/final_e2e_20261203/`](evaluation/final_e2e_20261203/) | 4차 최종 실DB·실LLM 평가(12/03, 40문항·반복·부하). 산출물 05의 근거 |
 
 ## 자동 테스트 (CI)
 
