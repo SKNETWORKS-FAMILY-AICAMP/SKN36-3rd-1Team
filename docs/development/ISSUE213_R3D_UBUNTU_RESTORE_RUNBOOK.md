@@ -1,7 +1,12 @@
 # Issue #213 R3D 번들 Ubuntu 복원 Runbook — 초안
 
-> 상태 (2026-12-02): **초안, AWS에서 실행한 적 없음.** 도구(압축 해제·사전 점검·보고서 검사)는 로컬 Linux 컨테이너와 이 PC에서
-> 정상·음성 테스트를 마쳤다. 실제 Ubuntu 서버 복원(compose up·preflight·apply·verify-only)은 각 단계 별도 승인 후 실행한다.
+> 상태 (2026-12-04 갱신): **2026-12-02 AWS(Ubuntu) 서버에서 실행해 R3D 복원·검증을 마쳤다.** Preflight 6/6, Apply 27/27,
+> Verify-only 20/20(복원 직후·서비스 실행 후 2회), Cross-DB 18,109회 검사 PASS, 복원 직후와 배포 후 fingerprint 동일
+> ([AWS 배포 검증 기록](ISSUE213_AWS_DEPLOY_VALIDATION_20261202.md) §6). 12/04 재배포(`fb90f16`) 뒤에도 DB 무결성 20/20·Cross-DB 18,109건을
+> 다시 확인했다(배포 담당자 보고 기준).
+>
+> 12/02 작성 당시 상태(기록으로 남김): 초안, AWS에서 실행 전. 도구(압축 해제·사전 점검·보고서 검사)는 로컬 Linux 컨테이너와 이 PC에서
+> 정상·음성 테스트를 마쳤고, 실제 Ubuntu 서버 복원(compose up·preflight·apply·verify-only)은 각 단계 별도 승인 후 실행하기로 했다.
 >
 > 이 문서는 [ISSUE105 R3 Runbook](ISSUE105_R3_RUNBOOK.md)(§5.7 Windows 절차, §5.10 Write Freeze, §5.10.14·§5.12 현재 값)의
 > 조건을 **완화하지 않고** Linux 명령으로 옮긴 것이다. 복원 자체는 번들 안의 `scripts/restore_r3_isolated.py`(래퍼)와

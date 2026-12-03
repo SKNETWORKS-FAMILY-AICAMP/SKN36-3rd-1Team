@@ -250,7 +250,7 @@ Generator·API·React 전체 서비스 E2E는 Issue #122 통합 검증 범위로
 | LT 24개월 | LT 24개월 | consistent | consistent |
 | LT 24개월 | LT 24개월 + BETWEEN 36~60개월 | consistent | review |
 | LT 24개월 + BETWEEN 36~60개월 | LT 24개월 | review | review |
-| LT 24개월 + BETWEEN 36~60개월 | LTE 24개월 + BETWEEN 36~60개월 | review | review |
+| LT 24개월 + BETWEEN 36\~60개월 | LTE 24개월 + BETWEEN 36\~60개월 | review | review |
 | LT 24개월 + BETWEEN 36~60개월 | 동일한 복수 조건 | consistent | review |
 
 #### 구현 변경

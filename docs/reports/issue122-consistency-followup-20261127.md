@@ -60,8 +60,8 @@ Generator 대역이 받은 `policy_checks`를 Pipeline 단계 관측값으로 �
 | 1 | 필수 AND 명확한 불충족 | F | 가상 AND[19~39] / 45세 | ineligible | ineligible | ineligible, 제외사유 null | PASS |
 | 1 | 명확한 충족(양성) | F | 가상 AND[19~39] / 30세 | eligible | eligible | eligible, 보류 안내 없음 | PASS |
 | 1 | 필수 AND 불충족·충족 | R | POL_GOV_024 AND[19~39] / 45세·30세 | ineligible·eligible | 동일 | 동일 | PASS |
-| 2 | 선택 OR 일부 불충족 | F | AND[19~39, OR[19~24, 특수대상]] / 30세 | needs_check (OR 하위 age 행 ineligible 보존) | 동일 | 동일 | PASS |
-| 2 | 소득 UNKNOWN + 선택 OR 전부 불충족 | F | AND[19~64, UNKNOWN소득, OR[19~24, 60~64]] / 30세 | needs_check (OR 불충족으로 종합 확정 안 함) | 동일 | 동일 | PASS |
+| 2 | 선택 OR 일부 불충족 | F | AND[19\~39, OR[19\~24, 특수대상]] / 30세 | needs_check (OR 하위 age 행 ineligible 보존) | 동일 | 동일 | PASS |
+| 2 | 소득 UNKNOWN + 선택 OR 전부 불충족 | F | AND[19\~64, UNKNOWN소득, OR[19\~24, 60\~64]] / 30세 | needs_check (OR 불충족으로 종합 확정 안 함) | 동일 | 동일 | PASS |
 | 2 | OR(소득) 보류 / 필수 나이 불충족 | R | POL_GOV_030 / 20세·30세 | needs_check·ineligible | 동일 | 동일 | PASS |
 | 3 | 소득 UNKNOWN + 필수 나이 불충족 | F | AND[19~39, UNKNOWN소득] / 45세 | ineligible (income 행 needs_check) | 동일 | 동일 | PASS |
 | 3 | 소득 UNKNOWN + 나이 충족 | F | 동일 / 30세 | needs_check | 동일 | 동일 | PASS |

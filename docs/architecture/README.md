@@ -2,7 +2,8 @@
 
 > **위치**: `docs/architecture/`  
 > **역할**: SSOK 서비스의 전체 시스템 구조, 계층별 설계, GraphRAG 하이브리드 검색 및 데이터 파이프라인 아키텍처 관리  
-> **상위 가이드**: [docs 전체 인덱스](../README.md) | [PRD](../product/PRD.md) | [CODING_STYLE](../development/CODING_STYLE.md)
+> **상위 가이드**: [docs 전체 인덱스](../README.md) | [PRD](../product/PRD.md) | [CODING_STYLE](../development/CODING_STYLE.md)  
+> **4차 기준 구성**: 이 문서는 핵심 계층과 원칙을 설명합니다. Django 정책 상세(SSR)·Caddy·AWS 제한 시연 배포까지 포함한 4차 최종 구성과 데이터 흐름은 [산출물 04 시스템 구성도](../%EC%82%B0%EC%B6%9C%EB%AC%BC/04%20%C2%B7%20%EC%8B%9C%EC%8A%A4%ED%85%9C%20%EA%B5%AC%EC%84%B1%EB%8F%84%20%284%EC%B0%A8%29.md)를 보세요.
 
 ---
 
@@ -52,7 +53,7 @@ flowchart TD
 | **Search & Pipeline** | Python (`database/hybrid_search.py`, `backend/rag/`, `backend/eligibility/`) | • **1. Vector Search**: 질문 임베딩 기반 Qdrant 밀집 벡터 Top-K 시맨틱 검색<br/>• **2. Graph Evidence Linking**: 검색된 정책의 Neo4j 노드·조건그룹·공식근거 연결<br/>• **3. Checker Evaluation**: 사용자 프로필 기반 규칙 엔진(Checker) 자격 및 접수 상태 판정 |
 | **Graph Store** | Neo4j 5.26 Community (Bolt) | • `Policy`, `Document`, `ConditionGroup`, `EligibilityCondition`, `Organization`, `Region`, `Category`, `LifeStage`, `TargetGroup` 노드 및 관계 모델링<br/>• 파라미터화된 Cypher 쿼리로 SQL Injection 차단 |
 | **Vector Store** | Qdrant 1.12 (REST) | • 서비스 기본: `qwen3-embedding:0.6b`(1024차원)로 색인한 B2 청크(컬렉션 `exp_b2_qwen3emb06b_v140_v1`). 4B는 비교 실험용([run03 분석](../development/ISSUE41_AB_RUN03_ANALYSIS.md))<br/>• payload: `policy_id`, `document_id`, `chunk_id`, `policy_name`, `category`, `region`, `life_stages`, `target_groups`, `source_url` 등 |
-| **RAG / LLM** | OpenAI API (코드 기본값 `gpt-5.4-mini`, `LLM_MODEL`로 변경. 운영 모델은 #82에서 결정) | • 프롬프트 인젝션 방어 및 시스템 가드레일 적용<br/>• 검색된 공식 문서 조항 내 팩트 기반 근거 문장 생성 |
+| **RAG / LLM** | OpenAI API (코드 기본값 `gpt-5.4-mini`, `LLM_MODEL`로 변경. 운영 모델은 #82에서 `gpt-5.4-mini`로 확정, PRD §13 D-06) | • 프롬프트 인젝션 방어 및 시스템 가드레일 적용<br/>• 검색된 공식 문서 조항 내 팩트 기반 근거 문장 생성 |
 
 ---
 
