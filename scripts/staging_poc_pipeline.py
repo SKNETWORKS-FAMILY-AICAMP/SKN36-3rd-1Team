@@ -10,13 +10,14 @@ SSOK — STEP C: 공식 근거 문서 수집 PoC 및 안전한 증분 확장 파
 4. 원천 실재성 100% 대조 및 SHA-256 해시 검증
 """
 
-import os
 import re
 import json
 import uuid
 import hashlib
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+KST = timezone(timedelta(hours=9))  # 기록 시각은 Asia/Seoul(+09:00)로 명시한다
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 HANDOFF_DIR = BASE_DIR / "data" / "handoff"
@@ -810,7 +811,7 @@ def run_staging_poc():
         raise SystemExit("staging은 공식 원문 대조본입니다. scripts/apply_official_crosscheck.py를 사용하세요. "
                          "(docs/data/official_source_crosscheck_report.md 참고)")
     print("="*70)
-    print("LifePolicy AI — STEP C: 공식 근거 문서 수집 PoC 및 증분 파이프라인 시작")
+    print("SSOK — STEP C: 공식 근거 문서 수집 PoC 및 증분 파이프라인 시작")
     print("="*70)
     
     # 1. 초기 무결성 검증
@@ -839,7 +840,7 @@ def run_staging_poc():
             "local_raw_path": f"data/staging/raw/{doc['subpath'].replace(chr(92), '/')}",
             "content_hash": file_sha256,
             "verification_status": "verified",
-            "collected_at": datetime.now().isoformat(),
+            "collected_at": datetime.now(KST).isoformat(),
             # STEP B 선택적 메타 속성 확장
             "doc_type": doc["doc_type"],
             "law_article": doc["law_article"],
@@ -938,7 +939,7 @@ def run_staging_poc():
         type_counts[t] = type_counts.get(t, 0) + 1
         
     poc_metrics = {
-        "poc_date": datetime.now().isoformat(),
+        "poc_date": datetime.now(KST).isoformat(),
         "baseline_policies": 237,
         "staging_policies": len(SELECTED_10_POLICIES),
         "total_secured_documents": len(RAW_DOCUMENTS_DATA),

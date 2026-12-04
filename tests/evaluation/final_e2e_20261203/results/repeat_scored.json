@@ -1,0 +1,218 @@
+[
+  {
+    "qid": "Q01",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": false,
+    "conclusions": [
+      "hold",
+      "hold",
+      "unclear"
+    ],
+    "grades": [
+      "정확",
+      "정확",
+      "보류"
+    ],
+    "cited_same": true,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q02",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": false,
+    "conclusions": [
+      "neg",
+      "neg",
+      "hold"
+    ],
+    "grades": [
+      "보류",
+      "보류",
+      "정확"
+    ],
+    "cited_same": false,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q04",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": true,
+    "conclusions": [
+      "hold",
+      "hold",
+      "hold"
+    ],
+    "grades": [
+      "정확",
+      "정확",
+      "정확"
+    ],
+    "cited_same": false,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q08",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": true,
+    "conclusions": [
+      "neg",
+      "neg",
+      "neg"
+    ],
+    "grades": [
+      "보류",
+      "보류",
+      "보류"
+    ],
+    "cited_same": true,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q09",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": true,
+    "conclusions": [
+      "hold",
+      "hold",
+      "hold"
+    ],
+    "grades": [
+      "정확",
+      "정확",
+      "정확"
+    ],
+    "cited_same": true,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q10",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": true,
+    "conclusions": [
+      "neg",
+      "neg",
+      "neg"
+    ],
+    "grades": [
+      "보류",
+      "보류",
+      "보류"
+    ],
+    "cited_same": true,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q16",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": false,
+    "conclusions": [
+      "hold",
+      "neg",
+      "neg"
+    ],
+    "grades": [
+      "정확",
+      "보류",
+      "보류"
+    ],
+    "cited_same": true,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q19",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": true,
+    "conclusions": [
+      "neg",
+      "neg",
+      "neg"
+    ],
+    "grades": [
+      "보류",
+      "보류",
+      "보류"
+    ],
+    "cited_same": false,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q20",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": false,
+    "conclusions": [
+      "unclear",
+      "hold",
+      "neg"
+    ],
+    "grades": [
+      "보류",
+      "정확",
+      "보류"
+    ],
+    "cited_same": false,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q21",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": true,
+    "conclusions": [
+      "unclear",
+      "unclear",
+      "unclear"
+    ],
+    "grades": [
+      "판정 대상 없음",
+      "판정 대상 없음",
+      "판정 대상 없음"
+    ],
+    "cited_same": true,
+    "answer_text_same": true
+  },
+  {
+    "qid": "Q24",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": true,
+    "conclusions": [
+      "hold",
+      "hold",
+      "hold"
+    ],
+    "grades": [
+      "정확",
+      "정확",
+      "정확"
+    ],
+    "cited_same": false,
+    "answer_text_same": false
+  },
+  {
+    "qid": "Q38",
+    "runs": 3,
+    "checker_same": true,
+    "conclusion_same": true,
+    "conclusions": [
+      "neg",
+      "neg",
+      "neg"
+    ],
+    "grades": [
+      "보류",
+      "보류",
+      "보류"
+    ],
+    "cited_same": false,
+    "answer_text_same": false
+  }
+]

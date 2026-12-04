@@ -1,4 +1,5 @@
 import type { ConditionResult } from '../api/types';
+import { isUnknownGroupReason } from '../config/checkerReasons';
 
 /**
  * 조건 그룹 판별(임시). API의 conditions는 그룹 구조 없이 평평한 목록이라, 어떤 개별 조건이
@@ -49,8 +50,31 @@ export function hasOnlyAndGroups(conditions: ConditionResult[]): boolean {
   return groups.length > 0 && groups.every((logic) => logic === 'AND');
 }
 
-/** Checker가 비교할 조건이 없을 때 쓰는 사유(UNKNOWN 그룹, 조건 구조 없음). 뒤에 데이터 품질 보류 문구가 붙을 수 있다. */
-const UNJUDGED_REASON_PREFIXES = ['UNKNOWN 조건 그룹은 자동 판정할 수 없습니다.', '확인 가능한 자격 조건 구조가 없어'];
+/**
+ * Checker가 비교할 조건 구조가 없을 때 쓰는 사유 앞부분. 뒤에 데이터 품질 보류 문구가 붙을 수 있다.
+ * 이 사유는 계약 v1.18 reason_code 대상이 아니라(보류 문구가 붙으면 quality_hold) 문장으로 알아본다.
+ * UNKNOWN 그룹 사유는 config/checkerReasons `isUnknownGroupReason`(reason_code 우선, 없으면 문장)으로 판단한다.
+ */
+const MISSING_TREE_REASON_PREFIX = '확인 가능한 자격 조건 구조가 없어';
+
+/** 비교할 조건이 없다는 사유(UNKNOWN 그룹, 조건 구조 없음) */
+function isUnjudgedReason(condition: ConditionResult): boolean {
+  return isUnknownGroupReason(condition) || condition.reason.startsWith(MISSING_TREE_REASON_PREFIX);
+}
+
+/**
+ * UNKNOWN 하위 그룹이 보류돼도 Checker가 단일 AND 종합 행에 보존한 미충족은 표시한다.
+ * 평평한 응답에서 다른 그룹이나 구조 경고가 있으면 종합 행의 범위를 추정하지 않는다.
+ */
+export function hasConfirmedAndFailureWithUnknown(conditions: ConditionResult[]): boolean {
+  const eligibility = conditions.filter((condition) => condition.field === 'eligibility');
+  const root = eligibility[eligibility.length - 1];
+  return eligibility.length > 1
+    && root?.status === 'ineligible'
+    && groupLogic(root) === 'AND'
+    && eligibility.slice(0, -1).every((condition) =>
+      condition.status === 'needs_check' && isUnknownGroupReason(condition));
+}
 
 /**
  * 비교할 조건이 없다는 사유만 있는 정책이면 true(화면 표시: '자동 판정 안 함').
@@ -60,7 +84,7 @@ export function isUnjudgedOnly(conditions: ConditionResult[]): boolean {
   const rows = conditions.filter((condition) => !isGroupRow(condition));
   return rows.length > 0 && rows.every((condition) => (
     condition.field === 'eligibility' && condition.status === 'needs_check'
-    && UNJUDGED_REASON_PREFIXES.some((prefix) => condition.reason.startsWith(prefix))
+    && isUnjudgedReason(condition)
   ));
 }
 

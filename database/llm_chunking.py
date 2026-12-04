@@ -626,8 +626,11 @@ def _openai_error(response) -> OpenAIRequestError:
     try:
         error = (response.json() or {}).get("error") or {}
         kind = error.get("code") or error.get("type")
-    except Exception:   # noqa: BLE001 - 본문이 JSON이 아닐 수 있다
-        pass
+    except (ValueError, AttributeError):
+        # 본문이 JSON이 아니면 ValueError(json·requests의 JSONDecodeError 모두 ValueError 하위),
+        # JSON이 객체가 아니면(목록·문자열 등) .get에서 AttributeError → 종류 없이(None) 상태 코드만 남긴다.
+        # 그 밖의 예외(코드 버그 등)는 숨기지 않고 올린다.
+        kind = None
     return OpenAIRequestError(f"OpenAI HTTP {response.status_code} ({kind})", response.status_code, kind)
 
 
@@ -720,6 +723,15 @@ def make_openai_section_proposer(
                     sleep(retry_wait_seconds * (attempt + 1))
                     continue
                 raise last_error from error
+            except requests.RequestException as error:
+                # 연결·시간 초과가 아닌 요청 오류(예: 응답 본문을 읽다 끊김)도 과금됐을 수 있다.
+                # 예약 없이 올리면 비용 요약이 실제보다 적게 나온다(#204). 재시도하지 않는다.
+                tracker.record_unmeasured(worst, type(error).__name__)
+                entry.update({"status": None, "error": type(error).__name__, "usage_unknown": True,
+                              "seconds": round(time.perf_counter() - started, 3)})
+                if call_log is not None:
+                    call_log.append(entry)
+                raise OpenAIRequestError(f"OpenAI 요청 실패: {type(error).__name__}", None, "request") from error
             entry["seconds"] = round(time.perf_counter() - started, 3)
             entry["status"] = response.status_code
             if response.status_code != 200:
@@ -732,7 +744,18 @@ def make_openai_section_proposer(
                     last_error = error
                     continue
                 raise error
-            data = response.json()
+            try:
+                data = response.json()
+            except ValueError as error:
+                # 200인데 본문을 해석하지 못하면 사용량을 모른다. 과금됐을 수 있어 최악 비용을 예약한다(#204).
+                tracker.record_unmeasured(worst, "invalid_json")
+                entry.update({"error": "invalid_json", "usage_unknown": True})
+                if call_log is not None:
+                    call_log.append(entry)
+                raise OpenAIRequestError("응답 본문이 JSON이 아님", 200, "invalid_json") from error
+            if not data.get("usage"):
+                # usage가 없으면 비용을 0으로 셀 수 없다. 최악 비용을 예약해 예산 검사에 넣는다(#204).
+                tracker.record_unmeasured(worst, "usage_missing")
             usage_record = tracker.record_usage(data.get("usage"), response_id=data.get("id"), model=data.get("model"))
             entry.update({"response_id": data.get("id"), "response_model": data.get("model"),
                           "response_status": data.get("status"), **{k: usage_record[k] for k in

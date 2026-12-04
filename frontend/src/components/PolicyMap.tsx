@@ -1,11 +1,12 @@
 import {
-  useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode,
+  useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode,
 } from 'react';
 import {
-  CENTER_LABEL_MAX, CHAT_MATCH_LIMIT, DRAG_CLICK_TOLERANCE, POLICY_LIST_META_FIELDS, POLICY_META_FIELDS, ungroupedLabel, KIND_LABEL, KIND_ORDER, LIFE_STAGES, LOGIC_LABEL, MAP_ENTER_STAGGER_S, NODE_LABEL_MAX, POLICY_SEARCH_LIMIT,
+  CENTER_LABEL_MAX, CHAT_MATCH_LIMIT, DRAG_CLICK_TOLERANCE, POLICY_LIST_META_FIELDS, POLICY_META_FIELDS, ungroupedLabel, KIND_LABEL, KIND_ORDER, LIFE_STAGES, LOGIC_LABEL, MAP_ENTER_STAGGER_S, NODE_LABEL_MAX, POLICY_SEARCH_LIMIT, POLICY_SEARCH_PREVIEW_LIMIT,
   RELATION_LABEL, REVIEW_STATUS, SHARED_TILE_LIMIT, SHARED_GROUP_BY, SHARED_GROUP_DEFAULT, SHARED_POLICY_LIMIT, SIMILAR_MIN_SHARED, SIMILAR_POLICY_LIMIT, SIMILAR_RELATIONS, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP,
   type NodeKind,
 } from '../config/graph';
+import { FINAL_CHECK_NOTICE, SOURCE_LINK_LABEL } from '../config/notices';
 import { TOPIC_QUESTION, conditionQuestion, policyQuestion } from '../config/request';
 import {
   conditionTrees, policyNeighbors, searchPolicies,
@@ -21,6 +22,7 @@ import {
 import { lifeHref, mapHref } from '../lib/route';
 import type { RecentPolicies } from '../lib/recentPolicies';
 import { safeHttpUrl } from '../lib/validate';
+import { applicationPeriodText } from '../lib/applicationSchedule';
 import { Icon } from './Icon';
 
 type LoadState = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: GraphDataset };
@@ -32,7 +34,7 @@ type LoadState = { kind: 'loading' } | { kind: 'error'; message: string } | { ki
 export default function PolicyMap({ policyId, recent, reduceMotion, onAsk }: {
   policyId: string | null;
   /** 팝업의 '물어보기': 상담 화면으로 가서 질문을 보낸다 (App의 askFromOtherPage) */
-  onAsk: (question: string) => void;
+  onAsk: (question: string, policyId?: string) => void;
   /** 움직임 줄이기 설정 (App에서 한 번 계산해 넘긴다) */
   reduceMotion: boolean;
   /** 상담 화면에서 가장 최근 답변으로 나온 정책. 주소에 정책이 없으면 이 중 첫 정책을 연다 */
@@ -40,14 +42,16 @@ export default function PolicyMap({ policyId, recent, reduceMotion, onAsk }: {
 }) {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [query, setQuery] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setState({ kind: 'loading' });
     loadGraphDataset()
       .then((data) => { if (alive) setState({ kind: 'ready', data }); })
       .catch(() => { if (alive) setState({ kind: 'error', message: '정책 관계 지도를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' }); });
     return () => { alive = false; };
-  }, []);
+  }, [attempt]);
 
   // 방금 상담과 이어지는 정책: 답변의 정책·출처 문서 → (없으면) 질문과 비슷한 정책 검색
   const fromChat = useMemo(() => (state.kind === 'ready' && recent ? chatPolicies(state.data, recent) : null), [state, recent]);
@@ -58,7 +62,8 @@ export default function PolicyMap({ policyId, recent, reduceMotion, onAsk }: {
     return <MapShell><div className="map-msg" role="status">정책 관계 데이터를 불러오고 있어요…</div></MapShell>;
   }
   if (state.kind === 'error') {
-    return <MapShell><div className="notice bad"><Icon name="warning" /><div><b>관계 지도를 열지 못했어요</b><p>{state.message}</p></div></div></MapShell>;
+    return <MapShell><div className="notice bad" role="alert"><Icon name="warning" /><div><b>관계 지도를 열지 못했어요</b><p>{state.message}</p></div></div>
+      <button type="button" className="btn btn-p" style={{ marginTop: 12 }} onClick={() => setAttempt((n) => n + 1)}>다시 시도</button></MapShell>;
   }
 
   const { index } = state.data;
@@ -84,12 +89,8 @@ export default function PolicyMap({ policyId, recent, reduceMotion, onAsk }: {
         ? <PolicyGraph key={policy.id} data={state.data} policy={policy} search={<PolicySearch {...searchProps} />} reduceMotion={reduceMotion} onAsk={onAsk} />
         : (
           <>
-            <div className="map-empty">
-              <Icon name="search" />
-              <b>{policyId ? '이 정책을 데이터에서 찾지 못했어요' : '정책을 골라 주세요'}</b>
-              <span>정책을 고르면 기관·지역·대상·근거 문서·자격 조건이 어떻게 연결돼 있는지 보여 드려요.</span>
-              <PolicySearch {...searchProps} open />
-            </div>
+            {policyId && <p role="status">이 정책을 데이터에서 찾지 못했어요. 다른 정책을 검색해 주세요.</p>}
+            <PolicySearch {...searchProps} open />
           </>
         )}
     </MapShell>
@@ -114,12 +115,11 @@ function MapShell({ data, children }: { data?: GraphDataset; children: ReactNode
       <div className="wrap">
         <div className="board-h">
           <h2>정책 <span>관계 지도</span></h2>
-          <p>정책의 지원 대상, 담당 기관, 관련 문서를 살펴보세요</p>
         </div>
         {/* 데이터가 덜 받아졌거나 섞였을 때만 위에서 알린다. 평소 버전·건수는 맨 아래 작은 글씨 */}
         {mismatch && <p className="map-meta"><span className="badge b-warn">일부 정책 정보가 빠져 있을 수 있어요</span></p>}
         {children}
-        <p className="map-note">관계가 연결돼 있어도 자격이 확정된 건 아니에요. 최종 자격과 신청 가능 여부는 공식 원문에서 확인해 주세요.</p>
+        <p className="map-note">관계가 연결돼 있어도 자격이 확정된 건 아니에요. {FINAL_CHECK_NOTICE}</p>
         {data && counted && (
           <p className="map-data">
             정책 {data.index.policies.length.toLocaleString('ko-KR')}개
@@ -141,12 +141,13 @@ function PolicySearch({ data, query, onQuery, currentId, open }: {
   data: GraphDataset; query: string; onQuery: (v: string) => void; currentId: string | null; open?: boolean;
 }) {
   const show = open || query.trim() !== '';
-  const results = useMemo(() => (show ? searchPolicies(data.index, query, POLICY_SEARCH_LIMIT) : []), [data, query, show]);
+  const limit = open && !query.trim() ? POLICY_SEARCH_PREVIEW_LIMIT : POLICY_SEARCH_LIMIT;
+  const results = useMemo(() => (show ? searchPolicies(data.index, query, limit) : []), [data, query, show, limit]);
   return (
     <div className={'map-find' + (open ? ' static' : '')} role="search">
       <input className="map-search" value={query} onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') onQuery(''); }}
-        placeholder="다른 정책 찾기 (이름·지역·분야)" aria-label="정책 찾기" />
+        placeholder={open ? '정책명·지역·분야 검색' : '다른 정책 찾기 (이름·지역·분야)'} aria-label="정책 찾기" />
       {show && (
         <div className="map-find-pop">
           <ul className="map-list">
@@ -169,7 +170,7 @@ function PolicySearch({ data, query, onQuery, currentId, open }: {
 
 /** 정책 하나의 지도. 정책이 바뀌면 key로 새로 그려서 열린 팝업·선택이 자연스럽게 초기화된다 */
 function PolicyGraph({ data, policy, search, reduceMotion, onAsk }: {
-  data: GraphDataset; policy: GraphNode; search: ReactNode; reduceMotion: boolean; onAsk: (question: string) => void;
+  data: GraphDataset; policy: GraphNode; search: ReactNode; reduceMotion: boolean; onAsk: (question: string, policyId?: string) => void;
 }) {
   // 누른 둘레 원의 번호: 그 원을 강조하고 팝업으로 자세히 보여 준다 (null이면 팝업 닫힘).
   // 같은 노드가 다른 관계로 두 번 놓일 수 있어 노드 ID 대신 놓인 순서로 고른다.
@@ -258,7 +259,7 @@ function PolicyGraph({ data, policy, search, reduceMotion, onAsk }: {
             <p className="pc-meta">{meta}</p>
           </div>
           <div className="pc-actions">
-            <button type="button" className="btn btn-p" onClick={() => onAsk(policyQuestion(policy.label))} title={policyQuestion(policy.label)}>상담에서 물어보기</button>
+            <button type="button" className="btn btn-p" onClick={() => onAsk(policyQuestion(policy.label), policy.id)} title={policyQuestion(policy.label)}>상담에서 물어보기</button>
             <SourceLink policy={policy} />
           </div>
         </header>
@@ -465,7 +466,7 @@ function ZoomCanvas({ resetKey, label, children }: { resetKey: string; label: st
 
 /** 조건 묶음 노드는 이름 대신 논리(모두 충족 등)를 보여 준다 */
 function nodeTitle(node: GraphNode): string {
-  return node.kind === 'group' ? `${KIND_LABEL.group} · ${LOGIC_LABEL[node.label] ?? '공식 공고 확인 필요'}` : node.label;
+  return node.kind === 'group' ? `${KIND_LABEL.group} · ${LOGIC_LABEL[node.label] ?? '공식 원문 확인 필요'}` : node.label;
 }
 
 function MapNode({ x, y, r, kind, label, title, active, onSelect, center }: {
@@ -490,7 +491,7 @@ function EdgeLabel({ n, cx, cy }: { n: PlacedNeighbor; cx: number; cy: number })
 }
 
 /** 정책 요약 항목: 화면 이름 → 정책 노드의 필드 (data_contract의 정책 필드) */
-const POLICY_FACTS: [string, string][] = [['지원 대상', 'eligibility'], ['지원 내용', 'benefit'], ['신청 기간', 'application_period']];
+const POLICY_FACTS: [string, string][] = [['공식 자격기준', 'eligibility'], ['지원 내용', 'benefit'], ['신청 기간', 'application_period']];
 
 function PolicyFacts({ policy }: { policy: GraphNode }) {
   const rows = POLICY_FACTS
@@ -499,24 +500,38 @@ function PolicyFacts({ policy }: { policy: GraphNode }) {
   if (rows.length === 0) return null;
   return (
     <dl className="pc-facts">
-      {rows.map(([label, text]) => <div key={label}><dt>{label}</dt><dd><Clamp text={text} /></dd></div>)}
+      {rows.map(([label, text]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd><Clamp label={label} text={label === '신청 기간'
+            ? applicationPeriodText(text).replace(/(?<!\d)(\d{4})-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])(?!\d)/g, '$1.$2.$3')
+            : text} /></dd>
+        </div>
+      ))}
     </dl>
   );
 }
 
 /** 긴 글은 몇 줄(CSS --clamp-lines)만 보여 주고, 실제로 넘칠 때만 '더 보기'를 단다 */
-function Clamp({ text }: { text: string }) {
+function Clamp({ label, text }: { label: string; text: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
+  const textId = useId();
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && !open) setLong(el.scrollHeight > el.clientHeight + 1);
+    if (!el || open) return;
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [text, open]);
   return (
     <>
-      <p ref={ref} className={'clamp' + (open ? ' open' : '')}>{text}</p>
-      {long && <button type="button" className="pd-more" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? '접기' : '더 보기'}</button>}
+      <p id={textId} ref={ref} className={'clamp' + (open ? ' open' : '')}>{text}</p>
+      {long && <button type="button" className="pd-more" onClick={() => setOpen((v) => !v)}
+        aria-expanded={open} aria-controls={textId}>{label} {open ? '접기' : '더 보기'}</button>}
     </>
   );
 }
@@ -529,7 +544,7 @@ function sourceUrl(node?: GraphNode) {
 function SourceLink({ policy, compact = false }: { policy: GraphNode; compact?: boolean }) {
   const source = sourceUrl(policy);
   return source ? <a className={compact ? 'pd-source' : 'btn btn-o'} href={source} target="_blank" rel="noopener noreferrer"
-    aria-label={compact ? `${policy.label} 공식 원문 (새 탭)` : undefined}>공식 원문 ↗</a> : null;
+    aria-label={compact ? `${policy.label} 공식 원문 보기 (새 탭)` : undefined}>{SOURCE_LINK_LABEL}</a> : null;
 }
 
 /** 자격 조건: 원천 데이터에 조건이 정리되지 않은 묶음(UNKNOWN, 비어 있음)만 있으면 트리 대신 한 줄 안내 */
@@ -582,7 +597,7 @@ function NodeDetail({ n, data, policy, children }: { n: PlacedNeighbor; data: Gr
   const { index } = data;
   const relation = RELATION_LABEL[edge.relation] ?? '관련 정보';
   // 머리에 종류('자격 조건')가 이미 있으니 조건 묶음은 논리만 제목으로 쓴다
-  const title = node.kind === 'group' ? LOGIC_LABEL[node.label] ?? '공식 공고 확인 필요' : node.label;
+  const title = node.kind === 'group' ? LOGIC_LABEL[node.label] ?? '공식 원문 확인 필요' : node.label;
   // 근거 문서 원이면 그 문서가 곧 근거라 문서 이름을 또 쓰지 않는다
   const evidence = edge.evidenceDocumentId && edge.evidenceDocumentId !== node.id ? index.nodes.get(edge.evidenceDocumentId) : undefined;
   const evidenceUrl = sourceUrl(evidence);
@@ -743,17 +758,18 @@ function sharedByKind(nodes: GraphNode[]): string {
 }
 
 /** 기관·지역·분야·대상·생애단계가 많이 겹치는 정책 (계산은 PolicyGraph에서 한 번) */
-function SimilarPolicies({ similar }: { similar: SimilarPolicy[] }) {
+export function SimilarPolicies({ similar }: { similar: SimilarPolicy[] }) {
   if (similar.length === 0) return <p className="pc-note">연결이 많이 겹치는 정책이 없어요.</p>;
   return (
     <>
       <ol className="pc-similar">
         {similar.map(({ policy: p, shared }) => {
           // 무엇이 겹쳤는지는 마우스를 올리면 보여 준다 (화면은 이름과 개수만). 문장은 한 번만 만든다
+          // 긴 이름은 한 줄로 줄이므로 링크 title에 전체 이름을 함께 넣는다
           const overlap = sharedByKind(shared);
           return (
             <li key={p.id} title={overlap}>
-              <a href={mapHref(p.id)}>{p.label}</a>
+              <a href={mapHref(p.id)} title={`${p.label} (겹친 연결: ${overlap})`}>{p.label}</a>
               <span className="pc-n" aria-label={`연결 ${shared.length}개 겹침: ${overlap}`}>{shared.length}</span>
             </li>
           );
@@ -767,7 +783,7 @@ function SimilarPolicies({ similar }: { similar: SimilarPolicy[] }) {
 function TreeView({ tree }: { tree: ConditionTree }) {
   return (
     <div className={`ctree l-${tree.logic.toLowerCase()}`}>
-      <span className="badge b-muted">{LOGIC_LABEL[tree.logic] ?? '공식 공고 확인 필요'}</span>
+      <span className="badge b-muted">{LOGIC_LABEL[tree.logic] ?? '공식 원문 확인 필요'}</span>
       {(tree.conditions.length > 0 || tree.groups.length > 0) && (
         <ul>
           {tree.conditions.map((c) => <li key={c.id}>{c.label}</li>)}

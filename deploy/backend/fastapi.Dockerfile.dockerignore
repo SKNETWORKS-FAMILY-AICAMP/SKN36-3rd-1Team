@@ -1,0 +1,29 @@
+# deploy/backend/fastapi.Dockerfile 전용 빌드 제외 목록 (Issue #213)
+#
+# BuildKit은 "<Dockerfile 경로>.dockerignore" 파일이 있으면 루트 .dockerignore 대신 이 파일을 쓴다.
+# → 다른 이미지(Django, A 담당 React 빌드 등)의 빌드 설정과 서로 영향을 주지 않는다.
+#
+# 방식: 허용 목록. 먼저 전부 제외(*)하고, 이미지에 필요한 경로만 다시 포함(!)한다.
+# 새 파일이 저장소에 생겨도 여기 적지 않으면 빌드 컨텍스트로 넘어가지 않는다(.env, .cache, DB ZIP 등 실수 방지).
+
+*
+
+# 실행 코드와 서비스 기준 릴리스
+!backend/
+!database/
+!ai/
+!data/releases/v1.4.0-candidate/
+
+# 빌드에만 쓰는 파일 (bind mount로 읽고 이미지에는 남기지 않음)
+!deploy/backend/requirements.fastapi.txt
+!deploy/backend/check_fastapi_image.py
+
+# 다시 포함한 폴더 안에서도 빼는 것: 캐시·비밀·대용량 산출물
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.env
+**/.env.*
+**/*.zip
+**/*.snapshot
+**/*.clixml

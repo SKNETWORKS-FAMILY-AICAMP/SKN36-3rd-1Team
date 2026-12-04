@@ -14,10 +14,11 @@ from database.qdrant import store
 from scripts import runpod_embed as worker
 
 RUN_ID = "RUN_ISSUE41_RUNPOD"
+CLIENT_TIMEOUT_SECONDS = 30  # Qdrant 클라이언트 요청 시간 제한
 
 
 def source_data():
-    if hd.dataset_version() != "1.4.0-candidate" or any(not r["matched"] for r in hd.verify_manifest_checksums()):
+    if hd.dataset_version() != hd.RELEASE_V140_VERSION or any(not r["matched"] for r in hd.verify_manifest_checksums()):
         raise ValueError("Local release checksum/version mismatch")
     docs = hd.load_documents(verify_hash=True)
     chunks = fi.build_config_chunks(er.CONFIG, docs)[0]
@@ -65,7 +66,7 @@ def export_package(client, folder):
     folder.mkdir(parents=True)
     with (folder / "inputs.jsonl").open("w", encoding="utf-8", newline="\n") as stream:
         for row in rows: stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-    manifest = {"schema": 1, "dataset": "1.4.0-candidate", "model": worker.MODEL,
+    manifest = {"schema": 1, "dataset": hd.RELEASE_V140_VERSION, "model": worker.MODEL,
         "model_digest": worker.MODEL_DIGEST, "dimension": worker.DIM, "input_rule": worker.RULE,
         "count": worker.COUNT, "total_points": er.POINTS, "existing_ids": sorted(records),
         "existing_records_digest": er.digest(records), "manifest_sha256": fi.manifest_sha256(),
@@ -186,7 +187,7 @@ def main():
     if args.mode == "export" and args.execute: parser.error("Export never writes DB")
     if args.mode == "import" and args.results is None: parser.error("--results is required")
     from qdrant_client import QdrantClient
-    client = QdrantClient(url=args.url, timeout=30)
+    client = QdrantClient(url=args.url, timeout=CLIENT_TIMEOUT_SECONDS)
     try:
         if args.mode == "export": result = export_package(client, args.package)
         elif args.execute:

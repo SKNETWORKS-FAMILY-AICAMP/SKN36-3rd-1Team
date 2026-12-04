@@ -6,7 +6,9 @@
 #   2) docker compose up -d
 #   3) Neo4j Browser: http://localhost:7474 / Qdrant Dashboard: http://localhost:6333/dashboard
 #
-# 이미지 버전은 재현성을 위해 고정했다. 버전 변경은 DB 담당 확정 후 반영한다 (PRD D-02).
+# 이미지 태그: Qdrant는 패치 버전까지 고정(v1.12.4)했다. Neo4j의 5.26-community는 5.26 계열 태그라
+# 다시 받으면 패치 버전이 바뀔 수 있다(완전 고정이 필요하면 패치 버전이나 digest로 지정). 버전 변경은 DB 담당 확정 후 반영한다 (PRD D-02).
+# container_name의 lifepolicy-*는 서비스명이 SSOK로 바뀌기 전 이름이다. 이미 만든 컨테이너·볼륨과의 호환을 위해 그대로 둔다.
 
 services:
   neo4j:

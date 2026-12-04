@@ -28,6 +28,8 @@ from database import handoff_data as hd  # noqa: E402
 from database import retrieval_eval as rv  # noqa: E402
 from database import retrieval_run as rr  # noqa: E402
 from database.qdrant import store  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/unit 공용 가드(legacy_dataset_gate) import용
+from legacy_dataset_gate import legacy_dataset_only  # noqa: E402  (v1.3.2 실데이터 테스트는 data/handoff에서만)
 
 
 def setUpModule():
@@ -41,6 +43,7 @@ def _onehot(index: int) -> list[float]:
     return vector
 
 
+@legacy_dataset_only
 class TestFrozenSet(unittest.TestCase):
     def test_loads_real_frozen_set(self):
         questions, freeze = rr.load_frozen_questions()
@@ -61,6 +64,7 @@ class TestFrozenSet(unittest.TestCase):
                 rr.load_frozen_questions(target)
 
 
+@legacy_dataset_only
 class TestEvaluateCollection(unittest.TestCase):
     """실제 B3 청크 일부를 one-hot 벡터로 넣어, 질문 벡터가 어느 청크를 가리키는지 정해 둔다 (sample_only 벡터)."""
 
@@ -118,6 +122,7 @@ class TestEvaluateCollection(unittest.TestCase):
         self.assertLessEqual(summary["overall"]["recall_at_3"], summary["overall"]["recall_at_5"])
 
 
+@legacy_dataset_only
 class TestRunEmbedsOnce(unittest.TestCase):
     def test_questions_embedded_once_and_reused(self):
         client = store.get_client(location=":memory:")
@@ -142,6 +147,7 @@ class TestRunEmbedsOnce(unittest.TestCase):
         json.dumps(output, ensure_ascii=False)                                 # 결과는 JSON으로 저장 가능
 
 
+@legacy_dataset_only
 class TestModelsAndInstruction(unittest.TestCase):
     """모델별 1회 임베딩, 질의 지시문 적용, 알 수 없는 지시문 거부"""
 
@@ -192,6 +198,31 @@ class TestModelsAndInstruction(unittest.TestCase):
         self.assertEqual(output["query"]["query_template_name"], "instruct_v1")
         with self.assertRaises(rr.EvalIntegrityError):
             self._run("unknown_template")
+
+
+class TestMainClosesClient(unittest.TestCase):
+    """회귀: CLI가 만든 Qdrant client를 닫지 않고 끝내던 문제 (정상·예외 모두 close)."""
+
+    def _patches(self, client, run_effect):
+        return (mock.patch.object(rr.store, "get_client", return_value=client),
+                mock.patch.multiple(rr.fi, get_config=mock.DEFAULT, config_model=mock.Mock(return_value=("sample", 4))),
+                mock.patch.object(rr.em, "make_ollama_embedder", return_value=object()),
+                mock.patch.object(rr, "run", side_effect=run_effect),
+                mock.patch("builtins.print"))
+
+    def test_client_closed_on_success_and_error(self):
+        output = {"results": {}, "query": {}, "git": {}}
+        for label, effect in (("정상", lambda *a, **k: output), ("예외", RuntimeError("가상 실패 (sample_only)"))):
+            with self.subTest(label):
+                client = mock.Mock()
+                patches = self._patches(client, effect)
+                with patches[0], patches[1], patches[2], patches[3], patches[4]:
+                    if label == "정상":
+                        self.assertEqual(rr.main(["--config", "A_B2"]), 0)
+                    else:
+                        with self.assertRaises(RuntimeError):
+                            rr.main(["--config", "A_B2"])
+                client.close.assert_called_once()
 
 
 if __name__ == "__main__":

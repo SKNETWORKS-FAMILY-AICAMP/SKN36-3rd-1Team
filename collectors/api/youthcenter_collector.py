@@ -29,16 +29,14 @@ import argparse
 import hashlib
 import json
 import logging
-import os
 import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(BASE_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _common import RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_run_log  # noqa: E402
+from _common import BASE_DIR, ERROR_TEXT_MAX_CHARS, RAW_ROOT, get_logger, http_get, load_env_value, mask_secrets, now_kst, write_processed_jsonl, write_run_log  # noqa: E402
 from collectors.preprocessing.application_urls import application_url_or_none
 
 PROCESSED_ROOT = BASE_DIR / "data" / "processed"
@@ -48,6 +46,10 @@ OUT_PROCESSED_JSONL = PROCESSED_ROOT / "youthcenter_policies.jsonl"
 OUT_CODE_JSON = METADATA_ROOT / "youthcenter_code_definitions.json"
 
 DEFAULT_API_URL = "https://www.youthcenter.go.kr/go/ythip/getPlcy"
+REQUEST_TIMEOUT_SECONDS = 45        # 응답 대기 시간 (접속 시간은 _common.CONNECT_TIMEOUT_SECONDS)
+LIST_PAGE_INTERVAL_SECONDS = 0.3    # 목록 페이지 요청 사이 대기
+DETAIL_INTERVAL_SECONDS = 0.2       # 상세 조회 요청 사이 대기
+LIST_SUCCESS_CODE = "200"           # 목록 응답의 정상 resultCode (실제 응답은 숫자 200)
 
 # 대표 정책(POL_004·005·009·010)과 같은 건으로 병합·연계한 온통청년 정책번호.
 # 근거: data/metadata/id_mapping.csv (중복 병합·근거 문서 연계 기록). 수집기는 이 4건에 verified를 주고
@@ -79,13 +81,25 @@ ZIP_CODE_TO_REGION = {
 }
 
 
-def load_code_definitions() -> Dict[str, Dict[str, Any]]:
-    """코드정의서 JSON을 로드하거나 기본 사전을 반환."""
-    if OUT_CODE_JSON.exists():
-        try:
-            return json.loads(OUT_CODE_JSON.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+def load_code_definitions(errors: Optional[List[str]] = None) -> Dict[str, Dict[str, Any]]:
+    """코드정의서 JSON을 로드한다. 파일이 없거나 읽지 못하면 빈 사전을 돌려준다.
+
+    읽기·해석에 실패하면 경고 로그를 남기고, errors 목록(수집 summary["errors"])을 주면 거기에도 기록한다.
+    코드정의서 없이 정제하면 코드값이 '미등록코드(...)'로 남기 때문에 조용히 넘기지 않는다.
+    """
+    if not OUT_CODE_JSON.exists():
+        return {}
+    try:
+        data = json.loads(OUT_CODE_JSON.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        message = f"코드정의서 {OUT_CODE_JSON.name} 읽기 실패({type(e).__name__}: {e}); 코드 라벨 없이 정제합니다"
+    else:
+        if isinstance(data, dict):
+            return data
+        message = f"코드정의서 {OUT_CODE_JSON.name} 형식 오류(객체가 아님: {type(data).__name__}); 코드 라벨 없이 정제합니다"
+    logging.getLogger("youthcenter").warning(message)
+    if errors is not None:
+        errors.append(message)
     return {}
 
 
@@ -236,8 +250,7 @@ def normalize_youthcenter_item(
 
     # 7. 신청 및 접수 정보
     aply_ymd = (item.get("aplyYmd") or "").strip()
-    biz_bgng = (item.get("bizPrdBgngYmd") or "").strip()
-    biz_end = (item.get("bizPrdEndYmd") or "").strip()
+    application_period = aply_ymd or "미확인"
     aply_method = (item.get("plcyAplyMthdCn") or item.get("plcyAplyMtdCn") or "").strip()
     sbmsn_dcmnt = (item.get("sbmsnDcmntCn") or "").strip()
     add_aply = (item.get("addAplyQlfcCndCn") or "").strip()
@@ -265,7 +278,7 @@ def normalize_youthcenter_item(
         f"- 특화요건: " + (", ".join(sbiz_labels) if sbiz_labels else "-"),
         f"[추가 신청자격조건]\n{add_aply}" if add_aply else "",
         f"[참여 제한대상]\n{ptcp_prp}" if ptcp_prp else "",
-        f"[신청기간 및 신청방법]\n- 신청기간: {aply_ymd or f'{biz_bgng} ~ {biz_end}'}\n- 신청방법: {aply_method or '공고문 참조'}",
+        f"[신청기간 및 신청방법]\n- 신청기간: {application_period}\n- 신청방법: {aply_method or '공고문 참조'}",
         f"[제출서류]\n{sbmsn_dcmnt}" if sbmsn_dcmnt else "",
         f"[신청 URL] {aply_url}" if aply_url else "",
         f"[출처 URL] {source_url}",
@@ -322,7 +335,7 @@ def normalize_youthcenter_item(
             "region_review_status": region_review_status,
             "needs_human_review": any("검토대상" in s for s in [age_review_status, income_review_status, marriage_review_status, region_review_status]),
         },
-        "application_period": aply_ymd or f"{biz_bgng} ~ {biz_end}".strip(" ~") or "상시/공고참조",
+        "application_period": application_period,
         "aplyYmd": aply_ymd,
         "application_method": aply_method or "온라인/방문 신청",
         "plcyAplyMthdCn": aply_method,
@@ -371,9 +384,24 @@ def fetch_youthcenter_api(
         params["plcyNo"] = plcy_no
 
     # 재시도 정책과 오류 문장의 인증키 가리기는 _common.http_get이 맡는다.
-    r = http_get(DEFAULT_API_URL, params, logger=logger or get_logger("youthcenter", [api_key]), timeout=45,
-                 user_agent="LifePolicyAI-YouthCenterCollector/2.0", allow_redirects=True)
+    r = http_get(DEFAULT_API_URL, params, logger=logger or get_logger("youthcenter", [api_key]),
+                 timeout=REQUEST_TIMEOUT_SECONDS, allow_redirects=True)
     return r.json()
+
+
+def list_response_problem(data: Any) -> Optional[str]:
+    """목록 응답이 정상이면 None, 아니면 그 이유.
+
+    API는 오류도 HTTP 200으로 돌려줄 수 있다. resultCode를 보지 않으면 오류 응답을
+    "더 받을 목록 없음"으로 읽어 일부만 받은 결과를 정상 수집으로 저장하게 된다.
+    """
+    if not isinstance(data, dict):
+        return "JSON 객체가 아님"
+    if str(data.get("resultCode")) != LIST_SUCCESS_CODE:
+        return f"resultCode={data.get('resultCode')} resultMessage={data.get('resultMessage')}"
+    if not isinstance(data.get("result"), dict):
+        return "result 없음"
+    return None
 
 
 def run_collection(
@@ -410,7 +438,7 @@ def run_collection(
     raw_items_dir.mkdir(parents=True, exist_ok=True)
     PROCESSED_ROOT.mkdir(parents=True, exist_ok=True)
 
-    code_defs = load_code_definitions()
+    code_defs = load_code_definitions(summary["errors"])
     logger.info("Loaded %d code definition categories", len(code_defs))
 
     # 1. 목록 수집 (pageType=1)
@@ -421,25 +449,46 @@ def run_collection(
     raw_item_pages: List[str] = []
     seen_plcy_nos: Set[str] = set()
     page = 1
+    expected_total: Optional[int] = None   # 첫 응답의 result.pagging.totCount
+    reached_end = False                    # 빈 페이지·짧은 페이지로 목록 끝에 닿았는지 (max_pages로 멈추면 False)
 
     while not (max_pages and page > max_pages):
         cache_path = raw_api_dir / f"page_{page:04d}.json"
-        data: Dict[str, Any]
+        data: Optional[Dict[str, Any]] = None
         if use_cache and cache_path.exists():
-            data = json.loads(cache_path.read_text(encoding="utf-8"))
-        else:
+            try:
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            except ValueError:
+                cached = None
+            # 예전에 저장된 오류 응답·깨진 캐시는 쓰지 않고 다시 요청한다.
+            if list_response_problem(cached) is None:
+                data = cached
+            else:
+                logger.warning("Cached %s is not a valid list response. Fetching again.", cache_path.name)
+        if data is None:
             try:
                 data = fetch_youthcenter_api(page_type="1", page_num=page, page_size=page_size, key=key, logger=logger)
-                cache_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-                time.sleep(0.3)
+                time.sleep(LIST_PAGE_INTERVAL_SECONDS)
             except Exception as e:
                 summary["errors"].append(mask_secrets(f"Page {page} error: {e}", key))
                 logger.error("Page %d fetch failed: %s", page, e)
                 break
+            problem = list_response_problem(data)
+            if problem:
+                # 오류 응답은 캐시하지 않는다. 남기면 다음 실행도 같은 페이지에서 끊긴다.
+                error = mask_secrets(f"Page {page} error response: {problem}", key)[:ERROR_TEXT_MAX_CHARS]
+                summary["errors"].append(error)
+                logger.error("%s", error)
+                break
+            cache_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-        res_obj = data.get("result", {})
-        items = res_obj.get("youthPolicyList", [])
+        res_obj = data["result"]
+        if expected_total is None:
+            total = (res_obj.get("pagging") or {}).get("totCount")
+            expected_total = total if isinstance(total, int) else None
+        items = res_obj.get("youthPolicyList") or []
         if not items:
+            reached_end = True
             break
 
         all_raw_items.extend(items)
@@ -455,8 +504,17 @@ def run_collection(
 
         logger.info("Page %d: %d items (cumulative: %d)", page, len(items), len(all_raw_items))
         if len(items) < page_size:
+            reached_end = True
             break
         page += 1
+
+    # 목록 끝에 닿았는데 받은 건수가 API가 알려 준 전체 건수보다 적거나 0건이면 일부만 받은 것이다.
+    # errors에 남겨야 write_processed_jsonl이 기존 정제 파일을 덮어쓰지 않는다.
+    if reached_end and expected_total is not None and len(all_raw_items) < expected_total:
+        summary["errors"].append(f"List ended early: collected {len(all_raw_items)} of totCount {expected_total}")
+    elif reached_end and not all_raw_items:
+        summary["errors"].append("List is empty: collected 0 records")
+    summary["expected_total_count"] = expected_total
 
     summary["total_records_collected"] = len(all_raw_items)
     summary["unique_plcy_no_count"] = len(seen_plcy_nos)
@@ -470,7 +528,7 @@ def run_collection(
                 d_resp = fetch_youthcenter_api(page_type="2", plcy_no=pno, key=key, logger=logger)
                 if d_resp.get("result", {}).get("youthPolicyList"):
                     det_ok += 1
-                time.sleep(0.2)
+                time.sleep(DETAIL_INTERVAL_SECONDS)
             except Exception as e:
                 summary["errors"].append(mask_secrets(f"Detail fetch {pno}: {e}", key))
         summary["detail_fetch_success_count"] = det_ok
@@ -546,9 +604,8 @@ def run_collection(
             (raw_items_dir / f"{pno}.json").write_text(json.dumps(it, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # 4. JSONL 파일 저장
-    with open(OUT_PROCESSED_JSONL, "w", encoding="utf-8") as f:
-        for r in refined_records:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    # 수집 오류가 있으면 기존 정제 파일을 덮어쓰지 않는다(_common.write_processed_jsonl).
+    written_path = write_processed_jsonl(OUT_PROCESSED_JSONL, refined_records, summary, logger)
 
     summary["refined_jsonl_written"] = len(refined_records)
     summary["field_missing_rates"] = {
@@ -571,7 +628,7 @@ def run_collection(
     summary["finished_at"] = now_kst()
     write_run_log("youthcenter", summary)
 
-    logger.info("YouthCenter collection complete: %d records written to %s", len(refined_records), OUT_PROCESSED_JSONL)
+    logger.info("YouthCenter collection complete: %d records written to %s", len(refined_records), written_path)
     return summary
 
 

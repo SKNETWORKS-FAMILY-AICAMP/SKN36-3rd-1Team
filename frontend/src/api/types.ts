@@ -3,7 +3,7 @@
  *
  * PRD §8.1·D-07의 전달 항목(answer, citations, status, follow_up_question, error)과
  * 조건 확인 결과(충족·불일치·미확인, 이유, 부족 항목, 모집 상태)를 담는다.
- * 기준: docs/api/ask_contract.md v1.1.
+ * 기준: docs/api/ask_contract.md(최신 버전, 2026-11-29 기준 v1.16). 필드별 도입 버전은 각 주석의 (v1.x) 표시를 본다.
  * 백엔드 backend/api/schemas.py와 필드 이름·값이 같다. 계약이 바뀌면 이 파일부터 맞춘다. JSON 필드는 snake_case.
  */
 
@@ -12,6 +12,11 @@ export interface UserProfile {
   age: number | null;
   region: string; // '' = 미입력. 시·도 약칭(서울, 경기 …)
   income: number | null; // 연 소득, 만 원 단위. 화면에는 표시만 하고 판정은 백엔드가 한다
+  /**
+   * 자녀 월령(개월), ask_contract v1.8(#39). 신청 여부를 확인하려는 자녀 한 명의 값이다.
+   * 신청자 나이(age)와 별개이며 서로 바꿔 쓰지 않는다. null·생략 = 미입력, 0은 유효한 값이다.
+   */
+  child_age_months?: number | null;
 }
 
 export interface ChatTurnMessage {
@@ -20,6 +25,7 @@ export interface ChatTurnMessage {
 }
 
 export interface AskRequest {
+  selected_policy_id?: string | null;
   question: string;
   profile: UserProfile;
   /** 이어지는 대화를 위해 앞선 질문·답변을 함께 보낸다 (최근 HISTORY_MAX_ITEMS개까지). */
@@ -42,6 +48,11 @@ export interface ConditionResult {
   label: string; // 화면 표시 이름: 나이, 지역, 소득
   reason: string;
   status: ConditionStatus;
+  /**
+   * 사유 종류 코드(계약 v1.18 §8.3). 화면이 구분하는 사유(config/checkerReasons CHECKER_REASON_CODE)에만 값이 있다.
+   * null·생략이면 옛 서버·예시 응답일 수 있어 화면은 사유 문장 비교로 판단한다(fallback).
+   */
+  reason_code?: string | null;
 }
 
 /** 정책 원문의 [문의처] 항목 하나. phone은 항상 깨끗한 전화번호 형식이 아닐 수 있다(예: "각 기관 120 센터"). */
@@ -68,7 +79,34 @@ export interface OfficialRequirement {
   chunk_id?: string | null;
 }
 
+export interface SourceExcerpt {
+  text: string;
+  document_id: string;
+  chunk_id: string;
+  source_url: string;
+}
+
+/** [지원대상]·[선정기준] 원문 블록 발췌(#107). 검수된 공식 기준이나 개인 자격 확정으로 해석하지 않는다. */
+export interface RequirementExcerpt extends SourceExcerpt {
+  label: string;
+}
+
+export interface ApplicationSchedule {
+  evaluated_on: string;
+  start_date: string | null;
+  end_date: string | null;
+  is_ongoing: boolean;
+  days_to_start: number | null;
+  days_to_end: number | null;
+  /** v1.13: 접수 중·상시 아님·마감까지 7일 이하. 서버(Checker)가 계산한다. */
+  closing_soon?: boolean;
+}
+
 export interface PolicyCheck {
+  required_documents?: SourceExcerpt[] | null;
+  application_schedule?: ApplicationSchedule | null;
+  /** v1.13: 마감순 정렬 순위(0 마감일 있는 접수 중, 1 예정, 2 상시 등 접수 중, 3 미확인, 4 마감). 서버가 계산한다. */
+  deadline_rank?: number | null;
   policy_id: string;
   policy_name: string;
   agency: string;
@@ -79,10 +117,25 @@ export interface PolicyCheck {
   official_apply_url: string | null;
   /** 원문에 [문의처]가 없으면 null(빈 배열이 아니다). */
   contacts?: Contact[] | null;
-  /** #78 구현 전까지는 항상 null(#77 계약 자리 예약). */
+  /** Checker가 확정한 제외 사유. 이 응답에서 확정된 사유가 없으면 null/생략. */
   exclusion_reasons?: ExclusionReason[] | null;
-  /** #76-A 구현 전까지는 항상 null(#77 계약 자리 예약). */
+  /** 같은 정책의 지원대상·선정기준 원문 발췌가 있을 때만 제공. 없으면 null/생략. */
+  requirement_excerpts?: RequirementExcerpt[] | null;
+  /** 같은 정책의 채택 근거에서 확인한 공식 기준. 확인 가능한 기준이 없으면 null/생략. */
   official_requirements?: OfficialRequirement[] | null;
+}
+
+export interface PolicyListResponse {
+  items: (Omit<PolicyCheck, 'conditions'> & { regions: string[]; categories: string[] })[];
+  total: number;
+  offset: number;
+  limit: number;
+  dataset_version: string;
+  manifest_sha256: string;
+  evaluated_on: string;
+  source_kind: 'release_files';
+  regions: string[];
+  categories: string[];
 }
 
 export interface Citation {
@@ -105,14 +158,20 @@ export interface FollowUp {
   field?: string | null; // ask_info일 때: age | region | income
 }
 
+/** notice 종류(계약 v1.13). 화면은 문장 대신 이 값으로 안내를 알아본다. 예전 응답·예시 응답에는 없을 수 있다. */
+export type NoticeCode = 'unknown_region' | 'condition_hold' | 'answer_aligned';
+
 export interface Notice {
   kind: 'info' | 'warn';
   title: string;
   text: string;
+  code?: NoticeCode | null;
 }
 
 /**
- * answered: 출처 검증을 통과한 답변 / no_evidence: 근거 없음(서버가 LLM 없이 정한 문장) / info: 근거가 부족해 안내만
+ * answered: 출처 검증을 통과한 답변 / info: 근거가 부족해 안내만
+ * no_evidence: 근거 없음. 검색 결과가 없으면 서버 고정 문장이고, #180 이후로는 LLM이 no_evidence를 고르고
+ *   직접 쓴 본문(인용 없음)을 돌려주기도 한다(backend/llm/generator.py). 어느 쪽이든 화면은 answer 대신 고정 안내(NO_EVIDENCE_GUIDE)를 쓴다.
  * 화면은 answered의 answer를 답변 본문으로, info의 answer는 안내 상자 아래 근거 설명으로 보여 준다 (lib/answerView.ts, TurnView).
  */
 export type AnswerStatus = 'answered' | 'no_evidence' | 'info';

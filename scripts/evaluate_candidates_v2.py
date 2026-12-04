@@ -13,7 +13,6 @@ SSOK — 후보 정책 전수 평가 및 증분 선별 v2 스크립트
 3. 충돌 없는 신규 ID 발급: 기존 237개 policy_id 및 official_id 대조 후 미충돌 건에만 ID 발급
 """
 
-import sys
 import re
 import json
 import argparse

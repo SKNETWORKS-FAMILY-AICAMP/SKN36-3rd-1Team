@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from database import chunking
+from database.timezones import KST  # 프로젝트 공통 KST(database 쪽에 두어 backend를 거꾸로 import하지 않음)
 from database import embedding as em
 from database import handoff_data
 from database import llm_chunking
@@ -43,13 +44,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 C1_PROPOSALS_DIR = PROJECT_ROOT / "docs" / "development" / "experiments" / "desktop_20261106"
 RECORD_DIR = PROJECT_ROOT / "docs" / "development" / "experiments" / "full_index_20261106"
 
-EMBEDDING_MODEL = "qwen3-embedding:0.6b"
+EMBEDDING_MODEL = em.DEFAULT_EMBEDDING_MODEL         # "qwen3-embedding:0.6b" (embedding 한 곳에서 관리)
 EMBEDDING_DIM = 1024
 DISTANCE = "Cosine"
 EMBEDDING_INPUT_RULE = "policy_section_body_v2"
 QUERY_TEMPLATE = None                               # 질의 지시문 없음 (검색 단계에서 사용)
 C1_DOCUMENTS = ("DOC_LH_001", "DOC_NHUF_003", "DOC_NHUF_005")
-PROTECTED_COLLECTIONS = ("exp_b2_qwen3emb06b_v1",)  # 기존 107 point 기준선 (이 모듈은 절대 쓰지 않는다)
+# 기존 107 point 기준선 실험 컬렉션 (이 모듈은 절대 쓰지 않는다). hybrid_search가 이 이름을 가져다 쓴다.
+LEGACY_EXPERIMENT_COLLECTION = "exp_b2_qwen3emb06b_v1"
+PROTECTED_COLLECTIONS = (LEGACY_EXPERIMENT_COLLECTION,)
 
 FULL_INDEX_CONFIGS: dict[str, dict[str, Any]] = {
     "A_B2": {"collection": "exp_b2_qwen3emb06b_full_v1", "strategy": "B2", "expected_chunks": 1081},
@@ -60,17 +63,17 @@ FULL_INDEX_CONFIGS: dict[str, dict[str, Any]] = {
     "A_B2_4B": {"collection": "exp_b2_qwen3emb4b_full_v1", "strategy": "B2", "expected_chunks": 1081,
                 "model": "qwen3-embedding:4b", "dim": 2560},
     # 승인된 v1.4.0 릴리스(data/releases/v1.4.0-candidate, PR #16·#17). 본문·문서별 메타데이터는 release_adapter.
-    # 청크 수는 2026-11-07 DB 없는 dry-run 실측. 새 컬렉션에만 쓴다 (기존 컬렉션 보호).
-    "A_B2_V140": {"collection": "exp_b2_qwen3emb06b_v140_v1", "strategy": "B2", "expected_chunks": 1138,
-                  "dataset": "1.4.0-candidate"},
-    "B_B3_V140": {"collection": "exp_b3_qwen3emb06b_v140_v1", "strategy": "B3", "expected_chunks": 1220,
-                  "dataset": "1.4.0-candidate"},
-    "A_B2_4B_V140": {"collection": "exp_b2_qwen3emb4b_v140_v1", "strategy": "B2", "expected_chunks": 1138,
-                     "dataset": "1.4.0-candidate", "model": "qwen3-embedding:4b", "dim": 2560},
+    # 검색 근거를 변경하면 새 DB에서 청크를 다시 집계하고 검증한다.
+    "A_B2_V140": {"collection": "exp_b2_qwen3emb06b_v140_v1", "strategy": "B2", "expected_chunks": 1249,
+                  "dataset": handoff_data.RELEASE_V140_VERSION},
+    "B_B3_V140": {"collection": "exp_b3_qwen3emb06b_v140_v1", "strategy": "B3", "expected_chunks": 1338,
+                  "dataset": handoff_data.RELEASE_V140_VERSION},
+    "A_B2_4B_V140": {"collection": "exp_b2_qwen3emb4b_v140_v1", "strategy": "B2", "expected_chunks": 1249,
+                     "dataset": handoff_data.RELEASE_V140_VERSION, "model": "qwen3-embedding:4b", "dim": 2560},
 }
 # 구성에 model·dim이 없으면 기본값(0.6B, 1024)을 쓴다 → 기존 구성 3개의 동작·기록은 그대로다
 # 구성에 dataset이 없으면 v1.3.2 인계 패키지 전용이다.
-DEFAULT_DATASET_VERSION = "1.3.2"
+DEFAULT_DATASET_VERSION = handoff_data.LEGACY_DATASET_VERSION   # "1.3.2"
 MANIFEST_EQUIVALENCE_PATH = PROJECT_ROOT / "database" / "data_quality" / "manifest_equivalence.json"
 
 
@@ -177,7 +180,7 @@ def make_run_info(name: str, run_id: str | None = None) -> dict[str, Any]:
     model, dim = config_model(get_config(name))
     return {"embedding_model": model, "embedding_dim": dim,
             "embedding_input_rule": EMBEDDING_INPUT_RULE,
-            "index_run_id": run_id or f"RUN_FULL_{name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"}
+            "index_run_id": run_id or f"RUN_FULL_{name}_{datetime.now(KST).strftime('%Y%m%d_%H%M%S')}"}
 
 
 def expected_payload_identity(chunk: dict[str, Any], content_hash: str, model: str = EMBEDDING_MODEL,
@@ -345,21 +348,27 @@ def execute_full_index(name: str, *, client, embedder, documents: list[dict[str,
             "upsert_seconds": round(upsert_seconds, 3), "verification": verification}
 
 
-def verify_full_index(name: str, *, client, chunks: list[dict[str, Any]], documents: list[dict[str, Any]]) -> dict[str, Any]:
-    """적재 결과 검증 (읽기 전용): 건수·id 집합·payload(원문 슬라이스·위치·해시·모델·규칙)·문서/정책 포함."""
+def verify_full_index(name: str, *, client, chunks: list[dict[str, Any]], documents: list[dict[str, Any]],
+                      collection: str | None = None) -> dict[str, Any]:
+    """적재 결과 검증 (읽기 전용): 건수·id 집합·payload(원문 슬라이스·위치·해시·모델·규칙)·문서/정책 포함.
+
+    collection: 검증할 실제 컬렉션 이름. 기본(None)은 구성의 정식 이름이다. r3 복원은 alias 공개 전에
+    임시 컬렉션을 넘긴다. 이름만 바뀌고 검증 항목·통과 기준은 같다.
+    """
     config = get_config(name)
+    target = config["collection"] if collection is None else collection
     content_hashes = {document["document_id"]: document["content_hash"] for document in documents}
     by_id = documents_by_id(documents)
     model, dim = config_model(config)
-    inspection = inspect_collection(client, config["collection"], chunks, content_hashes, model, dim)
-    payloads = _retrieve_payloads(client, config["collection"], [chunk["point_id"] for chunk in chunks])
+    inspection = inspect_collection(client, target, chunks, content_hashes, model, dim)
+    payloads = _retrieve_payloads(client, target, [chunk["point_id"] for chunk in chunks])
     slice_mismatch = sum(1 for payload in payloads.values()
                          if by_id[payload["document_id"]]["text"][payload["char_start"]:payload["char_end"]] != payload.get("text"))
     documents_present = {payload["document_id"] for payload in payloads.values()}
     policies_present = {payload["policy_id"] for payload in payloads.values()}
-    count = store.count_points(client, config["collection"])
+    count = store.count_points(client, target)
     result = {"state": inspection["state"], "count": count, "expected": len(chunks),
-              "id_set_equal": store.list_point_ids(client, config["collection"]) == {c["point_id"] for c in chunks},
+              "id_set_equal": store.list_point_ids(client, target) == {c["point_id"] for c in chunks},
               "payload_slice_mismatch": slice_mismatch,
               "missing_documents": sorted({d["document_id"] for d in documents} - documents_present),
               "missing_policies": sorted({d["policy_id"] for d in documents} - policies_present),
@@ -388,29 +397,36 @@ def main(argv: list[str] | None = None) -> int:
     policy_metadata = handoff_data.load_payload_metadata()
     client = None if args.no_db else store.get_client()
     outputs = []
-    for name in args.config:
-        plan = plan_full_index(name, documents=documents, policy_metadata=policy_metadata, client=client)
-        output: dict[str, Any] = {"mode": "dry-run", "plan": plan, "created_at": datetime.now().astimezone().isoformat(timespec="seconds")}
-        if args.execute:
-            if not args.confirm_write:
-                raise FullIndexError("--execute 에는 --confirm-write 가 함께 필요합니다.")
-            if not plan["ready"]:
-                raise FullIndexError(f"{name} 계획 검사 실패 → 쓰지 않음")
-            model, dim = config_model(get_config(name))
-            metrics: list[dict[str, Any]] = []
-            embedder = em.make_ollama_embedder(model=model, expected_dim=dim, metrics_sink=metrics)
-            output = {"mode": "execute", "plan": plan,
-                      "result": execute_full_index(name, client=client, embedder=embedder, documents=documents,
-                                                   policy_metadata=policy_metadata, confirm_write=True),
-                      "ollama_metrics": em.summarize_ollama_metrics(metrics),
-                      "git": git_state(), "created_at": output["created_at"]}
-        outputs.append(output)
-        if args.record:
-            RECORD_DIR.mkdir(parents=True, exist_ok=True)
-            (RECORD_DIR / f"{output['mode']}_{name}.json").write_text(json.dumps(output, ensure_ascii=False, indent=2),
-                                                                     encoding="utf-8")
+    try:   # 만든 client는 정상·예외 모두 닫는다 (CODING_STYLE §3)
+        for name in args.config:
+            plan = plan_full_index(name, documents=documents, policy_metadata=policy_metadata, client=client)
+            output: dict[str, Any] = {"mode": "dry-run", "plan": plan, "created_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+            if args.execute:
+                if not args.confirm_write:
+                    raise FullIndexError("--execute 에는 --confirm-write 가 함께 필요합니다.")
+                if not plan["ready"]:
+                    raise FullIndexError(f"{name} 계획 검사 실패 → 쓰지 않음")
+                model, dim = config_model(get_config(name))
+                metrics: list[dict[str, Any]] = []
+                embedder = em.make_ollama_embedder(model=model, expected_dim=dim, metrics_sink=metrics)
+                output = {"mode": "execute", "plan": plan,
+                          "result": execute_full_index(name, client=client, embedder=embedder, documents=documents,
+                                                       policy_metadata=policy_metadata, confirm_write=True),
+                          "ollama_metrics": em.summarize_ollama_metrics(metrics),
+                          "git": git_state(), "created_at": output["created_at"]}
+            outputs.append(output)
+            if args.record:
+                RECORD_DIR.mkdir(parents=True, exist_ok=True)
+                (RECORD_DIR / f"{output['mode']}_{name}.json").write_text(json.dumps(output, ensure_ascii=False, indent=2),
+                                                                         encoding="utf-8")
+    finally:
+        if client is not None:
+            client.close()
     print(json.dumps(outputs, ensure_ascii=False, indent=2))
-    return 0
+    # 쓰기 뒤 검증(verification.passed)이 실패하면 종료 코드 1. 0으로 끝내면 자동화가 색인 완료로 본다(#204).
+    failed = [output["result"]["config"] for output in outputs
+              if output["mode"] == "execute" and not output["result"]["verification"].get("passed")]
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

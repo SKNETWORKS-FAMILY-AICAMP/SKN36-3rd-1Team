@@ -7,8 +7,8 @@ data/handoff/ 내의 모든 노드, 관계, 청크, 메타데이터, 보안, 참
 - P0 DDL 파싱 무결성 (13개 DDL 전수 추출 및 첫번째 Policy 제약조건 보존 확인)
 - 실서버 미기동 시 NOT_TESTED 명시
 """
-import os
 import json
+import sys
 import uuid
 import hashlib
 import re
@@ -21,7 +21,7 @@ QDRANT_DIR = HANDOFF_DIR / "qdrant"
 
 def run_handoff_verification():
     print("=" * 70)
-    print("      LifePolicy AI STEP 3 최종 인계 패키지(data/handoff) 전수 품질 검증")
+    print("      SSOK STEP 3 최종 인계 패키지(data/handoff) 전수 품질 검증")
     print("=" * 70)
     
     errors = []
@@ -279,5 +279,10 @@ def run_handoff_verification():
     
     return passed
 
+def main() -> int:
+    """검증 결과를 종료 코드로 돌려준다. 실패를 0으로 끝내면 자동화(CI·복원 스크립트)가 통과로 본다."""
+    return 0 if run_handoff_verification() else 1
+
+
 if __name__ == "__main__":
-    run_handoff_verification()
+    sys.exit(main())

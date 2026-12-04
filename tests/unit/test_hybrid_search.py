@@ -738,6 +738,10 @@ class TestTimeoutsAndErrorClassification(unittest.TestCase):
             hs.make_qdrant_client(timeout=3)
         self.assertEqual(captured["timeout"], 3)
         self.assertEqual(hs.QDRANT_TIMEOUT_SECONDS, 10)
+        self.assertIs(hs.QDRANT_TIMEOUT_SECONDS, store.QDRANT_TIMEOUT_SECONDS)   # 한 곳(store)에서 관리
+        with mock.patch.object(store, "get_client", return_value="sample_client") as make:
+            self.assertEqual(hs.make_qdrant_client(), "sample_client")   # 생성은 store.get_client 한 곳
+        make.assert_called_once_with(timeout=10)
         with mock.patch.object(store, "resolve_connection_settings",
                                side_effect=store.ConnectionSettingsError("QDRANT_URL 누락 (sample_only)")):
             with self.assertRaises(hs.HybridSearchBackendError) as context:
@@ -859,6 +863,32 @@ class TestNeo4jTimeoutsAndErrors(unittest.TestCase):
             text = hs._safe_message(RuntimeError("key=sample_only_api_key url=http://user:pw@127.0.0.1:6333/x"))
         self.assertNotIn("sample_only_api_key", text)
         self.assertNotIn("user:pw", text)
+
+    def test_safe_message_redacts_url_encoded_secrets(self):
+        """회귀: 특수문자가 든 비밀값이 URL 인코딩(quote·quote_plus)된 채 메시지에 실려도 가린다 (가상 값)."""
+        from urllib.parse import quote, quote_plus
+        password, api_key = "sample pw/+&=1", "sample_only key+/="
+        env = {"NEO4J_PASSWORD": password, "QDRANT_API_KEY": api_key}
+        forms = {"원문": lambda v: v, "quote": lambda v: quote(v, safe=""), "quote_plus": lambda v: quote_plus(v, safe=""),
+                 "quote_기본": quote, "quote_plus_기본": quote_plus}
+        for label, encode in forms.items():
+            for value in (password, api_key):
+                with self.subTest(form=label, value=value), mock.patch.dict("os.environ", env):
+                    encoded = encode(value)
+                    text = hs._safe_message(RuntimeError(f"GET http://127.0.0.1:6333/x?api_key={encoded}&k=1 실패"))
+                    self.assertNotIn(encoded, text)
+                    self.assertIn("***", text)
+                    self.assertIn("&k=1 실패", text)   # 비밀값 밖의 진단 정보는 그대로 둔다
+
+    def test_safe_message_does_not_redact_unrelated_text(self):
+        """오탐 방지: 비밀값과 다른 문자열·4자 미만 비밀값·비어 있는 환경 변수는 메시지를 바꾸지 않는다."""
+        message = "ConnectionError: http://127.0.0.1:6333/collections/sample_only 응답 없음 (pw 확인)"
+        cases = [{"NEO4J_PASSWORD": "different_sample", "QDRANT_API_KEY": "another_sample"},
+                 {"NEO4J_PASSWORD": "pw", "QDRANT_API_KEY": "abc"},
+                 {"NEO4J_PASSWORD": "", "QDRANT_API_KEY": ""}]
+        for env in cases:
+            with self.subTest(env=env), mock.patch.dict("os.environ", env):
+                self.assertEqual(hs._safe_message(RuntimeError(message)), f"RuntimeError: {message}")
 
 
 # ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@
  */
 import type { AskRequest, AskResponse, ConditionResult, FollowUp, PolicyCheck, UserProfile } from '../api/types';
 import { CATEGORIES } from '../config/categories';
+import { CHECKER_REASON, CHECKER_REASON_CODE } from '../config/checkerReasons';
 import { PERSONAS } from '../config/personas';
 import { andGroupResult } from '../lib/conditionGroups';
 
@@ -58,7 +59,8 @@ function samplePolicy(p: UserProfile): PolicyCheck {
   const conditions: ConditionResult[] = [
     p.age != null
       ? { field: 'age', label: '나이', reason: `입력 ${p.age}세 · 예시 기준 만 19~34세`, status: p.age >= 19 && p.age <= 34 ? 'eligible' : 'ineligible' }
-      : { field: 'age', label: '나이', reason: '나이를 알려 주시면 비교할게요', status: 'needs_check' },
+      // 실제 Checker처럼 나이 미입력 사유에 사유 코드를 붙인다(계약 v1.18). 화면은 코드로 '만 나이를 알려 주세요'를 보여 준다.
+      : { field: 'age', label: '나이', reason: CHECKER_REASON.missingAge, status: 'needs_check', reason_code: CHECKER_REASON_CODE.missingAge },
     p.region
       ? { field: 'region', label: '지역', reason: `입력 ${p.region} · 예시 기준 전국`, status: 'eligible' }
       : { field: 'region', label: '지역', reason: '지역을 알려 주시면 비교할게요', status: 'needs_check' },
@@ -93,7 +95,7 @@ function build(ex: Example, profile: UserProfile, answer = ex.answer): AskRespon
   };
 }
 
-/** 대표 상황 카드(config/personas)의 질문은 같은 분야 예시 답변을 쓴다 */
+/** 대표 상황(config/personas)의 질문은 같은 분야 예시 답변을 쓴다 */
 const PERSONA_EXAMPLE: Record<string, string> = { job: 'work', newlywed: 'housing', parent: 'welfare' };
 const personaExampleKey = (q: string) => {
   const persona = PERSONAS.find((p) => p.question === q.trim());
@@ -105,9 +107,11 @@ const findExample = (q: string) => {
 };
 const failedOnce = new Set<string>();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** 예시 응답이 로딩 화면을 잠깐 보여 주도록 기다리는 시간(ms). 실제 서버 응답 시간과는 무관하다 */
+const MOCK_RESPONSE_DELAY_MS = 1100;
 
 export async function mockAsk(req: AskRequest): Promise<AskResponse> {
-  await wait(1100);
+  await wait(MOCK_RESPONSE_DELAY_MS);
 
   // 시연: 질문에 '오류'가 들어 있으면 처음 한 번은 실패한다 → '다시 시도'로 성공
   if (req.question.includes('오류') && !failedOnce.has(req.question)) {

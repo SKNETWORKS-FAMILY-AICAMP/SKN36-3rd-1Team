@@ -26,6 +26,7 @@ from collections import Counter
 from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import Any, Callable, Iterator
+from urllib.parse import quote, quote_plus
 
 import requests
 
@@ -38,12 +39,14 @@ from database import region_search as rs
 from database.chunking import make_point_id
 from database.neo4j import load_graph as lg
 from database.qdrant import store
+from database.eligibility_fields import STATIC_QUALITY_FLAGS_UNAVAILABLE
+from database.unknown_group_scope import income_only_unknown_under_and
 
 # ---------------------------------------------------------------------------
 # 1. 설정값
 # ---------------------------------------------------------------------------
 # 기존 107 point 실험 컬렉션 (문서 5개). 호환용: collection을 직접 지정하는 호출·교차 검증 기본값에만 쓴다.
-LEGACY_EXPERIMENT_COLLECTION = "exp_b2_qwen3emb06b_v1"
+LEGACY_EXPERIMENT_COLLECTION = fi.LEGACY_EXPERIMENT_COLLECTION   # "exp_b2_qwen3emb06b_v1" (full_index 한 곳에서 관리)
 DEFAULT_COLLECTION = LEGACY_EXPERIMENT_COLLECTION   # 이름 호환용 별칭 (검색 기본값은 DEFAULT_PROFILE)
 
 # ---- 검색 프로필 (2026-11-06) ----
@@ -88,12 +91,14 @@ ELIGIBILITY_NOTE = ("자격 충족 여부는 판정하지 않았다. condition_t
 
 # 타임아웃 기본값 (초). 근거: 2026-11-05 데스크톱 실측 — Qdrant 검색 0.003~0.03초, Neo4j 정책 문맥 0.007~0.27초,
 # Ollama 질의 임베딩은 모델이 메모리에 없으면 첫 로딩 최대 약 21초. 실측보다 넉넉하게 두되 무한 대기는 막는다.
-QDRANT_TIMEOUT_SECONDS = 10                 # QdrantClient(timeout=) — REST 요청 1건 (qdrant-client 기본값은 None)
+QDRANT_TIMEOUT_SECONDS = store.QDRANT_TIMEOUT_SECONDS   # QdrantClient(timeout=) — 값은 store 한 곳에서 관리 (10초)
 NEO4J_CONNECTION_TIMEOUT_SECONDS = 5.0      # 드라이버 connection_timeout (라이브러리 기본 30초)
 NEO4J_ACQUISITION_TIMEOUT_SECONDS = 10.0    # 드라이버 connection_acquisition_timeout (라이브러리 기본 60초)
 NEO4J_QUERY_TIMEOUT_SECONDS = 10.0          # 조회 트랜잭션 시간 제한 neo4j.Query(timeout=) (라이브러리 기본 없음)
 QUERY_EMBED_TIMEOUT_SECONDS = em.DEFAULT_TIMEOUT_SECONDS   # Ollama 질의 임베딩 (기존 기본 60초 그대로)
 MAX_RUNNER_NOTIFICATIONS = 1000             # 내부 읽기 실행기가 보관하는 Neo4j 알림 최대 개수 (오래된 것부터 버림)
+# 세션이 컬렉션 벡터 차원을 다시 조회하기 전까지 재사용하는 시간(초). 값 그대로(30초) — 검색마다 컬렉션 정보를 다시 부르지 않는다.
+VECTOR_SIZE_CACHE_SECONDS = 30
 
 # ---- 데이터 품질 경고 (결과의 순위·내용은 바꾸지 않고 표시만 한다) ----
 # 2026-11-05 조사(인수인계서 §12)에서 확인한 "의심 패턴". 자격 조건이 틀렸다고 확정하는 규칙이 아니다.
@@ -109,6 +114,8 @@ QUALITY_HOMELESS_PROMOTED = "SUSPECTED_HOMELESS_REQUIRED_WITH_HOUSEHOLD_OR"
 QUALITY_INCOME_ALL_BANDS = "SUSPECTED_INCOME_ALL_BANDS_OR"
 QUALITY_GRAPH_MISSING = "GRAPH_CONTEXT_MISSING"
 QUALITY_STRUCTURE_ISSUE = "CONDITION_STRUCTURE_ISSUE"
+# REQUIRES_CONDITION(평탄화 목록)에는 있는데 조건 트리에는 없는 조건. 트리만 평가하면 그 조건이 빠진 채 판정된다(#204).
+QUALITY_TREE_MISSING_REQUIRED = "CONDITION_TREE_MISSING_REQUIRED"
 # 2026-11-06 Neo4j 의미 점검 결과로 추가한 그래프 계산 경고 (모두 의심 후보, 확정 아님)
 QUALITY_EMPTY_NOT_GROUP = "EMPTY_NOT_GROUP"
 QUALITY_EMPTY_AND_GROUP = "EMPTY_AND_GROUP"
@@ -118,6 +125,10 @@ QUALITY_REGION_GRANULARITY = "SUSPECTED_REGION_GRANULARITY_LOST"
 QUALITY_REGION_DETAIL = "REGION_LIMITED_TO_MUNICIPALITY"
 QUALITY_SEARCH_REGION = "SEARCH_REGION_REQUIRES_REVIEW"
 QUALITY_REVIEW_STATUS_OVERCLAIM = "SUSPECTED_REVIEW_STATUS_OVERCLAIM"
+# 정적 품질 목록(data_quality_flags)을 적용하지 못함. 정책별 보류 신호가 빠졌으므로 전체 보류한다.
+QUALITY_STATIC_FLAGS_UNAVAILABLE = STATIC_QUALITY_FLAGS_UNAVAILABLE
+# 이 상태면 목록을 적용하지 못한 것. not_applicable(목록이 없는 데이터 버전)은 기존 동작 그대로 둔다.
+STATIC_FLAGS_UNAVAILABLE_STATUSES = ("stale", "missing")
 # 경고 코드별 메타: severity / evidence_level(근거 종류) / verification(검증 상태) / affects(판정 영향 항목)
 #   / blocks_auto_eligibility(자동 판정 보류 필요). 공식 원문 검증은 모두 하지 않았다.
 QUALITY_CODE_META: dict[str, dict[str, Any]] = {
@@ -134,6 +145,8 @@ QUALITY_CODE_META: dict[str, dict[str, Any]] = {
                                 "affects": ["all"], "blocks_auto_eligibility": True},
     "CONDITION_STRUCTURE_ISSUE": {"severity": "high", "evidence_level": "graph_structure", "verification": "suspected",
                                   "affects": ["all"], "blocks_auto_eligibility": True},
+    QUALITY_TREE_MISSING_REQUIRED: {"severity": "high", "evidence_level": "graph_structure", "verification": "suspected",
+                                    "affects": ["all"], "blocks_auto_eligibility": True},
     "EXTRACTED_NOT_VERIFIED": {"severity": "low", "evidence_level": "graph_metadata", "verification": "not_officially_checked",
                                "affects": [], "blocks_auto_eligibility": False},
     "SUSPECTED_HOMELESS_REQUIRED_WITH_HOUSEHOLD_OR": {"severity": "high", "evidence_level": "graph_pattern",
@@ -149,6 +162,9 @@ QUALITY_CODE_META: dict[str, dict[str, Any]] = {
                             "affects": ["region"], "blocks_auto_eligibility": True},
     QUALITY_REVIEW_STATUS_OVERCLAIM: {"severity": "low", "evidence_level": "graph_metadata", "verification": "suspected",
                                       "affects": [], "blocks_auto_eligibility": False},
+    QUALITY_STATIC_FLAGS_UNAVAILABLE: {"severity": "high", "evidence_level": "static_flags_status",
+                                       "verification": "not_applied", "affects": ["all"],
+                                       "blocks_auto_eligibility": True},
     # 정적 목록(data_quality_flags) 코드: 심각도·근거 수준은 목록 값을 그대로 쓴다
     "EMPLOYMENT_NOT_MODELED": {"affects": ["employment"], "blocks_auto_eligibility": True},
     "AGE_SOURCE_GRAPH_MISMATCH": {"affects": ["age"], "blocks_auto_eligibility": True},
@@ -203,13 +219,29 @@ _URL_USERINFO = re.compile(r"(?P<scheme>[a-z][a-z0-9+.-]*://)[^/@\s]+@", re.IGNO
 _SECRET_ENV_NAMES = ("NEO4J_PASSWORD", "QDRANT_API_KEY")
 
 
+_MIN_SECRET_CHARS = 4      # 이보다 짧은 값은 일반 글자와 겹쳐 오탐이 커서 가리지 않는다 (기존 값 그대로)
+
+
+def _secret_variants(value: str) -> list[str]:
+    """
+    비밀값의 원문·URL 인코딩(quote)·쿼리 인코딩(quote_plus) 형태. '/'를 그대로 두는 기본값(safe="/")과
+    모두 인코딩하는 safe="" 둘 다 넣는다. 긴 것부터 지워야 일부만 남지 않는다.
+    """
+    variants = {value, quote(value), quote(value, safe=""), quote_plus(value), quote_plus(value, safe="")}
+    return sorted(variants, key=len, reverse=True)
+
+
 def _safe_message(error: BaseException, limit: int = 300) -> str:
-    """예외 메시지에서 비밀값(.env의 비밀번호·API 키)과 URL 사용자 정보(user:pass@)를 지운다."""
+    """
+    예외 메시지에서 비밀값(.env의 비밀번호·API 키)과 URL 사용자 정보(user:pass@)를 지운다.
+    비밀값은 원문뿐 아니라 URL에 실려 인코딩된 형태(quote·quote_plus)도 함께 가린다 (CODING_STYLE §3).
+    """
     text = f"{type(error).__name__}: {error}"
     for name in _SECRET_ENV_NAMES:
         value = os.environ.get(name)
-        if value and len(value) >= 4:
-            text = text.replace(value, "***")
+        if value and len(value) >= _MIN_SECRET_CHARS:
+            for variant in _secret_variants(value):
+                text = text.replace(variant, "***")
     text = _URL_USERINFO.sub(r"\g<scheme>***@", text)
     return text if len(text) <= limit else text[:limit] + "…"
 
@@ -341,15 +373,11 @@ def make_qdrant_client(timeout: int = QDRANT_TIMEOUT_SECONDS):
     호출한 쪽이 close()해야 한다. 설정 누락은 HybridSearchBackendError(backend="qdrant", kind="config").
     """
     try:
-        from qdrant_client import QdrantClient
-    except ImportError as error:
-        raise HybridSearchBackendError("qdrant", "qdrant-client가 설치되어 있지 않음", "config") from error
-    try:
-        url, api_key = store.resolve_connection_settings()
+        return store.get_client(timeout=timeout)   # 생성 코드는 store.get_client 한 곳에만 둔다
     except store.ConnectionSettingsError as error:
         raise HybridSearchBackendError("qdrant", f"접속 설정 문제: {_safe_message(error)}", "config") from error
-    try:
-        return QdrantClient(url=url, api_key=api_key, timeout=timeout)
+    except ImportError as error:
+        raise HybridSearchBackendError("qdrant", "qdrant-client가 설치되어 있지 않음", "config") from error
     except Exception as error:
         converted = _qdrant_error(error)
         if converted is not None:
@@ -528,7 +556,7 @@ def search_policy_evidence(query: str, filters: dict[str, Any] | None = None, k:
       query          : 질문 문자열
       filters        : None 또는 {허용 필드: 값 | [값, ...]} (validate_filters 참고)
       k              : 돌려받을 청크 수 (1~MAX_K)
-      client         : QdrantClient (None이면 .env로 store.get_client())
+      client         : QdrantClient (None이면 .env로 make_qdrant_client() → store.get_client(timeout=…))
       profile        : 검색 프로필 이름 (기본 DEFAULT_PROFILE = 0.6B 전체 색인). resolve_search_settings 참고
       collection     : 직접 지정할 컬렉션 (주면 사용자 지정 방식, 기존 호출과 같음)
       embedder       : 문자열 목록 → 벡터 목록 함수 (None이면 프로필 모델 또는 Ollama qwen3-embedding:0.6b, batch 1)
@@ -912,8 +940,13 @@ def assess_policy_data_quality(context: dict[str, Any] | None,
     unknown_groups = sorted(set(eligibility.get("unknown_logic_groups") or []) |
                             {g["group_id"] for g in all_groups if g.get("logic") == "UNKNOWN" and g.get("group_id")})
     if unknown_groups:
+        # Narrow only when every UNKNOWN is an income-only descendant of AND.
+        # The income predicate itself is never automatically verified.
+        # Consumer validates this `affects` field together with full warnings
+        # and the original tree; it is not just a presentation annotation.
+        scope = ["income"] if income_only_unknown_under_and(eligibility) else ["all"]
         warnings.append({"code": QUALITY_UNKNOWN_CONDITION, "level": "caution",
-                         "group_ids": unknown_groups,
+                         "group_ids": unknown_groups, "affects": scope,
                          "message": DATA_QUALITY_NOTES["unknown"]})
     for group in all_groups:
         if group.get("logic") == "AND" and not group.get("conditions") and not group.get("groups"):
@@ -923,6 +956,13 @@ def assess_policy_data_quality(context: dict[str, Any] | None,
         warnings.append({"code": QUALITY_STRUCTURE_ISSUE, "level": "caution",
                          "issues": [issue.get("issue") for issue in eligibility["structure_issues"]],
                          "message": "조건 트리 구조 이상(순환·미조회 하위 그룹·소속 불일치 등) — 그래프 인계 데이터 확인 필요"})
+    # 트리에 없는 필수 조건이 있으면(관계 일부만 적재된 DB 등) 트리만으로 판정하지 않는다.
+    # 트리 쪽에만 조건이 더 있는 반대 방향(예: POL_005)은 판정을 빠뜨리지 않으므로 보류하지 않는다.
+    not_in_tree = sorted(set(eligibility.get("requires_condition_ids") or [])
+                         - set(eligibility.get("tree_condition_ids") or []))
+    if not_in_tree:
+        warnings.append({"code": QUALITY_TREE_MISSING_REQUIRED, "level": "caution", "condition_ids": not_in_tree,
+                         "message": "필수 조건(REQUIRES_CONDITION) 일부가 조건 트리에 없음 — 그래프 인계 데이터 확인 필요, 자동 판정 보류"})
 
     relationships = [rel for tree in trees for rel in _walk_relationships(tree)]
     for key, _relation in POLICY_NEIGHBOR_SPECS:
@@ -987,6 +1027,9 @@ def combine_policy_evidence(search_result: dict[str, Any], graph_context: dict[s
     contexts = graph_context.get("policies", {})
     static = dqf.load_flags()                     # manifest가 다르면 적용하지 않는다 (status=stale)
     static_status = dqf.status_summary(static)
+    # 목록을 적용하지 못하면 flags_by_policy가 비어 정책별 보류(연령 표기 오류 등)가 사라진다.
+    # 최상위 warnings 문자열만으로는 판정이 막히지 않으므로 정책마다 전체 보류 경고를 붙인다.
+    static_unavailable = static_status["status"] in STATIC_FLAGS_UNAVAILABLE_STATUSES
     grouped: dict[str, dict[str, Any]] = {}
     unlinked: list[dict[str, Any]] = []
     for hit in sorted(search_result.get("hits", []), key=lambda item: item["rank"]):
@@ -1015,6 +1058,14 @@ def combine_policy_evidence(search_result: dict[str, Any], graph_context: dict[s
             for hit in entry["evidence"]}
         entry["data_quality"] = assess_policy_data_quality(        # 추가 키 (기존 키·순서는 그대로)
             context, static["flags_by_policy"].get(entry["policy_id"]) if context is not None else None)
+        if static_unavailable and context is not None:
+            entry["data_quality"]["warnings"].append(_annotate({
+                "code": QUALITY_STATIC_FLAGS_UNAVAILABLE, "level": "caution",
+                "static_flags_status": static_status["status"],
+                "message": (f"정적 데이터 품질 목록 미적용({static_status['status']}): 이 정책의 원문·인계 대조 경고를 "
+                            "확인하지 못해 자동 판정 보류"),
+            }))
+            entry["data_quality"].update(_hold_summary(entry["data_quality"]["warnings"]))
         if search_result.get("region_search") is not None:
             matches = [hit["region_match"] for hit in entry["evidence"] if "region_match" in hit]
             entry["region_search"] = {
@@ -1175,7 +1226,7 @@ class HybridSearchSession:
         cached = self._vector_size_cache
         def refresh_vector_size() -> int:
             size = _collection_vector_size(client, collection)
-            self._vector_size_cache = (collection, time.monotonic() + 30, size)
+            self._vector_size_cache = (collection, time.monotonic() + VECTOR_SIZE_CACHE_SECONDS, size)
             return size
 
         cache_hit = cached is not None and cached[0] == collection and now < cached[1]

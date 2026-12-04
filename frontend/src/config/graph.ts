@@ -22,12 +22,12 @@ export const RELATIONSHIP_FILE = 'relationships.jsonl';
 
 /** 화면 표시 이름. 관계 지도 범례와 상세 정보에 쓴다 */
 export const KIND_LABEL: Record<NodeKind, string> = {
-  policy: '정책', organization: '소관 기관', region: '지역', target: '대상', lifestage: '생애단계',
+  policy: '정책', organization: '담당 기관', region: '지역', target: '대상', lifestage: '생애단계',
   category: '분야', document: '근거 문서', group: '자격 조건', condition: '조건',
 };
 
 export const RELATION_LABEL: Record<string, string> = {
-  ADMINISTERED_BY: '소관 기관', AVAILABLE_IN: '지원 지역', HAS_CATEGORY: '정책 분야', TARGETS: '지원 대상',
+  ADMINISTERED_BY: '담당 기관', AVAILABLE_IN: '지원 지역', HAS_CATEGORY: '정책 분야', TARGETS: '지원 대상',
   APPLIES_TO_LIFESTAGE: '생애단계', SUPPORTED_BY: '근거 문서', HAS_ROOT_CONDITION_GROUP: '자격 조건',
   MODIFIES_CONDITION_OF: '조건 변경 관계', REQUIRES_CONDITION: '필요 조건', CONTAINS_GROUP: '하위 조건 묶음',
   CONTAINS_CONDITION: '조건 포함',
@@ -35,12 +35,13 @@ export const RELATION_LABEL: Record<string, string> = {
 
 /** 조건 묶음 논리. UNKNOWN은 원천 데이터에 조건이 없거나 결합 방식을 몰라 자동 판정하지 않는 묶음이다 */
 export const LOGIC_LABEL: Record<string, string> = {
-  AND: '모두 충족', OR: '하나 이상 충족', NOT: '해당하면 제외', UNKNOWN: '자동 판정 안 함 (원문 확인)',
+  AND: '모두 충족', OR: '하나 이상 충족', NOT: '해당하면 제외', UNKNOWN: '자동 판정 안 함',
 };
 
 /**
  * 관계의 review_status 표시. 뜻은 docs/data/data_quality_report.md, official_source_crosscheck_report.md 기준.
- * tone: 공식 원문과 대조된 것은 ok, 자동 정리(수동 대조 전)는 muted. 목록에 없는 값은 원래 값을 그대로 보여 준다.
+ * tone: 공식 원문과 대조된 것은 ok, 자동 정리(수동 대조 전)는 muted.
+ * 목록에 없는 값은 원래 값을 그대로 보여 주지 않고, PolicyMap이 '원문 확인 필요'(muted)로 바꿔 보여 준다.
  */
 export const REVIEW_STATUS: Record<string, { label: string; short: string; tone: 'ok' | 'muted' }> = {
   verified: { label: '공식 원문과 대조 확인', short: '원문 대조 확인', tone: 'ok' },
@@ -82,6 +83,8 @@ export const QUESTION_MATCH_WEIGHT = { name: 3, area: 2, detail: 1 } as const;
 
 /** 정책 검색 결과 최대 개수 */
 export const POLICY_SEARCH_LIMIT = 40;
+/** 정책을 고르기 전 빈 지도 화면에서 검색어 없이 미리 보여 주는 정책 수 */
+export const POLICY_SEARCH_PREVIEW_LIMIT = 5;
 
 /** 지도 노드 이름을 몇 글자에서 자를지 (전체 이름은 상세 정보와 마우스를 올렸을 때 보여 준다) */
 export const NODE_LABEL_MAX = 11;

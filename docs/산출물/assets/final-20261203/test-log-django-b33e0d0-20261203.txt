@@ -1,0 +1,67 @@
+# Django SSR 테스트 전체 출력(-v 2)
+# 코드: dev b33e0d0(PR #221~#224 머지 후), 로컬 작업본(wt-final-review), 2026-12-03 21:40~22:00 KST, Windows 11 · Python 3.14.7 · Node 24
+# 명령: cd web_ssr; ..\.venv\Scripts\python.exe manage.py test policies --settings=config.settings_test -v 2
+
+test_copied_env_example_does_not_blank_out_defaults (policies.tests.test_local_env.LocalEnvTests.test_copied_env_example_does_not_blank_out_defaults) ... ok
+test_filled_values_are_read_and_os_env_wins (policies.tests.test_local_env.LocalEnvTests.test_filled_values_are_read_and_os_env_wins) ... ok
+test_catalog_from_previous_kst_day_is_not_asserted_after_midnight (policies.tests.test_regressions.IndependentRegressionTests.test_catalog_from_previous_kst_day_is_not_asserted_after_midnight) ... ok
+test_concurrent_cold_requests_fetch_catalog_once (policies.tests.test_regressions.IndependentRegressionTests.test_concurrent_cold_requests_fetch_catalog_once) ... ok
+test_concurrent_failure_is_shared_and_next_request_retries (policies.tests.test_regressions.IndependentRegressionTests.test_concurrent_failure_is_shared_and_next_request_retries) ... ok
+test_csrf_enforced_post_is_rejected_before_view (policies.tests.test_regressions.IndependentRegressionTests.test_csrf_enforced_post_is_rejected_before_view) ... ok
+test_duplicates_across_pages_are_unavailable (policies.tests.test_regressions.IndependentRegressionTests.test_duplicates_across_pages_are_unavailable) ... ok
+test_expired_failure_never_returns_stale_and_recovery_updates_manifest (policies.tests.test_regressions.IndependentRegressionTests.test_expired_failure_never_returns_stale_and_recovery_updates_manifest) ... ok
+test_invalid_ids_and_manifest_in_other_rows_are_data_errors (policies.tests.test_regressions.IndependentRegressionTests.test_invalid_ids_and_manifest_in_other_rows_are_data_errors) ... ok
+test_kst_date_rollover_refetches (policies.tests.test_regressions.IndependentRegressionTests.test_kst_date_rollover_refetches) ... ok
+test_over_500_policies_and_exact_match (policies.tests.test_regressions.IndependentRegressionTests.test_over_500_policies_and_exact_match) ... ok
+test_policy_id_rejects_trailing_newline (policies.tests.test_regressions.IndependentRegressionTests.test_policy_id_rejects_trailing_newline) ... ok
+test_reception_changes_at_kst_midnight_not_utc (policies.tests.test_regressions.IndependentRegressionTests.test_reception_changes_at_kst_midnight_not_utc) ... ok
+test_stale_catalog_without_schedule_does_not_assert_open (policies.tests.test_regressions.IndependentRegressionTests.test_stale_catalog_without_schedule_does_not_assert_open) ... ok
+test_ttl_expiry_refetches (policies.tests.test_regressions.IndependentRegressionTests.test_ttl_expiry_refetches) ... ok
+test_unhashable_reception_status_is_unavailable_not_500 (policies.tests.test_regressions.IndependentRegressionTests.test_unhashable_reception_status_is_unavailable_not_500) ... ok
+test_upstream_redirects_are_not_followed (policies.tests.test_regressions.IndependentRegressionTests.test_upstream_redirects_are_not_followed) ... ok
+test_apply_url_equal_to_source_is_not_shown_as_separate_link (policies.tests.test_services.FetchPolicyTests.test_apply_url_equal_to_source_is_not_shown_as_separate_link) ... ok
+test_duplicate_ids_are_unavailable (policies.tests.test_services.FetchPolicyTests.test_duplicate_ids_are_unavailable) ... ok
+test_exact_policy_id_match_only (policies.tests.test_services.FetchPolicyTests.test_exact_policy_id_match_only) ... ok
+test_html_entities_become_characters_but_urls_stay (policies.tests.test_services.FetchPolicyTests.test_html_entities_become_characters_but_urls_stay) ... ok
+test_invalid_id_format_never_calls_api (policies.tests.test_services.FetchPolicyTests.test_invalid_id_format_never_calls_api) ... ok
+test_manifest_change_between_pages_is_unavailable (policies.tests.test_services.FetchPolicyTests.test_manifest_change_between_pages_is_unavailable) ... ok
+test_missing_required_fields_are_unavailable (policies.tests.test_services.FetchPolicyTests.test_missing_required_fields_are_unavailable) ... ok
+test_not_found_when_absent (policies.tests.test_services.FetchPolicyTests.test_not_found_when_absent) ... ok
+test_offset_mismatch_and_empty_middle_page_are_unavailable (policies.tests.test_services.FetchPolicyTests.test_offset_mismatch_and_empty_middle_page_are_unavailable) ... ok
+test_reads_every_page (policies.tests.test_services.FetchPolicyTests.test_reads_every_page) ... ok
+test_same_excerpt_labels_are_merged_without_changing_text (policies.tests.test_services.FetchPolicyTests.test_same_excerpt_labels_are_merged_without_changing_text) ... ok
+test_successful_catalog_is_cached_but_failures_are_not (policies.tests.test_services.FetchPolicyTests.test_successful_catalog_is_cached_but_failures_are_not) ... ok
+test_transport_and_format_failures_are_unavailable (policies.tests.test_services.FetchPolicyTests.test_transport_and_format_failures_are_unavailable) ... ok
+test_unsafe_links_are_dropped_and_optional_fields_tolerated (policies.tests.test_services.FetchPolicyTests.test_unsafe_links_are_dropped_and_optional_fields_tolerated) ... ok
+test_apply_button_follows_react_rule (policies.tests.test_views.PolicyDetailViewTests.test_apply_button_follows_react_rule) ... ok
+test_backend_failures_are_503_without_internal_details (policies.tests.test_views.PolicyDetailViewTests.test_backend_failures_are_503_without_internal_details) ... ok
+test_content_is_readable_without_javascript (policies.tests.test_views.PolicyDetailViewTests.test_content_is_readable_without_javascript) ... ok
+test_error_pages_keep_dark_theme (policies.tests.test_views.PolicyDetailViewTests.test_error_pages_keep_dark_theme) ... ok
+test_external_links_are_safe (policies.tests.test_views.PolicyDetailViewTests.test_external_links_are_safe) ... ok
+test_html_entities_are_shown_as_characters (policies.tests.test_views.PolicyDetailViewTests.test_html_entities_are_shown_as_characters) ... ok
+test_internal_document_ids_are_not_shown_as_text (policies.tests.test_views.PolicyDetailViewTests.test_internal_document_ids_are_not_shown_as_text) ... ok
+test_internal_policy_id_is_not_shown_in_footer (policies.tests.test_views.PolicyDetailViewTests.test_internal_policy_id_is_not_shown_in_footer) ... ok
+test_malformed_ids_are_404_without_calling_api (policies.tests.test_views.PolicyDetailViewTests.test_malformed_ids_are_404_without_calling_api) ... ok
+test_missing_optional_data_is_not_invented (policies.tests.test_views.PolicyDetailViewTests.test_missing_optional_data_is_not_invented) ... ok
+test_names_match_react_card (policies.tests.test_views.PolicyDetailViewTests.test_names_match_react_card) ... ok
+test_not_found_policy_is_404 (policies.tests.test_views.PolicyDetailViewTests.test_not_found_policy_is_404) ... ok
+test_ok_renders_policy_in_server_html (policies.tests.test_views.PolicyDetailViewTests.test_ok_renders_policy_in_server_html) ... ok
+test_only_get_is_allowed (policies.tests.test_views.PolicyDetailViewTests.test_only_get_is_allowed) ... ok
+test_policy_text_is_html_escaped (policies.tests.test_views.PolicyDetailViewTests.test_policy_text_is_html_escaped) ... ok
+test_reverse_url_and_trailing_slash (policies.tests.test_views.PolicyDetailViewTests.test_reverse_url_and_trailing_slash) ... ok
+test_screen_names_match_react_tabs (policies.tests.test_views.PolicyDetailViewTests.test_screen_names_match_react_tabs) ... ok
+test_source_link_without_excerpt_uses_common_name (policies.tests.test_views.PolicyDetailViewTests.test_source_link_without_excerpt_uses_common_name) ... ok
+test_theme_button_and_narrow_menu (policies.tests.test_views.PolicyDetailViewTests.test_theme_button_and_narrow_menu) ... ok
+test_theme_follows_react_link_and_defaults_to_light (policies.tests.test_views.PolicyDetailViewTests.test_theme_follows_react_link_and_defaults_to_light)
+React 상세 링크의 ?theme=dark만 다크로 받고, 나머지 값은 기본 라이트로 둔다(#122). ... ok
+test_no_schedule_keeps_reception_without_dates (policies.tests.test_views.ScheduleViewTests.test_no_schedule_keeps_reception_without_dates) ... ok
+test_open_with_deadline (policies.tests.test_views.ScheduleViewTests.test_open_with_deadline) ... ok
+test_stale_or_inconsistent_schedule_is_not_asserted (policies.tests.test_views.ScheduleViewTests.test_stale_or_inconsistent_schedule_is_not_asserted) ... ok
+
+----------------------------------------------------------------------
+Ran 54 tests in 0.379s
+
+OK
+Found 54 test(s).
+Skipping setup of unused database(s): default.
+System check identified no issues (0 silenced).

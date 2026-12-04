@@ -9,6 +9,11 @@ describe('오류 문구', () => {
     expect(text).not.toContain('서버 내부 문장');
   });
 
+  it('LLM 요청 한도 초과(LLM_RATE_LIMITED, #165)는 따로 안내한다', () => {
+    expect(serverErrorMessage(503, { detail: { code: 'LLM_RATE_LIMITED', message: '서버 내부 문장' } }))
+      .toBe('지금 질문이 많아 답변을 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
+  });
+
   it('입력 오류는 다시 시도 대신 고쳐서 보내라고 안내한다', () => {
     expect(serverErrorMessage(422, { detail: { code: 'INVALID_REQUEST' } }))
       .toBe('질문이나 내 조건을 다시 확인해 주세요. 질문을 고쳐서 다시 보내 주세요.');
@@ -45,4 +50,17 @@ it('응답 본문과 후속 입력 항목의 형식을 검증한다', () => {
   expect(isAskResponse({ ...response, follow_up_questions: [
     { kind: 'ask_info', text: '추가 정보를 알려 주세요.', field: 'other' },
   ] })).toBe(false);
+});
+
+it('조건 행의 reason_code(v1.18)는 선택이고 문자열이나 null만 받는다', () => {
+  const condition = { field: 'age', label: '나이', reason: '가상 사유', status: 'needs_check' };
+  const response = (extra: Record<string, unknown>) => ({
+    status: 'answered', answer: '가상 본문', citations: [], follow_up_questions: [], checked_at: null, is_sample: false,
+    policy_checks: [{ policy_id: 'POL_SAMPLE', policy_name: '가상 정책', agency: '', reception_status: 'unknown',
+      source_url: '', official_apply_url: null, conditions: [{ ...condition, ...extra }] }],
+  });
+  expect(isAskResponse(response({}))).toBe(true);
+  expect(isAskResponse(response({ reason_code: null }))).toBe(true);
+  expect(isAskResponse(response({ reason_code: 'missing_age' }))).toBe(true);
+  expect(isAskResponse(response({ reason_code: 1 }))).toBe(false);
 });

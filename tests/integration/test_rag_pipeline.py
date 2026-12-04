@@ -5,7 +5,7 @@ import unittest
 import os
 import subprocess
 import sys
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from pydantic import ValidationError
 
@@ -41,6 +41,185 @@ def answer(text="원문 [1]", ids=None, **changes):
 
 
 class PipelineTests(unittest.TestCase):
+    def test_housing_scope_and_current_fact_followups_in_normal_pipeline(self):
+        import json
+        from backend.llm import generator
+
+        for text, keep in (
+            ("거주 형태는 월세만 대상인가요?", True),
+            ("거주 형태는 전세도 대상인가요?", True),
+            ("거주 형태는 전세도 포함인가요?", True),
+            ("거주 형태가 독립된 공간인가요?", False),
+        ):
+            with self.subTest(text=text):
+                raw = json.dumps(answer(follow_up_questions=[{"kind": "question", "text": text}]), ensure_ascii=False)
+                self.search.reset_mock()
+                self.check.reset_mock()
+                with patch.object(generator, "_call_openai", return_value=raw) as sdk:
+                    result = run_ask_pipeline(
+                        AskRequest(question="가상 주거 정책 안내", profile=UserProfile(age=None, region="", income=None), history=[]),
+                        search_fn=self.search, check_fn=self.check, generate_fn=generator.generate_answer,
+                    )
+                self.assertEqual([q.text for q in result.follow_up_questions], [text] if keep else [])
+                self.search.assert_called_once()
+                self.check.assert_called_once()
+                sdk.assert_called_once()
+
+    def test_policy_and_personal_followups_reconcile_in_pipeline(self):
+        import json
+        from backend.llm import generator
+
+        examples = (
+            ([{"kind": "ask_info", "field": "income", "text": "주거급여 기준금액을 알려주세요."}],
+             [("question", "주거급여 기준금액을 알려주세요.", None)]),
+            ([{"kind": "ask_info", "field": "region", "text": "지원 금액을 계산하려면 현재 월 소득을 알려주세요?"}],
+             [("ask_info", "지원 금액을 계산하려면 현재 월 소득을 알려주세요?", "income")]),
+            ([{"kind": "ask_info", "field": "region", "text": "현재 거주 지역이 경기도인가요? 소득 기준은 얼마인가요?"}],
+             [("ask_info", "현재 거주 지역이 경기도인가요?", "region"),
+              ("question", "소득 기준은 얼마인가요?", None)]),
+        )
+        for raw_follows, expected in examples:
+            with self.subTest(follows=raw_follows):
+                self.search.reset_mock()
+                self.check.reset_mock()
+                raw = json.dumps(answer(follow_up_questions=raw_follows), ensure_ascii=False)
+                with patch.object(generator, "_call_openai", return_value=raw) as sdk:
+                    result = run_ask_pipeline(
+                        AskRequest(question="가상 정책", profile=UserProfile(age=None, region="", income=None), history=[]),
+                        search_fn=self.search, check_fn=self.check,
+                        generate_fn=generator.generate_answer,
+                    )
+                self.assertEqual(
+                    [(q.kind, q.text, q.field) for q in result.follow_up_questions],
+                    expected,
+                )
+                self.search.assert_called_once()
+                self.check.assert_called_once()
+                sdk.assert_called_once()
+
+    def test_latest_policy_question_does_not_become_income_input(self):
+        import json
+        from backend.llm import generator
+
+        examples = (
+            ({"kind": "ask_info", "field": "income", "text": "청년월세 지원의 현재 월 소득 기준은 얼마인가요?"},
+             [("question", "청년월세 지원의 현재 월 소득 기준은 얼마인가요?", None)]),
+            ({"kind": "ask_info", "field": "income", "text": "신청 서류는 무엇인가요?"},
+             [("question", "신청 서류는 무엇인가요?", None)]),
+            ({"kind": "ask_info", "field": "region", "text": "청년월세 지원 자격을 확인하려면 현재 월 소득을 알려주세요."},
+             [("ask_info", "청년월세 지원 자격을 확인하려면 현재 월 소득을 알려주세요.", "income")]),
+        )
+        for follow, expected in examples:
+            with self.subTest(follow=follow):
+                self.search.reset_mock()
+                self.check.reset_mock()
+                raw = json.dumps(answer(follow_up_questions=[follow]), ensure_ascii=False)
+                with patch.object(generator, "_call_openai", return_value=raw) as sdk:
+                    result = run_ask_pipeline(
+                        AskRequest(question="가상 정책", profile=UserProfile(age=None, region="", income=None), history=[]),
+                        search_fn=self.search, check_fn=self.check,
+                        generate_fn=generator.generate_answer,
+                    )
+                self.assertEqual([(q.kind, q.text, q.field) for q in result.follow_up_questions], expected)
+                self.search.assert_called_once()
+                self.check.assert_called_once()
+                sdk.assert_called_once()
+
+    def test_family_and_missing_age_in_normal_pipeline(self):
+        import json
+        from backend.llm import generator
+
+        examples = (
+            ([{"kind": "ask_info", "field": "region", "text": "거주 지역을 알려주세요."},
+              {"kind": "ask_info", "field": "age", "text": "나이가 어떻게 되나요?"}],
+             [("ask_info", "나이가 어떻게 되나요?", "age")], None),
+            ([{"kind": "ask_info", "field": "child_age", "text": "자녀 나이는 몇 세인가요"}],
+             [], "자녀 나이를 알려 주세요."),
+            ([{"kind": "ask_info", "field": "household_size", "text": "가구원 수는 어떻게 확인하나요?"}],
+             [], "가구원 수를 알려 주세요."),
+        )
+        for follows, expected, body_text in examples:
+            with self.subTest(follows=follows):
+                self.search.reset_mock()
+                self.check.reset_mock()
+                raw = json.dumps(answer(follow_up_questions=follows), ensure_ascii=False)
+                with patch.object(generator, "_call_openai", return_value=raw) as sdk:
+                    result = run_ask_pipeline(
+                        AskRequest(question="가상 정책", profile=UserProfile(age=None, region="서울특별시", income=None), history=[]),
+                        search_fn=self.search, check_fn=self.check,
+                        generate_fn=generator.generate_answer,
+                    )
+                self.assertEqual([(q.kind, q.text, q.field) for q in result.follow_up_questions], expected)
+                if body_text:
+                    self.assertIn(body_text, result.answer)
+                self.search.assert_called_once()
+                self.check.assert_called_once()
+                sdk.assert_called_once()
+
+    def test_short_age_prompt_and_family_prompt_use_correct_pipeline_fields(self):
+        import json
+        from backend.llm import generator
+
+        cases = (
+            (None, "몇 살이세요?", [("ask_info", "몇 살이세요?", "age")]),
+            (25, "몇 살이세요?", []),
+            (None, "몇 세이세요?", [("ask_info", "몇 세이세요?", "age")]),
+            (None, "부모님은 몇 살이세요?", []),
+            (None, "이 정책은 만 몇 세까지 신청할 수 있나요?",
+             [("question", "이 정책은 만 몇 세까지 신청할 수 있나요?", None)]),
+        )
+        for age, text, expected in cases:
+            with self.subTest(age=age, text=text):
+                self.search.reset_mock()
+                self.check.reset_mock()
+                follow = {"kind": "ask_info", "field": "age", "text": text}
+                raw = json.dumps(answer(follow_up_questions=[follow]), ensure_ascii=False)
+                with patch.object(generator, "_call_openai", return_value=raw) as sdk:
+                    result = run_ask_pipeline(
+                        AskRequest(question="가상 정책", profile=UserProfile(age=age, region="", income=None), history=[]),
+                        search_fn=self.search, check_fn=self.check,
+                        generate_fn=generator.generate_answer,
+                    )
+                self.assertEqual([(q.kind, q.text, q.field) for q in result.follow_up_questions], expected)
+                self.search.assert_called_once()
+                self.check.assert_called_once()
+                sdk.assert_called_once()
+
+    def test_policy_prefixed_age_followup_reaches_age_input(self):
+        import json
+        from backend.llm import generator
+
+        cases = (
+            (None, "지원 금액을 계산하려면 나이는 몇 세인가요?",
+             [("ask_info", "지원 금액을 계산하려면 나이는 몇 세인가요?", "age")]),
+            (25, "지원 금액을 계산하려면 나이는 몇 세인가요?", []),
+            (None, "지원 금액을 계산하려면 몇 살이세요?",
+             [("ask_info", "지원 금액을 계산하려면 몇 살이세요?", "age")]),
+            (None, "지원 대상 나이는 몇 세인가요?",
+             [("question", "지원 대상 나이는 몇 세인가요?", None)]),
+        )
+        for age, text, expected in cases:
+            with self.subTest(age=age, text=text):
+                self.search.reset_mock()
+                self.check.reset_mock()
+                raw = json.dumps(answer(follow_up_questions=[
+                    {"kind": "ask_info", "field": "age", "text": text}
+                ]), ensure_ascii=False)
+                with patch.object(generator, "_call_openai", return_value=raw) as sdk:
+                    result = run_ask_pipeline(
+                        AskRequest(question="가상 정책", profile=UserProfile(
+                            age=age, region="서울특별시", income=None,
+                        ), history=[]),
+                        search_fn=self.search, check_fn=self.check,
+                        generate_fn=generator.generate_answer,
+                    )
+                self.assertEqual(
+                    [(x.kind, x.text, x.field) for x in result.follow_up_questions], expected
+                )
+                self.search.assert_called_once()
+                self.check.assert_called_once()
+                sdk.assert_called_once()
+
     def test_pipeline_import_does_not_load_generator_or_dataset_env(self):
         env = os.environ.copy()
         env.pop("LIFEPOLICY_DATASET_DIR", None)
@@ -60,12 +239,36 @@ class PipelineTests(unittest.TestCase):
             "expected=dotenv_values('.env').get('LIFEPOLICY_DATASET_DIR'); "
             "import backend.api.main; "
             "assert 'backend.llm.generator' not in sys.modules; "
-            "assert os.environ.get('LIFEPOLICY_DATASET_DIR') == (expected or None); "
+            "assert (os.environ.get('LIFEPOLICY_DATASET_DIR') or None) == (expected or None); "
             "from database import handoff_data as h; "
             "assert h.dataset_version()"
         )
         result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_api_import_blank_dataset_env_uses_default_release(self):
+        # 회귀(동작 동일): main.py에서 빈 LIFEPOLICY_DATASET_DIR를 지우던 중복 코드를 없앤 뒤에도
+        # .env의 빈 값·환경 변수의 공백 값은 handoff_data가 기본 릴리스로 처리한다 (가상 .env, 실제 .env 미사용).
+        for label, env_line, env_value in (("빈 .env 값", "LIFEPOLICY_DATASET_DIR=", None),
+                                           ("공백 환경 변수", "", "   ")):
+            with self.subTest(label):
+                env = os.environ.copy()
+                env.pop("LIFEPOLICY_DATASET_DIR", None)
+                if env_value is not None:
+                    env["LIFEPOLICY_DATASET_DIR"] = env_value
+                code = (
+                    "import sys,tempfile,pathlib; "
+                    "from database import embedding as e; "
+                    "tmp=pathlib.Path(tempfile.mkdtemp())/'.env'; "
+                    f"tmp.write_text({env_line!r}+chr(10), encoding='utf-8'); "
+                    "e.DEFAULT_ENV_PATH=tmp; "
+                    "import backend.api.main; "
+                    "from database import handoff_data as h; "
+                    "assert h.HANDOFF_DIR==h.DEFAULT_HANDOFF_DIR, h.HANDOFF_DIR; "
+                    "assert h.dataset_version()==h.RELEASE_V140_VERSION"
+                )
+                result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_api_import_reads_env_file_before_dataset_selection_without_real_env(self):
         # 실제 .env 없이도 검증한다: 임시 가상 .env에 데이터셋 경로만 적고, 검색 모듈 import 전에 읽히는지 확인.
@@ -100,7 +303,8 @@ class PipelineTests(unittest.TestCase):
     def test_normalization_and_checker_reception_kept(self):
         response = self.ask(awaiting_field="child_age", history=[{"role": "user", "text": str(i)} for i in range(12)])
         self.search.assert_called_once_with("질문", filters={"region": "서울특별시"}, k=10)
-        self.assertEqual(self.check.call_args.args[0], {"age": 25, "region": "서울특별시", "income": 1.5})
+        self.assertEqual(self.check.call_args.args[0],
+                         {"age": 25, "region": "서울특별시", "income": 1.5, "child_age_months": None})
         self.assertEqual(len(self.generate.call_args.args[3]), 10)
         # 신청 상태는 Checker 단일 책임이다. application_period 문구("상시신청")로 덮어쓰지 않는다.
         self.assertEqual(response.policy_checks[0].reception_status, "open")
@@ -108,10 +312,19 @@ class PipelineTests(unittest.TestCase):
 
     def test_normalized_profile_reaches_generator(self):
         cases = (
-            ({"age": 25, "region": "서울", "income": 1.5}, {"age": 25, "region": "서울특별시", "income": 1.5}),
-            ({"age": 25, "region": "서울", "income": 0}, {"age": 25, "region": "서울특별시", "income": 0}),
-            ({"age": None, "region": "", "income": None}, {"age": None, "region": None, "income": None}),
-            ({"age": 30, "region": "미확인시", "income": None}, {"age": 30, "region": None, "income": None}),
+            ({"age": 25, "region": "서울", "income": 1.5},
+             {"age": 25, "region": "서울특별시", "income": 1.5, "child_age_months": None}),
+            ({"age": 25, "region": "서울", "income": 0},
+             {"age": 25, "region": "서울특별시", "income": 0, "child_age_months": None}),
+            ({"age": None, "region": "", "income": None},
+             {"age": None, "region": None, "income": None, "child_age_months": None}),
+            ({"age": 30, "region": "미확인시", "income": None},
+             {"age": 30, "region": None, "income": None, "child_age_months": None}),
+            # #39: 자녀 월령은 신청자 age와 별개로 그대로 전달된다. 0개월은 미입력이 아니다.
+            ({"age": 30, "region": "서울", "income": None, "child_age_months": 0},
+             {"age": 30, "region": "서울특별시", "income": None, "child_age_months": 0}),
+            ({"age": 30, "region": "서울", "income": None, "child_age_months": 24},
+             {"age": 30, "region": "서울특별시", "income": None, "child_age_months": 24}),
         )
         for supplied, expected in cases:
             with self.subTest(supplied=supplied):
@@ -236,6 +449,9 @@ class PipelineTests(unittest.TestCase):
 
         raw_path = (Path(__file__).resolve().parents[2]
                     / "data" / "raw" / "gov24" / "items" / "449000000108.json")
+        if not raw_path.exists():
+            # data/raw는 .gitignore 대상이라 새 clone·worktree에는 없다. 없으면 실패 대신 건너뛴다.
+            self.skipTest("data/raw 원본(gov24 449000000108.json)이 없습니다.")
         with open(raw_path, encoding="utf-8") as f:
             item = json.load(f)
         pieces = [p for p in iter_document_chunks(format_gov24_item_text(item), 750, 80) if len(p) >= 50]
@@ -315,8 +531,9 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(check.exclusion_reasons[0].reason, "75세 이상이라 제외 대상입니다.")
         self.assertEqual(check.official_requirements[0].value, "1인 가구 기준 2,392,013원")
 
-    def test_pipeline_never_fills_exclusion_reasons_or_official_requirements_yet(self):
-        # #78·#76-A 구현 전까지는 Pipeline이 이 두 필드를 채우는 로직이 없어야 한다(#77 범위 밖).
+    def test_pipeline_leaves_exclusion_reasons_and_official_requirements_null_without_evidence(self):
+        # Checker가 제외 사유를 주지 않고(#78) 자격 블록·검수 기록도 없으면(#76) 두 필드는 null이다.
+        # 실제 값 전달은 tests/integration/test_issue78_exclusion_reasons_api.py에서 검증한다.
         response = self.ask()
         self.assertIsNone(response.policy_checks[0].exclusion_reasons)
         self.assertIsNone(response.policy_checks[0].official_requirements)
@@ -458,7 +675,7 @@ class PipelineTests(unittest.TestCase):
             ("open", "needs_check", "모든 신청 자격을 충족했어요 [1].", "신청 자격은 공식 공고에서 추가 확인이 필요해요."),
             ("open", "ineligible", "신청 자격이 있어요 [1].", "맞지 않는 조건이 있어요"),
             ("before", "eligible", "현재 접수 중이에요 [1].", "아직 접수가 시작되지 않았어요."),
-            ("unknown", "eligible", "지금 바로 신청 가능해요 [1].", "현재 접수 여부는 공식 공고에서 확인이 필요해요."),
+            ("unknown", "eligible", "지금 바로 신청 가능해요 [1].", "현재 접수 여부는 공식 공고에서 확인해 주세요."),
         )
         for reception, condition, text, expected in cases:
             with self.subTest(text=text):
@@ -1012,3 +1229,56 @@ class RequestSchemaTests(unittest.TestCase):
             with self.subTest(updates=updates), self.assertRaises(ValidationError):
                 UserProfile.model_validate({**base, **updates})
         self.assertEqual(UserProfile.model_validate({**base, "income": 3.5}).income, 3.5)
+
+
+# Issue #40 reviewer request: cover the narrowing branch in the existing Pipeline suite.
+def test_issue40_review_existing_pipeline_suite_rechecks_failed_root_proof():
+    from copy import deepcopy
+    from backend.eligibility.checker import check_eligibility
+    from backend.rag.pipeline import _policy_check
+
+    item = policy()
+    item["graph"]["eligibility"] = {
+        "condition_tree": [{
+            "group_id": "ROOT", "logic": "AND",
+            "conditions": [{"type": "AGE", "operator": "BETWEEN", "value": "19~34"}],
+            "groups": [{"group_id": "INC", "logic": "UNKNOWN",
+                        "conditions": [{"type": "INCOME", "value": "pending"}], "groups": []}],
+        }],
+        "unknown_logic_groups": ["INC"], "structure_issues": [],
+    }
+    item["data_quality"] = {
+        "hold_auto_eligibility": True,
+        "affected_attributes": ["income"],
+        "warnings": [{"code": "UNKNOWN_CONDITION_GROUP", "affects": ["income"],
+                      "blocks_auto_eligibility": True}],
+    }
+    context = {"url": "https://example.org/notice"}
+
+    failed_profile = {"age": 45, "region": None, "income": None}
+    verified = check_eligibility(failed_profile, item)
+    final = _policy_check(item, verified, failed_profile, context)
+    root = [row for row in final["conditions"] if row["field"] == "eligibility"][-1]
+    assert root["status"] == "ineligible"
+
+    # An untrusted serialized result claiming a failed root without an actual
+    # failed required condition must NOT bypass the hold in Pipeline.
+    passed_profile = {"age": 25, "region": None, "income": None}
+    forged = deepcopy(check_eligibility(passed_profile, item))
+    for row in reversed(forged["conditions"]):
+        if row["field"] == "eligibility":
+            row["status"] = "ineligible"
+            break
+    final = _policy_check(item, forged, passed_profile, context)
+    root = [row for row in final["conditions"] if row["field"] == "eligibility"][-1]
+    assert root["status"] == "needs_check"
+
+    # Other global warnings must still force a hold despite a real age failure.
+    unsafe = deepcopy(item)
+    unsafe["data_quality"]["warnings"].append({
+        "code": "NEEDS_REVIEW", "affects": ["all"], "blocks_auto_eligibility": True,
+    })
+    unsafe["data_quality"]["affected_attributes"] = ["all"]
+    final = _policy_check(unsafe, verified, failed_profile, context)
+    root = [row for row in final["conditions"] if row["field"] == "eligibility"][-1]
+    assert root["status"] == "needs_check"

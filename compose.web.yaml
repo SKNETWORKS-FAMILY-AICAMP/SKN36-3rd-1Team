@@ -1,0 +1,43 @@
+name: ssok-web
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CADDY_EVALUATOR_PASSWORD_HASH: ${CADDY_EVALUATOR_PASSWORD_HASH:?Set the evaluator password hash in the server .env}
+    volumes:
+      - type: bind
+        source: /opt/ssok/deploy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /opt/ssok/deploy/react-dist
+        target: /srv/react
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /opt/ssok/deploy/ssr-static
+        target: /srv/ssr-static
+        read_only: true
+        bind:
+          create_host_path: false
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  edge:
+    name: ssok-edge
+    external: true

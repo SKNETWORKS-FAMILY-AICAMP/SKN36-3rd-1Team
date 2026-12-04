@@ -16,10 +16,9 @@ SSOK - 데이터 정합성 및 품질 전수 검증 스크립트 (scripts/verify
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data" / "processed"
@@ -44,7 +43,7 @@ def run_verification() -> Dict[str, Any]:
     }
 
     print("=================================================================")
-    print("      LifePolicy AI 3차 데이터 정합성 및 품질 전수 검증        ")
+    print("      SSOK 3차 데이터 정합성 및 품질 전수 검증        ")
     print("=================================================================")
 
     # -------------------------------------------------------------
@@ -77,6 +76,9 @@ def run_verification() -> Dict[str, Any]:
                     parse_errors.append(f"{name} line {idx}: {e}")
         loaded_data[name] = items
         print(f"  - {name:15s}: {len(items):5d} records successfully loaded")
+        if not items:
+            # 빈 파일이면 아래 검사(5·6·9번 등)가 빈 목록에서 무조건 통과한다. 0건은 불러오기 실패로 본다(#204).
+            parse_errors.append(f"{name}: 0 records")
 
     check_1_passed = len(parse_errors) == 0
     report["details"]["1_jsonl_parsing"] = {"passed": check_1_passed, "errors": parse_errors}

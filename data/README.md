@@ -5,8 +5,9 @@
 > **담당자:** 데이터 / API / 전처리 담당 (장반석)  
 > **인계 대상:** DB 엔지니어(주민혁 님), RAG/검색·조건 확인 담당(나지인 님, 박소희 님), React 시연 UI/발표 담당(강민지 님)  
 > **상태:** **STEP 1~3 수집·정제·정합성 검증 완료 및 DB 인계 패키지 배포 완료 (파일·참조 무결성 100% PASS, Broken References = 0)**  
-> **3차 최종 사용 데이터셋:** `data/releases/v1.4.0-candidate/` (정책 246 · 문서 261 · 인계 청크 599 · Neo4j 노드 1,004 · 관계 2,431). v1.3.2 대비 문서 15건이 추가됐습니다. 서비스 Qdrant에는 B2 청킹 후 1,138개 포인트를 적재해 검증했습니다. [최종 DB 복원 가이드](../docs/development/ISSUE43_RESTORE_GUIDE.md)
-> **체크섬 기준:** `data/handoff/`, `data/releases/`는 `.gitattributes`로 줄바꿈 변환을 끄고 저장소 바이트(LF) 기준으로 SHA-256을 기록한다. Windows·Mac·Linux 어디서 내려받아도 `verify_handoff_package.py` 결과가 같다.
+> **최종 사용 데이터셋 (3차·4차 공통):** `data/releases/v1.4.0-candidate/` (정책 249 · 문서 273 · 릴리스 청크 672 · Neo4j 노드 1,147 · 관계 2,702, manifest 기준). manifest 상태는 `CANDIDATE / PENDING_DB_REVIEW`(DB 담당 최종 승인 대기)이며, 서비스와 R3D 복원 번들은 이 후보 데이터를 그대로 사용합니다. 서비스 Qdrant에는 B2 청킹 1,249 Point(B3 1,338 Point)를 적재해 2026-11-25 독립 복원으로 검증했습니다. [R3 통합 복원 Runbook](../docs/development/ISSUE105_R3_RUNBOOK.md) · 이 문서의 아래 본문은 v1.3.2(2026-11-05) 인계 기준 기록입니다.
+> **체크섬 기준:** `data/handoff/`, `data/releases/`는 `.gitattributes`로 줄바꿈 변환을 끄고 저장소 바이트(LF) 기준으로 SHA-256을 기록한다. Windows·Mac·Linux 어디서 내려받아도 `verify_handoff_package.py` 결과가 같다.  
+> **CHANGELOG 표 정정 (2026-11-29):** `releases/v1.4.0-candidate/CHANGELOG.md` §1 표의 "그래프 관계 (전체) 3615 → 2702, +123"과 "ConditionGroup 343 → 354, +12"는 순증감이 아니라 새로 추가된 항목 수다. 실제 순증감은 관계 **−913**(조건 관계 교정으로 `CONTAINS_CONDITION` −511·`REQUIRES_CONDITION` −524 등), ConditionGroup **+11**이다. manifest의 `relationships_added: 123`·`condition_groups_added: 12`도 같은 뜻(추가 수)이다. 또 §1-2 절 번호가 두 번 쓰였다. CHANGELOG와 manifest는 manifest 해시와 R3D 복원 번들 기준값에 묶여 있어 파일은 고치지 않고 여기에만 기록한다.  
 
 ---
 
@@ -169,6 +170,11 @@ data/
 
 ### 4.2 실행 파이프라인 명령어 가이드
 
+> **주의 (2026-11-30 정리):** 아래 1~8번은 **v1.3.2 인계본(정책 237·관계 3,615·청크 557)을 만들던 기록**이다. 그대로 실행하면 `data/processed/`·`data/handoff/`를 v1.3.2 기준으로 다시 만들고, 8번은 v1.3.2 데이터를 Neo4j에 적재한다. **현재 서비스 데이터(v1.4.0-candidate, 정책 249)를 DB에 올릴 때는 이 순서를 쓰지 않는다.**
+> - 현재 DB 복원: [R3 통합 복원 Runbook](../docs/development/ISSUE105_R3_RUNBOOK.md)(R3D 번들 `rag-final-v140-r3-57d90f23308a.zip`, 도구 `scripts/restore_r3_isolated.py`)
+> - 현재 릴리스 생성 기록: `scripts/build_incremental_release_candidate.py`와 `data/releases/v1.4.0-candidate/CHANGELOG.md`(데이터 동결 중이라 다시 만들지 않는다)
+> - `data/handoff/`는 v1.3.2 동결본이라 6번(`build_handoff_package.py`)으로 덮어쓰지 않는다.
+
 ```bash
 # 1. 파이썬 가상환경 활성화 및 의존성 설치
 pip install -r requirements.txt
@@ -208,9 +214,9 @@ python load_neo4j.py
 
 | 식별자 명칭 | 정규식 패턴 | 설명 및 실제 예시 | 소유 및 참조 주체 |
 |---|---|---|---|
-| **`policy_id`** | `^POL_[A-Z0-9_]+$` | **프로젝트 전역 정책 기본 키 (총 237건 전수 유일)**<br>• 기존 검증 핵심 정책(9건): `POL_001`, `POL_003`, `POL_009` 등<br>• 정부24 공공서비스(65건): `POL_GOV_001` ~ `POL_GOV_065`<br>• 복지로 복지서비스(98건): `POL_BOK_001` ~ `POL_BOK_098`<br>• 온통청년 청년정책(65건): `POL_YC_001` ~ `POL_YC_065` | Neo4j `(:Policy)` PK, Qdrant Payload FK |
+| **`policy_id`** | `^POL_[A-Z0-9_]+$` | **프로젝트 전역 정책 기본 키 (총 237건 전수 유일)**<br>• 기존 검증 핵심 정책(9건): `POL_001`, `POL_003`, `POL_009` 등<br>• 정부24 공공서비스(65건): `POL_GOV_001` \~ `POL_GOV_065`<br>• 복지로 복지서비스(98건): `POL_BOK_001` \~ `POL_BOK_098`<br>• 온통청년 청년정책(65건): `POL_YC_001` \~ `POL_YC_065` | Neo4j `(:Policy)` PK, Qdrant Payload FK |
 | **`official_id`** | `^[A-Za-z0-9_-]+$` | **원천 기관 공식 고유 식별자 (실시간 갱신 및 대조용)**<br>• 행안부 서비스ID: `161300000099`, `116010000001`<br>• 복지로 복지서비스ID: `WLF00004661`, `WLF00004656`<br>• 온통청년 정책번호: `20260710005400113256`<br>• LH 공고번호: `LH-2015122300019712` | 원천 기관 대조 및 증분 동기화용 |
-| **`document_id`** | `^DOC_[A-Z0-9_]+$` | **공식 근거 문서 기본 키 (총 246건 전수 유일)**<br>• LH 공고문(3건): `DOC_LH_001` ~ `DOC_LH_003`<br>• 주택도시기금 안내(10건): `DOC_NHUF_001` ~ `DOC_NHUF_010`<br>• 고용24/부처원문(5건): `DOC_WORK24_001`, `DOC_MOLIT_001`, `DOC_MOEL_001` 등<br>• 정부24 상세원문(65건): `DOC_GOV_001` ~ `DOC_GOV_065`<br>• 복지로 상세원문(98건): `DOC_BOK_001` ~ `DOC_BOK_098`<br>• 온통청년 상세원문(65건): `DOC_YC_001` ~ `DOC_YC_065` | Neo4j `(:Document)` PK, Qdrant Payload FK |
+| **`document_id`** | `^DOC_[A-Z0-9_]+$` | **공식 근거 문서 기본 키 (총 246건 전수 유일)**<br>• LH 공고문(3건): `DOC_LH_001` \~ `DOC_LH_003`<br>• 주택도시기금 안내(10건): `DOC_NHUF_001` \~ `DOC_NHUF_010`<br>• 고용24/부처원문(5건): `DOC_WORK24_001`, `DOC_MOLIT_001`, `DOC_MOEL_001` 등<br>• 정부24 상세원문(65건): `DOC_GOV_001` \~ `DOC_GOV_065`<br>• 복지로 상세원문(98건): `DOC_BOK_001` \~ `DOC_BOK_098`<br>• 온통청년 상세원문(65건): `DOC_YC_001` \~ `DOC_YC_065` | Neo4j `(:Document)` PK, Qdrant Payload FK |
 | **`chunk_id`** | `^DOC_[A-Za-z0-9_]+_(P[0-9]+_)?C[0-9]+$` | **벡터 검색용 청크 기본 키 (총 557건 전수 유일)**<br>• PDF 페이지 분할: `DOC_LH_001_P01_C01`, `DOC_LH_001_P01_C02`<br>• API/웹 섹션 분할: `DOC_GOV_001_C01`, `DOC_BOK_001_C01`<br>*(최종 인계본 557건은 전수 `DOC_*` 기반이며 `CHK_*` 미사용)* | Qdrant Payload 식별자 |
 | **`point_id`** | `^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$` | **Qdrant 벡터 컬렉션 고유 Point ID (RFC 4122 UUIDv5 표준)**<br>생성 규칙: `uuid5(NAMESPACE_DNS, chunk_id)` 결정론적 1:1 매핑<br>• `be5e1f2f-972e-54d7-806f-1f5af32d242d` (`DOC_LH_001_P01_C01`)<br>• `74e97011-769d-5458-9af1-30e63c6cfaba` (`DOC_GOV_001_C01`) | Qdrant 벡터 포인트 고유 PK |
 | **`condition_id`** | `^COND_[A-Z0-9_가-힣]+$` | **52개 원자 자격조건 식별자**<br>• `COND_AGE_19_35`, `COND_HH_무주택세대`, `COND_INC_중위소득_0_50_` 등 | Neo4j `(:EligibilityCondition)` PK |
@@ -333,5 +339,5 @@ flowchart TD
 - [생애주기 분포 분석 보고서 (`data/reports/lifecycle_distribution_report.md`)](reports/lifecycle_distribution_report.md) — 6대 생애주기 매핑 통계
 - [미해결 이슈 보고서 (`data/reports/unresolved_issues.md`)](reports/unresolved_issues.md) — 팀 간 협의 및 운영 조율 사항
 - [공식 산출물 01: 데이터 수집 및 전처리 검증 보고서](../docs/DATA_COLLECTION_REPORT.md) — 단위 프로젝트 마일스톤 공식 제출 보고서 (원형 15개 파일 및 10대 정책 검증)
-- [3차 기술 상세 보고서: 데이터 수집 및 정제 최종 보고서](../docs/data/data_collection_report.md) — 3대 공공 API 전수 수집(15,264건), 237개 정책/246개 문서, 청킹 비교 및 세부 파이프라인 기술 명세서
+- [3차 기술 상세 보고서: 데이터 수집 및 정제 최종 보고서](../docs/data/reports/data_collection_report.md) — 3대 공공 API 전수 수집(15,264건), 237개 정책/246개 문서, 청킹 비교 및 세부 파이프라인 기술 명세서
 - [팀 공유 데이터 완료 보고서 (`docs/reports/SSOK_팀공유_데이터완료보고서_20261105.md`)](../docs/reports/SSOK_팀공유_데이터완료보고서_20261105.md) — 팀 공유용 종합 요약

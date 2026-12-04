@@ -9,8 +9,9 @@ export function BottomBar({ visible, condText, placeholder, inputRef, onAsk, onC
   const [text, setText] = useState('');
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    // 빈 질문도 onAsk로 넘겨 안내를 띄우고, 바로 다시 입력할 수 있게 입력칸으로 돌아간다
     if (onAsk(text, e.currentTarget.querySelector('.mini-go'))) setText('');
+    else if (!text.trim()) inputRef.current?.focus();
   };
   const tab = visible ? 0 : -1;
   return (
@@ -19,12 +20,15 @@ export function BottomBar({ visible, condText, placeholder, inputRef, onAsk, onC
         <form onSubmit={submit}>
           <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label="이어서 질문하기" autoComplete="off" tabIndex={tab} />
           <button type="button" className="mini-cond" onClick={onCondClick} tabIndex={tab}>{condText}</button>
-          <button type="submit" className="mini-go" disabled={!text.trim()} tabIndex={tab}>질문</button>
+          <button type="submit" className="mini-go" aria-disabled={!text.trim()} tabIndex={tab}>질문하기</button>
         </form>
       </div>
     </div>
   );
 }
+
+/** 맨 위·맨 아래에서 이만큼(px) 떨어졌을 때만 맨 위로·맨 아래로 버튼을 보여 준다 */
+const JUMP_BUTTON_MIN_DISTANCE_PX = 300;
 
 /** 맨 위로 / 맨 아래로. 필요할 때만 보인다. */
 export function JumpButtons({ reduceMotion, watch }: { reduceMotion: boolean; watch: unknown }) {
@@ -32,7 +36,7 @@ export function JumpButtons({ reduceMotion, watch }: { reduceMotion: boolean; wa
   useEffect(() => {
     const check = () => {
       const max = document.documentElement.scrollHeight - innerHeight;
-      const top = scrollY >= 300, bottom = max - scrollY >= 300;
+      const top = scrollY >= JUMP_BUTTON_MIN_DISTANCE_PX, bottom = max - scrollY >= JUMP_BUTTON_MIN_DISTANCE_PX;
       // 스크롤마다 새 객체를 넣으면 값이 같아도 다시 그리므로, 바뀔 때만 상태를 바꾼다
       setState((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
     };
@@ -54,13 +58,21 @@ export function JumpButtons({ reduceMotion, watch }: { reduceMotion: boolean; wa
   );
 }
 
-export function Toast({ message }: { message: { text: string; icon: IconName } | null }) {
+/** 알림 문구 옆에 둘 버튼(예: 저장 직후 '관심 정책 보기') */
+export interface ToastAction { label: string; onClick: () => void }
+export interface ToastMessage { text: string; icon: IconName; action?: ToastAction }
+
+export function Toast({ message }: { message: ToastMessage | null }) {
   return (
     <div className={'toast' + (message ? ' on' : '')} role="status">
-      {message && <><img src={iconUrl(message.icon)} alt="" />{message.text}</>}
+      {message && <><img src={iconUrl(message.icon)} alt="" />{message.text}
+        {message.action && <button type="button" className="toast-action" onClick={message.action.onClick}>{message.action.label}</button>}</>}
     </div>
   );
 }
+
+// styles.css의 .burst 애니메이션(0.9초)이 끝난 뒤 조각을 지운다
+const BURST_REMOVE_MS = 950;
 
 /** 보낸 자리에서 반짝이가 터지는 효과 (화면 장식이라 DOM에 잠깐 붙였다 뗀다) */
 export function burst(from: HTMLElement | null, reduceMotion: boolean) {
@@ -75,6 +87,6 @@ export function burst(from: HTMLElement | null, reduceMotion: boolean) {
     b.style.setProperty('--dy', `${Math.sin(a) * dist}px`);
     b.style.setProperty('--r', `${Math.random() * 120 - 60}deg`);
     document.body.append(b);
-    setTimeout(() => b.remove(), 950);
+    setTimeout(() => b.remove(), BURST_REMOVE_MS);
   });
 }

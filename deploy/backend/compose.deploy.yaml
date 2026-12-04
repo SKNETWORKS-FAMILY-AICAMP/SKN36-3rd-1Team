@@ -1,0 +1,158 @@
+# SSOK 백엔드 배포 Compose (Issue #213) — FastAPI · Django · Ollama
+#
+# 실행 (저장소 루트에서, 값 파일은 저장소 밖에 둔다):
+#   docker compose -f deploy/backend/compose.deploy.yaml --env-file /opt/ssok/deploy/compose.deploy.env up -d
+# 절차 전체(최초 배포·모델 준비·정적 파일·재시작 복구)는 docs/development/ISSUE213_BACKEND_DEPLOY_RUNBOOK.md를 따른다.
+#
+# 주의
+# - 운영 비밀 파일을 지정한 채 `docker compose config`(출력 모드)를 실행하지 않는다. env_file 내용이 화면에 펼쳐진다.
+#   문법 확인은 `docker compose ... config --quiet`만 쓴다.
+# - DB(Neo4j·Qdrant)는 이 프로젝트가 아니다. R3D 복원 프로젝트 issue105-r3d-verify의 컨테이너를 그대로 쓰고,
+#   그 기본 네트워크에 FastAPI만 붙는다(외부 네트워크). R3D compose·컨테이너·볼륨·포트·restart 정책은 바꾸지 않는다.
+# - depends_on은 이 프로젝트 안의 `docker compose up` 순서만 정한다. 다른 프로젝트(R3D DB)나 서버 재부팅 뒤
+#   Docker가 restart 정책으로 다시 띄우는 순서는 보장하지 않는다 → Runbook의 복구 순서를 따른다.
+# - `docker compose down -v`를 쓰지 않는다(Ollama 모델 볼륨이 지워진다).
+
+name: ssok-backend
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  fastapi:
+    image: "ssok-fastapi:${SSOK_IMAGE_TAG:?SSOK_IMAGE_TAG를 지정하세요 (예 213-local)}"
+    build:
+      context: ../..
+      dockerfile: deploy/backend/fastapi.Dockerfile
+    env_file:
+      - path: "${SSOK_BACKEND_ENV_FILE:?SSOK_BACKEND_ENV_FILE에 backend.env 경로를 지정하세요 (저장소 밖, 권한 600)}"
+        required: true
+    # 내부 주소는 합의 규격이라 여기서 고정한다(env_file 값보다 우선). 비밀값은 env_file에만 둔다.
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      NEO4J_URI: bolt://neo4j:7687
+      OLLAMA_BASE_URL: http://ollama:11434
+      # uvicorn이 X-Forwarded-* 헤더를 믿을 프록시 주소. 기본은 루프백만(= Caddy 헤더 미신뢰, 로그 IP만 Caddy IP).
+      # A 담당자가 ssok-edge 서브넷을 고정하면 그 CIDR만 지정한다. 전체 허용("*")은 쓰지 않는다.
+      FORWARDED_ALLOW_IPS: ${SSOK_TRUSTED_PROXY_CIDR:-127.0.0.1,::1}
+    networks:
+      - edge          # Caddy → fastapi:8000, django → fastapi:8000, 외부(OpenAI) 송신
+      - internal      # fastapi → ollama (Ollama 전용 내부망)
+      - r3d           # fastapi → qdrant:6333 · neo4j:7687 (R3D DB)
+    depends_on:
+      ollama:
+        condition: service_healthy   # Ollama 서버 생존까지만. 모델 준비는 Runbook의 readiness 점검으로 따로 본다
+    restart: unless-stopped
+    mem_limit: 1536m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *default-logging
+    # 호스트 포트를 게시하지 않는다(외부 접근은 Caddy만). healthcheck는 이미지 정의(/health 200 = 프로세스 생존)를 쓴다.
+
+  django:
+    image: "ssok-django:${SSOK_IMAGE_TAG:?SSOK_IMAGE_TAG를 지정하세요 (예 213-local)}"
+    build:
+      context: ../..
+      dockerfile: deploy/backend/django.Dockerfile
+    env_file:
+      - path: "${SSOK_DJANGO_ENV_FILE:?SSOK_DJANGO_ENV_FILE에 django.env 경로를 지정하세요 (저장소 밖, 권한 600)}"
+        required: true
+    environment:
+      SSR_FASTAPI_BASE_URL: http://fastapi:8000
+      # Gunicorn의 프록시 신뢰 범위(wsgi.url_scheme 판단). Django의 HTTPS 판단은 SECURE_PROXY_SSL_HEADER가 하므로
+      # Caddy가 클라이언트가 보낸 X-Forwarded-Proto를 덮어쓰는 것이 전제다(A 담당 규격 참고).
+      FORWARDED_ALLOW_IPS: ${SSOK_TRUSTED_PROXY_CIDR:-127.0.0.1,::1}
+    # Django는 FastAPI만 부르고 Ollama·DB는 쓰지 않는다 → ssok-edge에만 연결한다(2026-12-02 4단계 검증 후 격리 강화).
+    # FastAPI 호출(http://fastapi:8000)은 같은 ssok-edge의 서비스 이름으로 해석된다.
+    networks:
+      - edge          # Caddy → django:8001, django → fastapi:8000
+    depends_on:
+      fastapi:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 30s           # Gunicorn --graceful-timeout 20초보다 길게
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *default-logging
+
+  ollama:
+    # 0.40.19 = 로컬 검증 PC의 Ollama 버전. digest는 2026-12-02 레지스트리 조회 값(멀티 아키텍처 인덱스).
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      # 질의 임베딩 요청은 keep_alive를 보내지 않으므로 서버 기본값이 적용된다. 첫 로딩(최대 약 21초) 반복을 막는다.
+      OLLAMA_KEEP_ALIVE: 24h
+      # FastAPI worker 1개가 검색을 직렬화하므로 동시 추론 1개로 충분하다. 모델은 하나만 메모리에 둔다.
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ollama_models:/root/.ollama
+    networks:
+      - internal      # 외부 송신 없음(internal 네트워크). 모델 다운로드는 아래 ollama-model-pull로만 한다
+    healthcheck:
+      # 서버 생존만 본다. 모델 존재·로딩은 Runbook readiness 점검(readiness_check.py)이 따로 확인한다.
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+    mem_limit: 3g
+    cpus: 2
+    logging: *default-logging
+
+  # 모델 다운로드 전용 일회성 서비스. `--profile model-pull`을 줄 때만 실행된다.
+  # 같은 볼륨을 쓰므로 ollama 서비스가 꺼져 있을 때만 실행한다(Runbook 절차).
+  ollama-model-pull:
+    profiles: ["model-pull"]
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    environment:
+      # database/embedding.py DEFAULT_EMBEDDING_MODEL과 같은 값이어야 한다(readiness 점검이 다시 확인한다).
+      SSOK_EMBEDDING_MODEL: qwen3-embedding:0.6b
+      OLLAMA_HOST: 127.0.0.1:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        ollama serve >/tmp/ollama-serve.log 2>&1 &
+        ready=0
+        for i in $$(seq 1 30); do
+          if ollama list >/dev/null 2>&1; then ready=1; break; fi
+          sleep 1
+        done
+        [ "$$ready" = 1 ] || { echo "ollama 서버가 시작되지 않았습니다"; cat /tmp/ollama-serve.log; exit 1; }
+        ollama pull "$$SSOK_EMBEDDING_MODEL"
+        ollama list
+    volumes:
+      - ollama_models:/root/.ollama
+    networks:
+      - model_download
+    logging: *default-logging
+
+networks:
+  edge:
+    # A 담당자가 만든다: docker network create ssok-edge (internal 아님 — FastAPI의 OpenAI 송신 경로)
+    name: ssok-edge
+    external: true
+  internal:
+    # fastapi ↔ ollama 전용. internal: true라 외부 송신이 없다. Django·Caddy·DB는 연결하지 않는다.
+    name: ssok-backend-internal
+    internal: true
+  r3d:
+    # R3D 복원 프로젝트(issue105-r3d-verify)의 기본 네트워크. 서비스 이름 qdrant·neo4j가 DNS 이름이다.
+    name: issue105-r3d-verify_default
+    external: true
+  model_download:
+    name: ssok-backend-model-download
+
+volumes:
+  ollama_models:
+    name: ssok-backend_ollama_models

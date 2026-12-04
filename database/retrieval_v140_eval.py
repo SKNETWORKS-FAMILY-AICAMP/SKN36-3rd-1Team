@@ -33,6 +33,14 @@ def lf_hash(path):
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
+def dataset_label(path: Path) -> str:
+    """보고서에 적을 데이터셋 경로. 저장소 안이면 ROOT 기준 상대 경로, 밖(.env의 절대 경로 등)이면 절대 경로 그대로."""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def latency_summary(values):
     ordered = sorted(values)
     if not ordered:
@@ -146,7 +154,7 @@ def summarize(records):
 
 
 def run(output):
-    if hd.dataset_version() != "1.4.0-candidate":
+    if hd.dataset_version() != hd.RELEASE_V140_VERSION:
         raise ValueError("승인 v1.4.0 데이터셋을 import 전에 지정해야 합니다")
     if output.exists():
         raise ValueError("기존 평가 경로를 덮어쓰지 않습니다")
@@ -237,7 +245,7 @@ def run(output):
                                "same_chunk_ranking": [h["chunk_id"] for h in pair[0]["hits"]] == [h["chunk_id"] for h in pair[1]["hits"]]})
     report = {"head": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
               "generator_lf_sha256": lf_hash(Path(__file__)),
-              "dataset": str(hd.HANDOFF_DIR.relative_to(ROOT)), "manifest_lf_sha256": lf_hash(hd.HANDOFF_DIR / "manifest.json"),
+              "dataset": dataset_label(hd.HANDOFF_DIR), "manifest_lf_sha256": lf_hash(hd.HANDOFF_DIR / "manifest.json"),
               "model": em.DEFAULT_EMBEDDING_MODEL, "dimensions": em.DEFAULT_EMBEDDING_DIM, "top_k": 10,
               "question_count": len(cases), "region_probe_count": len(probes), "audit": audit,
               "timing": "Warm connections, one measured call per question/method; rotated method order; excludes cached shared query embedding. p95 nearest rank.",
@@ -278,8 +286,8 @@ def run_model_ab(output, *, timeout_06b=180.0, timeout_4b=300.0, resume=False, e
     예비 Recall@5는 모든 필수 근거를 포함한 질문 비율이다. MRR@5는 모든
     필수 근거를 확보하는 순위의 역수 평균이며 정책 단위 Recall/MRR이 아니다.
     """
-    if hd.dataset_version() != "1.4.0-candidate":
-        raise ValueError("모델 A/B는 데이터셋 1.4.0-candidate 전용입니다")
+    if hd.dataset_version() != hd.RELEASE_V140_VERSION:
+        raise ValueError(f"모델 A/B는 데이터셋 {hd.RELEASE_V140_VERSION} 전용입니다")
     from database import ab_eval_state as state
     if any(not math.isfinite(t) or t <= 0 for t in (timeout_06b, timeout_4b)):
         raise ValueError("Timeouts must be finite positive seconds")
@@ -361,7 +369,7 @@ def run_model_ab(output, *, timeout_06b=180.0, timeout_4b=300.0, resume=False, e
                       "timing": "Sequential models, batch_size=1, no warmup, one call/question; cold start included; "
                                 "combined=embedding+search, excludes scoring/preflight; p95 nearest rank; successful samples persist. Resumes reuse original timings; not a new uninterrupted benchmark.",
                       "head": fi.git_state(), "generator_lf_sha256": lf_hash(Path(__file__)),
-                      "dataset": "1.4.0-candidate", "manifest_lf_sha256": fi.manifest_sha256(),
+                      "dataset": hd.RELEASE_V140_VERSION, "manifest_lf_sha256": fi.manifest_sha256(),
                       "audit": audit, "results": results}
             report["reproducibility"] = {"identity_sha256": state.digest(identity), "identity_file": "identity.json",
                                          "runtime_files": "runs/*.json", "resume": resume,

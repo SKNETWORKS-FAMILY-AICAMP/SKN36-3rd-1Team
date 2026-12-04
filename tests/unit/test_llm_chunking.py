@@ -403,6 +403,45 @@ class TestOpenAIProposer(unittest.TestCase):
             tight("가상")
         self.assertEqual(sent2, [])
 
+    def test_unknown_usage_is_reserved_at_worst_case(self):
+        # #204: usage가 없거나 본문을 해석하지 못하거나 응답을 읽다 끊기면 비용을 0으로 세지 않고 최악 비용을 예약한다.
+        import requests
+
+        class NotJson(FakeHttpResponse):
+            def json(self):
+                raise ValueError("sample_only")
+
+        no_usage = FakeHttpResponse(200, {"id": "r", "status": "completed", "output": [
+            {"type": "message", "content": [{"type": "output_text", "text": '{"sections": []}'}]}]})
+        worst = None
+        for response, reason in ((no_usage, "usage_missing"), (NotJson(200, None), "invalid_json"),
+                                 (requests.exceptions.ChunkedEncodingError("sample_only"), "ChunkedEncodingError")):
+            with self.subTest(reason=reason):
+                propose, _sent, log = self._proposer([response], max_output_tokens=1000)
+                worst = propose.tracker.worst_case_usd(lc.estimate_input_tokens("가상"), 1000)
+                if reason == "usage_missing":
+                    propose("가상")
+                else:
+                    with self.assertRaises(lc.OpenAIRequestError):
+                        propose("가상")
+                self.assertEqual(propose.tracker.unmeasured, [{"worst_case_usd": round(worst, 6), "reason": reason}])
+                self.assertAlmostEqual(propose.tracker.committed_usd, worst, places=6)
+                self.assertEqual(len(log), 1)
+
+    def test_unknown_usage_reservation_blocks_budget(self):
+        # usage 없는 응답이 반복돼도 예산 안에서 멈춘다(예전에는 비용 0으로 세어 예산을 넘겨도 계속 호출했다).
+        no_usage = FakeHttpResponse(200, {"id": "r", "status": "completed", "output": [
+            {"type": "message", "content": [{"type": "output_text", "text": '{"sections": []}'}]}]})
+        probe, _s, _l = self._proposer([], max_output_tokens=1000)
+        worst = probe.tracker.worst_case_usd(lc.estimate_input_tokens("가상"), 1000)
+        propose, sent, _log = self._proposer([no_usage] * 10, max_calls=10, max_output_tokens=1000,
+                                             budget_usd=worst * 2.5)
+        propose("가상")
+        propose("가상")
+        with self.assertRaises(lc.BudgetExceededError):
+            propose("가상")
+        self.assertEqual(len(sent), 2)
+
     def test_incomplete_refusal_and_empty_outputs_are_failures(self):
         incomplete = FakeHttpResponse(200, {"id": "r", "status": "incomplete", "output": [],
                                             "incomplete_details": {"reason": "max_output_tokens"},
@@ -453,6 +492,41 @@ class TestOpenAIProposer(unittest.TestCase):
         self.assertTrue(result["accessible"])
         self.assertTrue(calls[0].endswith("/models/sample-model"))
         self.assertNotIn(FAKE_KEY, json.dumps(result))
+
+
+class TestOpenAIErrorBody(unittest.TestCase):
+    """오류 응답 본문 해석: 예상한 형식 오류만 흡수하고, 그 밖의 예외는 숨기지 않는다 (가상 응답)."""
+
+    class _Response:
+        def __init__(self, status, json_effect):
+            self.status_code = status
+            self._effect = json_effect
+
+        def json(self):
+            if isinstance(self._effect, BaseException):
+                raise self._effect
+            return self._effect
+
+    def test_malformed_bodies_keep_status_without_kind(self):
+        import requests
+        bodies = {"JSON 아님(json)": json.JSONDecodeError("가상", "<html>", 0),
+                  "JSON 아님(requests)": requests.exceptions.JSONDecodeError("가상", "<html>", 0),
+                  "목록 본문": ["sample_only"], "error가 문자열": {"error": "sample_only"}, "빈 본문": None}
+        for label, effect in bodies.items():
+            with self.subTest(label):
+                error = lc._openai_error(self._Response(502, effect))
+                self.assertEqual((error.status, error.kind), (502, None))
+
+    def test_error_code_and_type_are_read(self):
+        self.assertEqual(lc._openai_error(self._Response(429, {"error": {"code": "rate_limit_exceeded"}})).kind,
+                         "rate_limit_exceeded")
+        self.assertEqual(lc._openai_error(self._Response(400, {"error": {"type": "invalid_request_error"}})).kind,
+                         "invalid_request_error")
+
+    def test_unexpected_errors_are_not_hidden(self):
+        """회귀: except Exception: pass가 코드 버그까지 숨기던 문제."""
+        with self.assertRaises(RuntimeError):
+            lc._openai_error(self._Response(500, RuntimeError("가상 코드 버그 (sample_only)")))
 
 
 if __name__ == "__main__":

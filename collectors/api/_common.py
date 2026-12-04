@@ -21,7 +21,10 @@ from urllib3.exceptions import ReadTimeoutError
 BASE_DIR = Path(__file__).resolve().parents[2]
 RAW_ROOT = BASE_DIR / "data" / "raw"
 KST = timezone(timedelta(hours=9))
-USER_AGENT = "LifePolicyAI-academic-project/0.3 (SKN36 bootcamp)"
+# 모든 수집기·수집 스크립트가 이 값 하나를 쓴다. 브라우저로 위장하지 않고 학습용 프로젝트임을 밝힌다.
+USER_AGENT = "SSOK-academic-project/0.4 (SKN36 bootcamp)"
+# 실행 기록(summary["errors"])·로그에 남기는 오류 문장 길이. 모든 수집기가 이 값 하나를 쓴다.
+ERROR_TEXT_MAX_CHARS = 200
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
@@ -94,12 +97,14 @@ CONNECT_TIMEOUT_SECONDS = 5      # 접속 자체가 안 되는 경우는 빨리 
 
 def http_get(url: str, params: dict[str, Any], *, logger: logging.Logger, timeout: int = 30,
              max_retries: int = 3, backoff: float = 0.5, user_agent: str = USER_AGENT,
-             allow_redirects: bool = False) -> requests.Response:
+             allow_redirects: bool = False, return_error_response: bool = False) -> requests.Response:
     """GET with retry/backoff. 오류 문장에서 인증키를 가린다.
 
     접속 실패(접속 시간 초과 포함) 또는 RETRY_STATUS_CODES만 재시도한다.
     기본 최대 3회 시도, 대기 0.5초 → 1초.
     응답 대기 시간 초과(ReadTimeout)는 서버가 느린 것이라 다시 보내면 대기만 길어지므로 재시도하지 않는다.
+    return_error_response=True면 재시도가 끝난 200 외 응답을 예외 대신 그대로 돌려준다.
+    오류 본문(예: 공공데이터포털 게이트웨이 XML)을 호출한 쪽이 직접 해석해야 할 때 쓴다. 접속 실패는 여전히 예외다.
     """
     secrets = _param_secrets(params)
     last_error = ""
@@ -118,9 +123,11 @@ def http_get(url: str, params: dict[str, Any], *, logger: logging.Logger, timeou
                 return r
             # 3xx·4xx(429 제외)는 다시 보내도 결과가 같으므로 재시도하지 않는다.
             retriable = r.status_code in RETRY_STATUS_CODES
+            if return_error_response and (not retriable or attempt == max_retries):
+                return r
             last_error = f"HTTP {r.status_code}" + ("" if retriable else f": {r.text[:300]}")
         last_error = mask_secrets(last_error, *secrets)
-        logger.warning("request failed (attempt %d/%d): %s", attempt, max_retries, last_error[:200])
+        logger.warning("request failed (attempt %d/%d): %s", attempt, max_retries, last_error[:ERROR_TEXT_MAX_CHARS])
         if not retriable or attempt == max_retries:
             break
         time.sleep(backoff * 2 ** (attempt - 1))
@@ -140,3 +147,34 @@ def write_run_log(source: str, summary: dict[str, Any]) -> Path:
         f.write(json.dumps(summary, ensure_ascii=False) + "\n")
     return p
 
+
+
+# 수집 중 오류가 있었는데도 정제 JSONL을 덮어쓰려면 이 환경변수를 1로 둔다(기본은 덮어쓰지 않음).
+ALLOW_PARTIAL_ENV = "COLLECTOR_ALLOW_PARTIAL"
+
+
+def write_processed_jsonl(path: Path, records: list[dict[str, Any]], summary: dict[str, Any],
+                          logger: logging.Logger) -> Path:
+    """정제 JSONL을 안전하게 쓴다. 실제로 쓴 파일 경로를 돌려준다.
+
+    - 수집 중 오류(summary["errors"])가 있으면 기존 정제 파일을 덮어쓰지 않고 `<이름>.partial.jsonl`에 쓴다.
+      중간 실패·쿼터 초과로 일부만 받은 결과가 추적 중인 data/processed 파일을 대체하지 않게 하기 위해서다.
+      오류가 있어도 덮어써야 하면 COLLECTOR_ALLOW_PARTIAL=1로 실행한다.
+    - 쓰기는 임시 파일에 먼저 한 뒤 교체한다. 쓰는 도중 멈춰도 기존 파일이 반쯤 잘린 채로 남지 않는다.
+    """
+    errors = summary.get("errors") or []
+    allow_partial = os.getenv(ALLOW_PARTIAL_ENV) == "1"
+    target = path
+    if errors and not allow_partial:
+        target = path.with_name(path.stem + ".partial" + path.suffix)
+        logger.warning("수집 오류 %d건이 있어 %s를 덮어쓰지 않고 %s에 씁니다. 덮어쓰려면 %s=1로 다시 실행하세요.",
+                       len(errors), path.name, target.name, ALLOW_PARTIAL_ENV)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        for record in records:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    os.replace(tmp, target)
+    summary["refined_jsonl_path"] = str(target)
+    summary["refined_jsonl_partial"] = target != path
+    return target

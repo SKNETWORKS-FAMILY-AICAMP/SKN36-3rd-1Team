@@ -9,3 +9,6 @@ scripts/load_candidate_neo4j.py text eol=lf
 
 # 증거 목록이 해시로 가리키는 staging 파일(정책·문서·청크·공식 원문)도 저장소 바이트(LF) 그대로 받는다.
 data/staging/** -text
+
+# 셸 스크립트는 Linux 서버(bash)에서 실행한다. Windows(core.autocrlf=true)에서 받아도 LF를 유지해야 bash가 읽는다(#213).
+*.sh text eol=lf

@@ -1,9 +1,9 @@
 {
-  "name": "lifepolicy-demo-ui",
+  "name": "ssok-demo-ui",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "SSOK 3차 React 시연 화면 (질문·조건 입력 → 답변·공식 출처 표시)",
+  "description": "SSOK React 시연 화면 (3차 시작·4차 확장, 질문·조건 입력 → 답변·공식 출처 표시)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -19,6 +19,7 @@
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
+    "jsdom": "25.0.1",
     "typescript": "5.6.3",
     "vite": "5.4.11",
     "vitest": "2.1.8"

@@ -43,6 +43,115 @@ def fake_model(monkeypatch, output):
     )
 
 
+@pytest.mark.parametrize(
+    ("root_status", "one_policy", "corrected"),
+    [
+        ("ineligible", True, True),
+        ("needs_check", True, False),
+        ("eligible", True, False),
+        ("ineligible", False, False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("original", "aligned"),
+    [
+        (
+            "지역과 소득은 추가 확인이 필요해 전체 신청 자격은 확정할 수 없습니다.",
+            "지역과 소득은 추가 확인이 필요하지만, 현재 입력 기준으로는 신청 자격을 충족하지 않습니다.",
+        ),
+        (
+            "따라서 **전체 신청 자격은 확정할 수 없습니다** [1].",
+            "따라서 **현재 입력 기준으로는 신청 자격을 충족하지 않습니다** [1].",
+        ),
+        (
+            "소득 정보만으로는 전체 신청 자격을 판단할 수 없습니다.",
+            "소득 정보만으로는 전체 신청 자격을 판단할 수 없습니다.",
+        ),
+        (
+            "나이를 입력하지 않으면 전체 신청 자격을 확정할 수 없습니다.",
+            "나이를 입력하지 않으면 전체 신청 자격을 확정할 수 없습니다.",
+        ),
+        (
+            "다만, 소득 정보를 입력하지 않으면 전체 신청 자격은 확정할 수 없습니다.",
+            "다만, 소득 정보를 입력하지 않으면 전체 신청 자격은 확정할 수 없습니다.",
+        ),
+        # #122 1번 재검증(dev a58c516, 실제 gpt-5.4-mini) GOV042 45세 답변에서 남은 표현.
+        (
+            "다만 신청 자격은 추가 확인이 필요합니다.",
+            "다만 현재 입력 기준으로는 신청 자격을 충족하지 않습니다.",
+        ),
+        (
+            "소득 기준은 중위소득 180% 초과자라는 문구가 있고, 종합 판정도 추가 확인이 필요하다고 되어 있어 "
+            "현재 입력만으로는 자격을 확정할 수 없습니다. [1]",
+            "소득 기준은 중위소득 180% 초과자라는 문구가 있고, 현재 입력 기준으로는 신청 자격을 충족하지 않습니다. [1]",
+        ),
+        (
+            "소득 자격은 추가 확인이 필요합니다.",
+            "소득 자격은 추가 확인이 필요합니다.",
+        ),
+        (
+            "소득 기준은 원문에 있지만, 소득 정보만으로는 자격을 확정할 수 없습니다.",
+            "소득 기준은 원문에 있지만, 소득 정보만으로는 자격을 확정할 수 없습니다.",
+        ),
+        # PR #161 리뷰 필수 4: 원인·조건 절 뒤의 유보는 미입력 때문에 탈락한 것처럼 바꾸지 않는다.
+        (
+            "나이를 입력하지 않아, 현재 입력만으로는 자격을 확정할 수 없습니다.",
+            "나이를 입력하지 않아, 현재 입력만으로는 자격을 확정할 수 없습니다.",
+        ),
+        (
+            "거주 지역 정보가 없어서, 입력만으로는 신청 자격을 확정할 수 없어요.",
+            "거주 지역 정보가 없어서, 입력만으로는 신청 자격을 확정할 수 없어요.",
+        ),
+        # PR #161 재리뷰 필수 3: 나열형 어미라도 미입력을 말하는 절 뒤에서는 바꾸지 않는다.
+        (
+            "나이를 입력하지 않은 상태이고, 현재 입력만으로는 자격을 확정할 수 없습니다.",
+            "나이를 입력하지 않은 상태이고, 현재 입력만으로는 자격을 확정할 수 없습니다.",
+        ),
+        (
+            "소득 정보가 비어 있으며, 입력만으로는 자격을 확정할 수 없습니다.",
+            "소득 정보가 비어 있으며, 입력만으로는 자격을 확정할 수 없습니다.",
+        ),
+    ],
+)
+def test_overall_eligibility_hedge_follows_confirmed_root(
+    monkeypatch, root_status, one_policy, corrected, original, aligned,
+):
+    # PR #148의 GOV042/45세 답변에서 나이와 종합 결론이 엇갈린 부분.
+    answer = (
+        "만 45세는 연령 대상에 해당하지 않아 나이 기준은 충족하지 않습니다 [1]. "
+        f"{original} "
+        "필요한 서류는 발달재활서비스 신청서입니다 [1]."
+    )
+    fake_model(monkeypatch, {
+        "status": "answered",
+        "answer": answer,
+        "used_source_ids": [1],
+        "follow_up_questions": [],
+    })
+    contexts = [{**CTX[0], "policy_id": "POL_GOV_042", "text": "만 18세 미만 대상"}]
+    checks = [{
+        "policy_id": "POL_GOV_042",
+        "conditions": [
+            {"field": "age", "status": "ineligible"},
+            {"field": "eligibility", "status": "needs_check"},
+            {"field": "eligibility", "status": root_status},
+            {"field": "region", "status": "needs_check"},
+            {"field": "income", "status": "needs_check"},
+        ],
+    }]
+    if not one_policy:
+        contexts.append({**CTX[0], "source_id": 2})
+        checks.append({"policy_id": "POL_TEST", "conditions": [
+            {"field": "eligibility", "status": "needs_check"},
+        ]})
+
+    result = generate_answer("발달재활서비스를 신청할 수 있나요?", contexts, checks)
+
+    expected = answer.replace(original, aligned) if corrected else answer
+    assert result["answer"] == expected
+    assert result["used_source_ids"] == [1]
+
+
 def test_answer_contract_and_citation(monkeypatch):
     fake_model(
         monkeypatch,

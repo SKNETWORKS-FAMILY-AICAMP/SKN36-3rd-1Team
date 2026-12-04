@@ -38,6 +38,9 @@ PROTECTED_COLLECTIONS = frozenset({"lifepolicy_chunks"})   # 인계 문서의 �
 EXPERIMENT_COLLECTION_PATTERN = re.compile(r"^exp_[a-z0-9_]{1,60}$")
 DEFAULT_DISTANCE = "Cosine"                                  # 인계 collection_config.json 과 같은 값
 UPSERT_BATCH_SIZE = 64
+# QdrantClient(timeout=) — REST 요청 1건 (qdrant-client 기본값은 None = 무한 대기).
+# 근거: 2026-11-05 데스크톱 실측 Qdrant 검색 0.003~0.03초보다 넉넉하게 둔다. hybrid_search가 이 값을 가져다 쓴다.
+QDRANT_TIMEOUT_SECONDS = 10
 
 # 모든 point payload에 반드시 있어야 하는 필드 (Neo4j 연결·원문 추적·버전 확인용)
 REQUIRED_PAYLOAD_FIELDS = (
@@ -229,12 +232,14 @@ def resolve_connection_settings(
     return url, api_key
 
 
-def get_client(url: str | None = None, api_key: str | None = None, location: str | None = None):
+def get_client(url: str | None = None, api_key: str | None = None, location: str | None = None,
+               timeout: int | None = QDRANT_TIMEOUT_SECONDS):
     """
-    QdrantClient를 만든다.
-    - location=":memory:" → 메모리 모드 (테스트용, 서버 불필요, .env를 읽지 않음)
+    QdrantClient를 만든다. (서버에 바로 접속하지 않는다. 호출한 쪽이 close()해야 한다)
+    - location=":memory:" → 메모리 모드 (테스트용, 서버 불필요, .env를 읽지 않음, 네트워크가 없어 timeout 미적용)
     - 그 밖에는 url/api_key 인자, 환경 변수, 프로젝트 루트 .env 순서로 QDRANT_URL / QDRANT_API_KEY를 찾는다.
       (resolve_connection_settings 참고. 값은 출력하지 않는다)
+    - timeout: REST 요청 1건의 시간 제한(초). 기본 QDRANT_TIMEOUT_SECONDS. None이면 라이브러리 기본(무한 대기).
     """
     try:
         from qdrant_client import QdrantClient
@@ -243,7 +248,7 @@ def get_client(url: str | None = None, api_key: str | None = None, location: str
     if location is not None:
         return QdrantClient(location=location)
     url, api_key = resolve_connection_settings(url, api_key)
-    return QdrantClient(url=url, api_key=api_key)
+    return QdrantClient(url=url, api_key=api_key, timeout=timeout)
 
 
 def ensure_collection(client, name: str, dim: int, distance: str = DEFAULT_DISTANCE) -> str:

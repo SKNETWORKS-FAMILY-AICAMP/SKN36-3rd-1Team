@@ -1,7 +1,11 @@
 # SSOK — 최종 통합 데이터 계약서 (data_contract.md)
 
 > **기준일시:** 2026-11-05 (KST)  
-> **버전:** `v1.3.0-final-contract`  
+> **버전:** `v1.4.1` (2026-11-30 문서 정합. 이전 `v1.4.0`·`v1.3.0-final-contract`)  
+> **개정 (2026-11-30, v1.4.1, 강민지 — 데이터·규칙 변경 없음, 문서를 실제 데이터에 맞춤):** ① `condition_id` 정규식이 실제 데이터(105건 중 38건이 `COND_HH_무주택세대`처럼 한글 포함)와 맞지 않아 `가-힣`를 허용하도록 고치고, 데이터에 없는 예시(`COND_INC_MEDIAN_50`, `COND_MRG_기혼`)를 실제 ID로 바꿨다(`data/README.md`·`data/handoff/data_contract.md`와 같은 기준). ② §2.1 필수 필드가 정제 레코드(`data/processed/*.jsonl`) 기준임을 적고, 릴리스 그래프 노드의 필수 필드(`database/neo4j/load_graph.py` `REQUIRED_NODE_STRING_FIELDS`)를 함께 적었다. ③ §4 출처 표기와 §6 조건 유형·연산자에 v1.4.0-candidate의 실제 값을 덧붙였다. 데이터 파일·기준값은 바꾸지 않았다.  
+> **개정 (2026-11-29):** `chunk_id` 설명의 청크 수를 버전별로 나눠 적음(v1.3.2 인계본 557건·`CHK_` 0건, v1.4.0 릴리스 672건 중 `CHK_` 42건). 규칙 자체는 바꾸지 않음.  
+> **정본:** 이 파일이 현재 데이터 계약의 정본이다. `data/handoff/data_contract.md`는 v1.3.2 인계 패키지에 포함돼 manifest 해시로 고정된 당시 사본이라 수정하지 않는다.  
+> **개정 (2026-11-09~11-10, v1.4.0):** 정책 노드에 소득·가구 원문 확인 필드(`income_source_review` 등)와 신청 기간 필드(`application_start`·`application_end`·`application_is_ongoing`·`application_status_note`)를 추가하고, `chunk_id` 규칙에 `CHK_` 형식을 허용했다. 2026-11-29에는 내용 변경 없이 헤더 버전 표기만 본문에 맞췄다.  
 > **개정 (2026-11-06):** `Policy.official_apply_url`을 선택(Nullable)으로 변경 — 신청 주소가 확인된 경우에만 값이 있다. `Document`의 `doc_type`·`law_article`·`effective_date`·`version` 등 선택 속성 명시. v1.3.2 데이터 자체는 변경 없음(기존 값은 모두 채워져 있어 호환).  
 > **당사자:** 데이터 엔지니어링 파이프라인(생성) ↔ Neo4j Graph DB & Qdrant Vector DB(소비)  
 > **목적:** 데이터 파이프라인과 다운스트림 데이터베이스(Graph/Vector) 간의 무결성, 필드 타입, 제약조건 및 생명주기를 규정하는 공식 법적/기술적 계약
@@ -17,15 +21,18 @@
 | **`policy_id`** | `^POL_[A-Z0-9_]+$` | 프로젝트 전역 정책 기본 키 (PK)<br>예: `POL_001`, `POL_BOK_001`, `POL_GOV_001`, `POL_YC_001` | Neo4j `(:Policy)` PK, Qdrant Payload FK |
 | **`official_id`** | `^[A-Za-z0-9_-]+$` | 원천 기관/공식 API의 원본 서비스 식별자<br>예: `161300000099`, `WLF00004656`, `20261103005400214707` | 원천 기관 대조 및 실시간 갱신용 |
 | **`document_id`** | `^DOC_[A-Z0-9_]+$` | 공식 근거 문서 기본 키 (PK)<br>예: `DOC_LH_001`, `DOC_BOK_001`, `DOC_GOV_001`, `DOC_YC_001` | Neo4j `(:Document)` PK, Qdrant Payload FK |
-| **`chunk_id`** | `^(DOC_[A-Za-z0-9_]+_(P[0-9]+_)?C[0-9]+|CHK_[A-Za-z0-9_]+)$` | Qdrant 벡터 검색용 청크 기본 키 (PK)<br>예: `DOC_LH_001_P01_C01`, `DOC_GOV_001_C01`<br>최종 인계본 557건은 모두 `DOC_…_C…` 형식 (`CHK_` 사용 0건) | Qdrant Payload 식별자, `point_id` = UUIDv5(`chunk_id`) |
+| **`chunk_id`** | `^(DOC_[A-Za-z0-9_]+_(P[0-9]+_)?C[0-9]+|CHK_[A-Za-z0-9_]+)$` | Qdrant 벡터 검색용 청크 기본 키 (PK)<br>예: `DOC_LH_001_P01_C01`, `DOC_GOV_001_C01`<br>v1.3.2 인계본 557건은 모두 `DOC_…_C…` 형식(`CHK_` 0건). v1.4.0 릴리스는 672건 중 42건이 `CHK_DOC_STG_*` 형식 | Qdrant Payload 식별자, `point_id` = UUIDv5(`chunk_id`) |
 | **`group_id`** | `^GRP_[A-Za-z0-9_]+$` | 복합 조건 그룹 기본 키 (PK)<br>예: `GRP_POL_001_ROOT`, `GRP_POL_001_AND_01` | Neo4j `(:ConditionGroup)` PK |
-| **`condition_id`** | `^COND_[A-Z0-9_]+$` | 원자 자격 조건 기본 키 (PK)<br>예: `COND_AGE_19_39`, `COND_INC_MEDIAN_50`, `COND_MRG_기혼` | Neo4j `(:EligibilityCondition)` PK |
+| **`condition_id`** | `^COND_[A-Za-z0-9_가-힣]+$` | 원자 자격 조건 기본 키 (PK)<br>예: `COND_AGE_19_39`, `COND_HH_무주택세대`, `COND_INC_중위소득_0_50_`<br>(v1.4.1) v1.4.0 릴리스 105건 중 38건이 한글을 포함한다 | Neo4j `(:EligibilityCondition)` PK |
 
 ---
 
 ## 2. 공통 필드 및 자료형 계약
 
 ### 2.1 필수 필드와 선택 필드 구분
+
+> (v1.4.1) 아래 목록은 **정제 레코드**(`data/processed/policies.jsonl`·`documents.jsonl`·`chunks.jsonl`) 기준이다. 릴리스 그래프 노드(`data/releases/v1.4.0-candidate/neo4j/nodes_*.jsonl`)는 이 중 일부만 담는다. 그래프 적재 시 필수로 검사하는 필드는 `database/neo4j/load_graph.py`의 `REQUIRED_NODE_STRING_FIELDS`다. 예: `Policy`는 `policy_id`·`official_id`·`policy_name`·`source_type`·`category`·`agency`·`organization`·`region`·`eligibility`·`benefit`·`application_period`·`application_method`·`source_url`·`verification_status`·`collected_at`(+ 리스트 `life_stages`), `Document`는 `document_id`·`policy_id`·`title`·`source_type`·`source_url`·`local_raw_path`·`content_hash`·`verification_status`. 그래프 노드에는 `regions`·`requirements`·`required_documents`·`source_document_ids`·`reception_status`·Document `text`가 없다(본문은 Qdrant 청크에 있다).
+
 - **정책(`Policy`):**
   - **필수(NOT NULL):** `policy_id`, `official_id`, `policy_name`, `source_type`, `category`, `agency`, `organization`, `regions`, `life_stages`, `eligibility_attributes`, `requirements`, `eligibility`, `benefit`, `application_period`, `application_method`, `required_documents`, `source_url`, `source_document_ids`, `verification_status`, `reception_status`, `collected_at`
   - **선택(Nullable):** `application_start`, `application_end`, `lastMdfcnDt`, `review_flags`, `official_apply_url`
@@ -66,6 +73,7 @@
    - `gov24_api`: 행정안전부 공공서비스(혜택) Open API
    - `youthcenter_api`: 국무조정실/한국고용정보원 온통청년 청년정책 API
    - `nhuf_html` / `lh_pdf`: 국토교통부 주택도시기금 포털 및 LH 한국토지주택공사 공고문
+   - (v1.4.1) 위 표기는 설계 당시 표준이다. v1.4.0-candidate 실제 `source_type` 값은 정책 `api` 233 · `gov24_api` 7 · `html` 4 · `pdf/html` 2 · `html/api` 1 · `law_and_hometax` 1 · `youthcenter_api` 1, 문서 `api` 235 · `html` 11 · `gov24_api` 7 · `browser_text` 6 · `pdf` 5 · `law_text` 4 · `ordinance_text` 2 · `hwp` 1 · `hwpx` 1 · `youthcenter_api` 1이다(기관 구분은 `policy_id`·`document_id` 접두어로 한다). 데이터 동결 중이라 값은 바꾸지 않는다.
 2. **로컬 원본 파일 보존 (`local_raw_path`):**
    - 모든 문서는 디스크 상의 원본 실재 파일(`data/raw/...`)을 1:1로 가리켜야 하며, 파일이 누락되어서는 안 된다.
 3. **무결성 검증 (`content_hash`):**
@@ -81,8 +89,8 @@ Neo4j 노드 레이블 및 Qdrant 필터 필드는 **`LifeStage`**로 단일화�
 |---|---|---|---|
 | `LIFESTAGE_영유아` | `영유아` | 만 0세 ~ 5세 | 취학 전 아동, 보육, 신생아, 첫만남이용권 등 |
 | `LIFESTAGE_아동` | `아동` | 만 6세 ~ 12세 | 초등학생 연령, 아동수당, 방과후 돌봄 등 |
-| `LIFESTAGE_청소년` | `청소년` | 만 13세 ~ 18세 (확장 9~24세) | 중·고등학생 연령, 청소년기본법 지원 등 |
-| `LIFESTAGE_청년` | `청년` | 만 19세 ~ 39세 | 청년기본법(19~34) 및 지자체 청년조례(19~39) |
+| `LIFESTAGE_청소년` | `청소년` | 만 13세 \~ 18세 (확장 9\~24세) | 중·고등학생 연령, 청소년기본법 지원 등 |
+| `LIFESTAGE_청년` | `청년` | 만 19세 \~ 39세 | 청년기본법(19\~34) 및 지자체 청년조례(19\~39) |
 | **`LIFESTAGE_중장년`** | **`중장년`** | **만 40세 ~ 64세** | **고용상 연령차별금지법, 고용노동부·통계청 중장년 일자리 기준** |
 | `LIFESTAGE_노년` | `노년` | 만 65세 이상 | 노인복지법, 기초연금, 노인맞춤돌봄 등 |
 | `unknown` | `unknown` | 미확정 | 원문 연령 근거 부재 시 임의 배정 금지 |
@@ -92,6 +100,8 @@ Neo4j 노드 레이블 및 Qdrant 필터 필드는 **`LifeStage`**로 단일화�
 ## 6. 자격 조건 자료형 및 비교 연산자 계약
 
 `EligibilityCondition` 노드 및 `requirements` 객체에서 지원하는 공식 연산자 규격입니다.
+
+> (v1.4.1) 아래 표는 설계 당시 규격이다. v1.4.0-candidate 그래프에 실제로 있는 값은 유형 `AGE` 36 · `SPECIAL_TARGET` 36 · `EMPLOYMENT` 11 · `HOUSING_HOUSEHOLD` 9 · `EDUCATION` 8 · `INCOME` 5, 연산자 `BETWEEN` 43 · `IN` 36 · `EQUAL` 9 · `LT` 8 · `IN_RANGE` 5 · `GTE` 3 · `LTE` 1이다. 제외 조건은 별도 연산자가 아니라 `NOT` 조건 그룹(`ConditionGroup.logic`)으로 표현한다. 판정 규칙은 `backend/eligibility/checker.py`가 정본이다.
 
 | 조건 분류 | 비교 연산자 | 값 단위 | 예시 |
 |---|---|---|---|

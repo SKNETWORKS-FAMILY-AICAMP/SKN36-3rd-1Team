@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SSOK 시스템 구성도 (그림 2-1)</title>
+<!--
+  산출물 04 그림 2-1 원본. 브라우저로 열면 그대로 보이고, PNG는 아래 명령으로 다시 만든다.
+  chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=2000,1180
+         --screenshot=v4-02-2-ssok-system-diagram.png v4-02-2-ssok-system-diagram.html
+  기준: dev 36a6a95(12/02), deploy/Caddyfile, deploy/backend/compose.deploy.yaml, backend/api/main.py,
+        backend/rag/pipeline.py, frontend/src/api/client.ts, web_ssr/policies/services.py
+-->
+<style>
+  html, body { margin: 0; background: #ffffff; }
+  svg { display: block; font-family: "Malgun Gothic", "맑은 고딕", sans-serif; }
+</style>
+</head>
+<body>
+<svg id="svg" xmlns="http://www.w3.org/2000/svg" width="2000" height="1180" viewBox="0 0 2000 1180"></svg>
+<script>
+const S = document.getElementById('svg');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, parent = S) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  parent.appendChild(node);
+  return node;
+}
+function text(x, y, str, o = {}) {
+  const t = el('text', {
+    x, y, 'font-size': o.size || 13, 'font-weight': o.weight || 400, fill: o.fill || '#1f2937',
+    'text-anchor': o.anchor || 'start', 'dominant-baseline': 'middle',
+  });
+  if (o.halo) { t.setAttribute('stroke', '#ffffff'); t.setAttribute('stroke-width', 5); t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke-linejoin', 'round'); }
+  t.textContent = str;
+  return t;
+}
+
+/* 계층 색 */
+const C = {
+  user:   { main: '#1d4ed8', fill: '#eff6ff', band: '#f5f9ff' },
+  web:    { main: '#2563eb', fill: '#eff6ff', band: '#f5f9ff' },
+  edge:   { main: '#475569', fill: '#f1f5f9', band: '#f8fafc' },
+  server: { main: '#047857', fill: '#ecfdf5', band: '#f4fcf8' },
+  rag:    { main: '#6d28d9', fill: '#f5f3ff', band: '#faf8ff' },
+  ai:     { main: '#c2410c', fill: '#fff7ed', band: '#fffaf5' },
+  data:   { main: '#0e7490', fill: '#ecfeff', band: '#fffaf5' },
+};
+const FLOW = '#1e3a8a';     /* 상담 요청 흐름 (LLM 사용) */
+const LIST = '#0284c7';     /* Ⓐ 정책 목록 */
+const SSR  = '#059669';     /* Ⓑ 정책 상세 SSR */
+const ERR  = '#dc2626';
+
+const defs = el('defs');
+function marker(id, color) {
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', fill: color }, m);
+}
+marker('m-flow', FLOW); marker('m-list', LIST); marker('m-ssr', SSR); marker('m-gray', '#64748b'); marker('m-err', ERR);
+
+function band(y, h, label, sub, c) {
+  el('rect', { x: 20, y, width: 1960, height: h, rx: 12, fill: c.band, stroke: c.main, 'stroke-opacity': 0.18 });
+  el('rect', { x: 20, y, width: 8, height: h, rx: 4, fill: c.main });
+  text(40, y + h / 2 - (sub ? 10 : 0), label, { size: 15, weight: 700, fill: c.main });
+  if (sub) text(40, y + h / 2 + 12, sub, { size: 11.5, fill: '#64748b' });
+}
+function box(x, y, w, h, c, title, lines = [], o = {}) {
+  el('rect', { x, y, width: w, height: h, rx: 10, fill: o.fill || '#ffffff', stroke: c.main, 'stroke-width': 1.6,
+               'stroke-dasharray': o.dash || 'none' });
+  el('rect', { x, y, width: w, height: 5, rx: 2, fill: c.main });
+  text(x + 12, y + 24, title, { size: o.titleSize || 15, weight: 700, fill: c.main });
+  if (o.tag) {
+    const tw = o.tag.length * 11.5 + 14;
+    el('rect', { x: x + w - tw - 8, y: y + 12, width: tw, height: 22, rx: 11, fill: c.main, 'fill-opacity': 0.12 });
+    text(x + w - tw / 2 - 8, y + 23.5, o.tag, { size: 11.5, weight: 700, fill: c.main, anchor: 'middle' });
+  }
+  lines.forEach((ln, i) => {
+    const strong = ln.startsWith('!');
+    text(x + 12, y + 46 + i * 18, strong ? ln.slice(1) : ln, { size: 12.5, fill: strong ? '#111827' : '#374151', weight: strong ? 700 : 400 });
+  });
+}
+function badge(x, y, label, color) {
+  el('circle', { cx: x, cy: y, r: 12, fill: color, stroke: '#ffffff', 'stroke-width': 2 });
+  text(x, y + 1, label, { size: label.length > 1 ? 11 : 12.5, weight: 700, fill: '#ffffff', anchor: 'middle' });
+}
+function arrow(pts, o = {}) {
+  const color = o.color || FLOW;
+  const mk = o.marker || 'm-flow';
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+  const a = { d, fill: 'none', stroke: color, 'stroke-width': o.width || 2.4, 'marker-end': `url(#${mk})` };
+  if (o.both) a['marker-start'] = `url(#${mk})`;
+  if (o.dash) a['stroke-dasharray'] = o.dash;
+  el('path', a);
+  if (o.badge) badge(o.badgeAt[0], o.badgeAt[1], o.badge, color);
+  if (o.label) text(o.labelAt[0], o.labelAt[1], o.label, { size: o.labelSize || 12, weight: 700, fill: color, halo: true, anchor: o.anchor || 'start' });
+  if (o.sub) text(o.subAt[0], o.subAt[1], o.sub, { size: 11.5, fill: '#475569', halo: true, anchor: o.anchor || 'start' });
+}
+function chip(x, y, str, c) {
+  const w = str.length * 7.6 + 16;
+  el('rect', { x: x - w / 2, y: y - 11, width: w, height: 22, rx: 6, fill: '#ffffff', stroke: c, 'stroke-width': 1.2 });
+  text(x, y + 1, str, { size: 11.5, weight: 700, fill: c, anchor: 'middle' });
+}
+
+/* ───────── 제목 ───────── */
+text(40, 34, 'SSOK 시스템 구성도', { size: 27, weight: 800, fill: '#0f172a' });
+text(310, 36, '웹 화면 · 서버 · RAG 처리 · LLM · 데이터 구성 요소와 역할, 상담 요청의 데이터 흐름(①→⑬)', { size: 15, fill: '#334155' });
+text(40, 68, '기준: dev 36a6a95(12/02) · 데이터 v1.4.0-candidate(R3D 복원 DB) · 12/02 AWS Lightsail 제한 시연 배포 구성. 로컬 실행 시 Caddy 없이 브라우저가 FastAPI·Django에 직접 접속', { size: 12.5, fill: '#64748b' });
+
+/* ───────── 계층 띠 ───────── */
+band(92, 82, '사용자', null, C.user);
+band(182, 182, '웹 화면', '브라우저에서 실행', C.web);
+band(372, 62, '진입 (배포)', 'AWS 배포에서만', C.edge);
+band(442, 142, '서버', '백엔드 프로세스', C.server);
+band(592, 222, 'FastAPI 내부', 'Python 처리 모듈', C.rag);
+band(822, 172, 'AI 모델 · 데이터', '외부 LLM 포함', C.ai);
+
+/* ───────── 사용자 ───────── */
+box(170, 104, 440, 58, C.user, '사용자 (브라우저)', [], { titleSize: 15 });
+text(330, 128, '질문 · 나이 · 거주 지역 · 소득 · 자녀 월령 입력', { size: 12.5, fill: '#374151' });
+text(330, 147, '답변 · 정책 카드 · 판정 · 출처 확인', { size: 12.5, fill: '#374151' });
+
+/* ───────── 웹 화면 ───────── */
+box(170, 196, 1390, 156, C.web, 'React 웹 화면 (SPA)', [], { tag: 'React 18 · TypeScript · Vite' });
+const webL = [
+  '!상담 (LLM 연동)',
+  '• 질문 입력창 + 내 조건(나이·지역·소득·자녀 월령) 입력',
+  '• 빈 질문은 보내지 않음 · 답변 대기 중 중복 전송 막음',
+  '• POST /api/ask 호출, 60초 넘으면 요청 중단',
+];
+const webM = [
+  '!결과 표시',
+  '• AI 답변 · 정책 카드 · 조건별 판정(충족/미충족/확인 필요)',
+  '• 공식 출처 · 신청 일정 · 신청 링크 · 후속 질문 버튼',
+  '• 오류 코드별 안내 문구 + [다시 시도] 버튼',
+];
+const webR = [
+  '!정책 탐색 (LLM 미사용)',
+  '• 정책 목록 검색·필터 · 생애주기 · 관계 지도(빌드에 포함된 릴리스 데이터)',
+  '• 관심 정책 저장(localStorage) · 비교',
+  '• [정책 상세보기] → 새 탭에서 Django 페이지',
+];
+[[webL, 182], [webM, 640], [webR, 1110]].forEach(([ls, x]) => ls.forEach((ln, i) => {
+  const strong = ln.startsWith('!');
+  text(x, 246 + i * 24, strong ? ln.slice(1) : ln, { size: strong ? 13.5 : 12.5, weight: strong ? 700 : 400, fill: strong ? C.web.main : '#374151' });
+}));
+box(1630, 196, 350, 156, C.web, '정책 상세 페이지 (새 탭)', [
+  'Django가 만든 HTML을 그대로 표시',
+  'JavaScript 없이도 정책 정보 확인',
+  '없는 정책 404 · 서버 장애 503 안내',
+  '주소: /policies/<policy_id>/',
+]);
+
+/* ───────── 진입 (Caddy) ───────── */
+el('rect', { x: 170, y: 382, width: 1810, height: 42, rx: 8, fill: C.edge.fill, stroke: C.edge.main, 'stroke-width': 1.5 });
+text(560, 404, 'Caddy 2  리버스 프록시', { size: 14.5, weight: 800, fill: C.edge.main });
+text(735, 404, 'HTTPS · Basic Auth(평가자 계정) · 경로별 전달', { size: 12.5, fill: '#334155' });
+text(1340, 404, '/health·/docs·/redoc·/openapi.json 차단 · 공개 80/443', { size: 12.5, fill: '#334155' });
+
+/* ───────── 서버 ───────── */
+box(170, 454, 1390, 118, C.server, 'FastAPI API 서버', [], { tag: 'Uvicorn · :8000 · backend/api/main.py' });
+const apiL = [
+  '!POST /api/ask  — 상담',
+  '• Pydantic 요청 검증 (빈 질문·잘못된 조건 → 422 INVALID_REQUEST) · RAG Pipeline 실행',
+  '• 오류를 코드로 변환: 502 LLM · 503 검색 DB·한도 · 504 시간 초과',
+  '• 내부 예외·인증정보·입력 원문은 응답에 노출 안 함',
+];
+const apiR = [
+  '!GET /api/policies  — 정책 목록',
+  '• PolicyCatalog 호출 (검색 DB·LLM 미사용)',
+  '• 목록 파일 오류 시 503 POLICY_CATALOG_UNAVAILABLE',
+];
+[[apiL, 182], [apiR, 1010]].forEach(([ls, x]) => ls.forEach((ln, i) => {
+  const strong = ln.startsWith('!');
+  text(x, 498 + i * 20, strong ? ln.slice(1) : ln, { size: strong ? 13.5 : 12.5, weight: strong ? 700 : 400, fill: strong ? C.server.main : '#374151' });
+}));
+box(1630, 454, 350, 118, C.server, 'Django SSR 서버', [
+  '/policies/<id>/ 정책 상세 HTML 렌더링',
+  '읽기 전용 · 자체 DB·LLM 연결 없음',
+  'FastAPI 목록 API 재사용 (60초 캐시)',
+], { tag: ':8001' });
+
+/* ───────── FastAPI 내부 (RAG) ───────── */
+el('rect', { x: 160, y: 600, width: 1410, height: 206, rx: 12, fill: 'none', stroke: C.rag.main, 'stroke-width': 1.4, 'stroke-dasharray': '6 5' });
+text(270, 616, 'RAG Pipeline  (backend/rag/pipeline.py)  — 55초 시간 예산 · 프로필 정규화 · 아래 단계를 순서대로 연결', { size: 12.5, weight: 700, fill: C.rag.main });
+text(1466, 616, '⑦ 전에 인용할 원문을 확인 → 없으면 Checker·LLM 없이 no_evidence 응답', { size: 12, weight: 700, fill: ERR, anchor: 'end', halo: true });
+box(170, 630, 620, 166, C.rag, 'Hybrid Search (Vector-first)', [
+  'database/hybrid_search.py',
+  '④ 질문 임베딩 → ⑤ Qdrant 의미 검색 Top-10 청크',
+  '⑥ 검색된 정책 ID로 Neo4j 조건 트리·관계·근거 문서 조회',
+  '   + 정적 품질 플래그 결합 → 정책별 검색 문맥',
+  '복수 분야 질문은 분야별 보충 검색 (30초 미만 남으면 생략)',
+  '→ 정책별 검색 문맥을 Pipeline에 돌려줌',
+]);
+box(824, 630, 160, 166, C.rag, 'Checker', [
+  '규칙 기반 자격 판정',
+  '(LLM 사용 안 함)',
+  '조건별 충족·미충족·',
+  '확인 필요 + 접수 상태',
+  '품질 문제면 판정 보류',
+]);
+box(1018, 630, 160, 166, C.rag, 'Context Builder', [
+  'LLM에 줄 공식 근거',
+  '기본 5개 선정',
+  '연령 근거 누락 시',
+  '최대 1개 보강(6개)',
+  '마감 정책은 뒤로 미룸',
+]);
+box(1212, 630, 164, 166, C.rag, 'Generator', [
+  'backend/llm/generator.py',
+  '프롬프트 구성',
+  '(질문·근거·판정·',
+  '프로필·최근 대화 10개)',
+  'JSON 출력 형식 검증',
+]);
+box(1410, 630, 150, 166, C.rag, '응답 검증·보정', [
+  '자격·접수·나이·월령',
+  '문장을 판정에 맞춤',
+  '신청 링크·접수 안내',
+  '실제 쓴 출처만 남김',
+  '(인용 없으면 info)',
+  '→ AskResponse',
+], { titleSize: 14.5 });
+box(1630, 630, 350, 166, C.server, 'PolicyCatalog', [
+  'backend/api/policy_catalog.py',
+  '정책 목록 검색·필터·마감순 정렬',
+  'manifest SHA-256 무결성 확인',
+  '검색 DB·LLM에 의존하지 않음',
+  '→ 검색 DB 장애 때도 목록 200 유지',
+], { tag: 'FastAPI 내부' });
+
+/* ───────── AI 모델 · 데이터 ───────── */
+box(170, 846, 148, 136, C.ai, 'Ollama', [
+  '!qwen3-embedding',
+  '!:0.6b',
+  '질문 → 1,024차원',
+  '벡터 (서버 안 실행)',
+], { titleSize: 15 });
+box(327, 846, 148, 136, C.data, 'Qdrant', [
+  '!Vector DB 1.12',
+  '청크 벡터·출처',
+  'payload 저장',
+  'B2 1,249 포인트',
+]);
+box(485, 846, 148, 136, C.data, 'Neo4j', [
+  '!Graph DB 5.26',
+  '정책·조건 트리',
+  '·근거 문서 관계',
+  '1,147 노드·2,702 관계',
+]);
+box(642, 846, 148, 136, C.data, '품질 플래그', [
+  '!정적 파일 S10 v3',
+  '267건 · 206개 정책',
+  '불완전 조건의',
+  '자동 판정 보호',
+]);
+box(824, 846, 354, 136, { main: '#94a3b8' }, '외부 호출 없음', [
+  'Checker·Context Builder는 ④~⑥에서 받은',
+  '조건 트리·원문 청크로 서버 메모리에서 처리',
+  '→ 자격 판정은 LLM이 아니라 규칙으로 결정',
+], { dash: '5 4', fill: '#f8fafc' });
+box(1212, 846, 348, 136, C.ai, 'OpenAI API  gpt-5.4-mini', [
+  '!외부 LLM (HTTPS, API 키는 .env)',
+  '공식 근거·판정을 바탕으로 한국어 답변,',
+  '사용한 출처 ID, 후속 질문을 JSON으로 생성',
+  '호출 25초 제한 · 출력 1,000토큰 · 재시도 1회',
+], { tag: '외부 서비스', dash: '7 4' });
+box(1630, 846, 350, 136, C.data, '릴리스 파일', [
+  '!data/releases/v1.4.0-candidate/',
+  '정책 249 · 근거 문서 273 · 청크 672',
+  'JSON·JSONL + manifest(SHA-256)',
+  'Qdrant·Neo4j와 같은 policy_id 사용',
+  '→ React 빌드에도 포함(생애주기·관계 지도)',
+]);
+
+/* ───────── 상담 흐름 화살표 ①~⑬ ───────── */
+arrow([[250, 162], [250, 196]], { badge: '1', badgeAt: [228, 179] });
+arrow([[470, 196], [470, 162]], { badge: '13', badgeAt: [492, 179] });
+
+arrow([[250, 352], [250, 454]], { badge: '2', badgeAt: [228, 366], label: 'POST /api/ask', labelAt: [262, 438], sub: '', subAt: [0, 0] });
+text(262, 366, '질문 · 프로필 · 대화 이력 JSON', { size: 11.5, fill: '#475569', halo: true });
+arrow([[470, 454], [470, 352]], { badge: '12', badgeAt: [492, 366], label: 'AskResponse JSON', labelAt: [482, 438] });
+text(512, 366, '실패 시 오류 코드 JSON (422/502/503/504)', { size: 11.5, fill: ERR, halo: true, weight: 700 });
+chip(250, 403, '/api/*', FLOW);
+chip(470, 403, '/api/*', FLOW);
+
+arrow([[250, 572], [250, 630]], { badge: '3', badgeAt: [228, 590], label: '검증된 요청 → RAG', labelAt: [262, 588] });
+arrow([[1485, 630], [1485, 572]], { badge: '11', badgeAt: [1507, 590], label: 'AskResponse 조립', labelAt: [1470, 588], anchor: 'end' });
+
+/* RAG 내부 */
+arrow([[790, 712], [824, 712]], { width: 2.2 });
+badge(807, 690, '7', FLOW);
+arrow([[984, 712], [1018, 712]], { width: 2.2 });
+badge(1001, 690, '8', FLOW);
+arrow([[1178, 712], [1212, 712]], { width: 2.2 });
+arrow([[1376, 712], [1410, 712]], { width: 2.2 });
+
+/* no_evidence: Checker·LLM·⑪ 보정 없이 FastAPI로 바로 반환 → ⑫ HTTP 200 */
+arrow([[1040, 604], [1040, 572]], { color: ERR, marker: 'm-gray', dash: '4 3', width: 1.8 });
+text(1030, 588, 'no_evidence → ⑫ (HTTP 200)', { size: 11.5, weight: 700, fill: ERR, anchor: 'end', halo: true });
+
+/* 모델·DB 왕복 */
+arrow([[244, 796], [244, 846]], { both: true, badge: '4', badgeAt: [266, 821] });
+arrow([[401, 796], [401, 846]], { both: true, badge: '5', badgeAt: [423, 821] });
+arrow([[559, 796], [559, 846]], { both: true, badge: '6', badgeAt: [581, 821] });
+arrow([[716, 846], [716, 796]], {});
+text(728, 821, '품질 경고', { size: 11.5, weight: 700, fill: FLOW, halo: true });
+arrow([[1250, 796], [1250, 846]], { badge: '9', badgeAt: [1228, 821] });
+text(1266, 821, '요청', { size: 12, weight: 700, fill: FLOW, halo: true });
+arrow([[1340, 846], [1340, 796]], { badge: '10', badgeAt: [1318, 821] });
+text(1356, 821, '답변 JSON', { size: 12, weight: 700, fill: FLOW, halo: true });
+
+/* ───────── Ⓐ 정책 목록 ───────── */
+arrow([[1060, 352], [1060, 454]], { color: LIST, marker: 'm-list', dash: '8 5', badge: 'A', badgeAt: [1038, 366], label: 'GET /api/policies', labelAt: [1072, 438] });
+arrow([[1300, 454], [1300, 352]], { color: LIST, marker: 'm-list', dash: '8 5', label: '정책 목록 JSON', labelAt: [1312, 438] });
+chip(1060, 403, '/api/*', LIST);
+chip(1300, 403, '/api/*', LIST);
+arrow([[1560, 556], [1597, 556], [1597, 712], [1630, 712]], { color: LIST, marker: 'm-list', dash: '8 5' });
+arrow([[1805, 796], [1805, 846]], { color: LIST, marker: 'm-list', dash: '8 5', both: true, label: '파일 읽기', labelAt: [1817, 821] });
+
+/* ───────── Ⓑ 정책 상세 SSR ───────── */
+arrow([[1560, 274], [1630, 274]], { color: SSR, marker: 'm-ssr', dash: '8 5', badge: 'B', badgeAt: [1595, 252] });
+text(1595, 296, '새 탭', { size: 11.5, weight: 700, fill: SSR, anchor: 'middle', halo: true });
+arrow([[1720, 352], [1720, 454]], { color: SSR, marker: 'm-ssr', dash: '8 5', label: 'GET /policies/<id>/', labelAt: [1732, 438] });
+arrow([[1900, 454], [1900, 352]], { color: SSR, marker: 'm-ssr', dash: '8 5', label: 'HTML', labelAt: [1912, 366] });
+chip(1720, 403, '/policies/*', SSR);
+chip(1900, 403, '/policies/*', SSR);
+arrow([[1630, 500], [1560, 500]], { color: SSR, marker: 'm-ssr', dash: '8 5', both: true });
+text(1595, 486, '내부망', { size: 11, weight: 700, fill: SSR, anchor: 'middle', halo: true });
+text(1595, 520, '목록 API', { size: 11, weight: 700, fill: SSR, anchor: 'middle', halo: true });
+
+/* React 정적 파일 제공 */
+arrow([[790, 382], [790, 352]], { color: '#64748b', marker: 'm-gray', dash: '3 4', width: 1.8 });
+text(802, 366, 'React 빌드 파일 제공 ( / )', { size: 11.5, fill: '#64748b', halo: true });
+
+/* ───────── 범례 + 순서 요약 ───────── */
+const LY = 1006;
+el('rect', { x: 20, y: LY, width: 560, height: 164, rx: 12, fill: '#ffffff', stroke: '#cbd5e1' });
+text(36, LY + 22, '범례', { size: 14, weight: 800, fill: '#0f172a' });
+function legendLine(y, color, dash, label, mk, both) {
+  const a = { d: `M40,${y} L110,${y}`, stroke: color, 'stroke-width': 2.4, fill: 'none', 'marker-end': `url(#${mk})` };
+  if (dash) a['stroke-dasharray'] = dash;
+  if (both) a['marker-start'] = `url(#${mk})`;
+  el('path', a);
+  text(124, y, label, { size: 12.5, fill: '#1f2937' });
+}
+legendLine(LY + 50, FLOW, null, '상담 요청 흐름 (LLM 사용) — 번호 ①→⑬ 순서대로 이동', 'm-flow');
+legendLine(LY + 76, LIST, '8 5', 'Ⓐ 정책 목록 조회 — 릴리스 파일만 사용 (검색 DB·LLM 미사용)', 'm-list');
+legendLine(LY + 102, SSR, '8 5', 'Ⓑ 정책 상세보기 — Django SSR → FastAPI 목록 API (LLM 미사용)', 'm-ssr');
+legendLine(LY + 128, FLOW, null, '양쪽 화살표: 요청을 보내고 결과를 돌려받는 왕복 호출', 'm-flow', true);
+const chips = [['웹 화면', C.web], ['진입', C.edge], ['서버', C.server], ['처리 모듈', C.rag], ['AI 모델', C.ai], ['데이터', C.data]];
+chips.forEach(([n, c], i) => {
+  el('rect', { x: 40 + i * 88, y: LY + 144, width: 14, height: 14, rx: 3, fill: c.main });
+  text(59 + i * 88, LY + 152, n, { size: 12, fill: '#334155' });
+});
+
+el('rect', { x: 596, y: LY, width: 1384, height: 164, rx: 12, fill: '#ffffff', stroke: '#cbd5e1' });
+text(612, LY + 22, '상담 요청 데이터 흐름 (사용자 입력 → LLM 호출 → 결과 표시)', { size: 14, weight: 800, fill: '#0f172a' });
+const steps = [
+  ['1', '사용자 → React', '질문·내 조건 입력 (빈 질문은 전송 안 함)'],
+  ['2', 'React → FastAPI', 'POST /api/ask {question, profile, history, …}'],
+  ['3', 'FastAPI → Pipeline', 'Pydantic 검증 통과 요청, 55초 예산 시작'],
+  ['4', 'Hybrid ↔ Ollama', '질문 텍스트 → 1,024차원 벡터'],
+  ['5', 'Hybrid ↔ Qdrant', '벡터·필터 → 원문 청크 Top-10·정책 ID'],
+  ['6', 'Hybrid ↔ Neo4j·품질', '정책 ID → 조건 트리·관계·근거·품질 경고'],
+  ['7', '검색 결과 → Checker', 'Pipeline이 호출(검색 모듈이 직접 부르지 않음). 인용 원문 없으면 그 전에 no_evidence 종료'],
+  ['8', 'Checker 결과 → Context', 'Pipeline이 판정 결과를 넘겨 공식 근거 5~6개 선정'],
+  ['9', 'Generator → OpenAI', '질문·근거·판정·프로필·최근 대화'],
+  ['10', 'OpenAI → Generator', '답변·사용 출처 ID·후속 질문 JSON'],
+  ['11', '보정 → FastAPI', '판정·신청 링크에 맞춘 답변 + 실제 출처 → AskResponse'],
+  ['12', 'FastAPI → React', 'AskResponse JSON, HTTP 200 (no_evidence 포함) / 실패 시 오류 코드'],
+  ['13', 'React → 사용자', '답변·정책 카드·판정·출처 표시 / 오류 시 다시 시도'],
+];
+steps.forEach(([n, who, what], i) => {
+  const col = i < 7 ? 0 : 1;
+  const row = i < 7 ? i : i - 7;
+  const x = 622 + col * 690;
+  const y = LY + 46 + row * 17.5;
+  el('circle', { cx: x, cy: y, r: 8.5, fill: FLOW });
+  text(x, y + 0.5, n, { size: n.length > 1 ? 9.5 : 10.5, weight: 700, fill: '#fff', anchor: 'middle' });
+  text(x + 16, y, who, { size: 12, weight: 700, fill: FLOW });
+  text(x + 168, y, what, { size: 12, fill: '#334155' });
+});
+</script>
+</body>
+</html>
