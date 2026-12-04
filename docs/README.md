@@ -12,6 +12,7 @@
 - [03 · 개발된 LLM 연동 웹 애플리케이션 (4차)](%EC%82%B0%EC%B6%9C%EB%AC%BC/03%20%C2%B7%20%EA%B0%9C%EB%B0%9C%EB%90%9C%20LLM%20%EC%97%B0%EB%8F%99%20%EC%9B%B9%20%EC%95%A0%ED%94%8C%EB%A6%AC%EC%BC%80%EC%9D%B4%EC%85%98%20%284%EC%B0%A8%29.md)
 - [04 · 시스템 구성도 (4차)](%EC%82%B0%EC%B6%9C%EB%AC%BC/04%20%C2%B7%20%EC%8B%9C%EC%8A%A4%ED%85%9C%20%EA%B5%AC%EC%84%B1%EB%8F%84%20%284%EC%B0%A8%29.md)
 - [05 · 테스트 계획 및 결과 보고서 (4차)](%EC%82%B0%EC%B6%9C%EB%AC%BC/05%20%C2%B7%20%ED%85%8C%EC%8A%A4%ED%8A%B8%20%EA%B3%84%ED%9A%8D%20%EB%B0%8F%20%EA%B2%B0%EA%B3%BC%20%EB%B3%B4%EA%B3%A0%EC%84%9C%20%284%EC%B0%A8%29.md)
+- [SSOK 발표 자료 (4차, PDF)](%EC%82%B0%EC%B6%9C%EB%AC%BC/SSOK%20%EB%B0%9C%ED%91%9C%20%284%EC%B0%A8%29.pdf)
 
 3차 제출본과 이전 단계 보고서는 [`reports/README.md`](reports/README.md)에 그대로 있으며, 다른 문서는 대부분 산출물의 세부 근거 자료입니다.
 
@@ -44,7 +45,8 @@
 | --- | --- | --- |
 | [`DATA_COLLECTION_REPORT.md`](DATA_COLLECTION_REPORT.md) | 데이터 수집·전처리 검증(초안) | 더 자세한 최종판은 [3차 산출물 01](reports/README.md) |
 | [`CROSSCHECK_REPORT.md`](CROSSCHECK_REPORT.md) | GPT 수집 자료 대조·독립 검증 | 산출물 01의 세부 근거 |
-| [`reports/ssok-deliverables/SSOK 발표.pdf`](<reports/ssok-deliverables/SSOK 발표.pdf>) | 발표 PPT | 발표 자료 |
+| [`reports/ssok-deliverables/SSOK 발표.pdf`](<reports/ssok-deliverables/SSOK 발표.pdf>) | 3차 발표 PPT (11/12) | 3차 발표 자료 |
+| [`산출물/SSOK 발표 (4차).pdf`](%EC%82%B0%EC%B6%9C%EB%AC%BC/SSOK%20%EB%B0%9C%ED%91%9C%20%284%EC%B0%A8%29.pdf) | 4차 발표 PPT (12/04) | 4차 발표 자료 |
 
 ## 관련 문서
 

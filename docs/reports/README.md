@@ -13,7 +13,7 @@
 | [`ssok-deliverables/05 · 테스트 계획 및 결과 보고서.md`](ssok-deliverables/05%20·%20테스트%20계획%20및%20결과%20보고서.md) | 테스트 계획 및 결과 |
 
 각 문서의 이미지·원본 로그는 [`ssok-deliverables/assets/`](ssok-deliverables/assets/)에 있습니다.
-발표 자료는 [`ssok-deliverables/SSOK 발표.pdf`](<ssok-deliverables/SSOK 발표.pdf>)입니다.
+3차 발표 자료는 [`ssok-deliverables/SSOK 발표.pdf`](<ssok-deliverables/SSOK 발표.pdf>)입니다. 4차 발표 자료는 [`../산출물/SSOK 발표 (4차).pdf`](../%EC%82%B0%EC%B6%9C%EB%AC%BC/SSOK%20%EB%B0%9C%ED%91%9C%20%284%EC%B0%A8%29.pdf)에 있습니다.
 
 ## 이전 단계 보고서 (11/05, 산출물 01의 이전 단계 기록, 세부 근거로 남겨 둠)
 
